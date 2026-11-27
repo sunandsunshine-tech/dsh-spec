@@ -25,6 +25,7 @@ const safety = (await import('./skill-evals/runner-safety.mjs' as string)) as {
     artifactBytes: number
     artifactFiles: number
     artifactFileBytes: number
+    subagentCodexHomeBytes: number
     finalResponseBytes: number
     workspaceBytes: number
     workspaceEntries: number
@@ -65,6 +66,11 @@ const safety = (await import('./skill-evals/runner-safety.mjs' as string)) as {
     inherited?: NodeJS.ProcessEnv,
   ): Record<string, string>
   mediaExecutablePaths(): string[]
+  modelAgentConfigLines(allowSubagents: boolean): string[]
+  modelCodexHomeBytes(allowSubagents: boolean): number
+  modelFeatureArgs(allowSubagents: boolean): string[]
+  modelExecArgs(options: { allowSubagents: boolean; imageArguments?: string[]; prompt: string }): string[]
+  modelRuntimeFailure(stderr: string, trace?: string): { kind: string; detail: string } | undefined
   modeBits(path: string): string
   parseNulSeparatedPaths(output: string): string[]
   proxyProviderLines(lines: string[], proxyUrl: string, proxyToken: string): string[]
@@ -74,8 +80,14 @@ const safety = (await import('./skill-evals/runner-safety.mjs' as string)) as {
   resolveCapability(name: string, requested: boolean | undefined, available: boolean): boolean
   resolveExecutableFile(path: string): string | undefined
   resolveMiseMediaRoot(miseInstalls: string): string | undefined
+  returnedIsolatedContext(
+    trace: string,
+  ): { tool: string; completed_agents: Array<{ agent_id: string; message: string | null }> } | undefined
   sanitizeHostAccountText(text: string, username: string): string
-  sandboxTmpfsArgs(limits?: Record<string, number>, options?: { includeWorkspace?: boolean }): string[]
+  sandboxTmpfsArgs(
+    limits?: Record<string, number>,
+    options?: { codexHomeBytes?: number; includeWorkspace?: boolean },
+  ): string[]
   singleTomlStringField(lines: string[], key: string, label: string): string | undefined
   tomlField(lines: string[], key: string): string | undefined
   tomlStringValue(line: string): string | undefined
@@ -106,6 +118,107 @@ function git(cwd: string, args: string[], env: Record<string, string | undefined
     env: safety.isolatedGitEnvironment(env),
   })
 }
+
+test('subagent-capable model runs retain their isolated rollout', () => {
+  const prompt = 'review the fixture'
+  const imageArguments = ['--image', '/workspace/evidence.png']
+  const isolated = safety.modelExecArgs({ allowSubagents: false, imageArguments, prompt })
+  const subagents = safety.modelExecArgs({ allowSubagents: true, imageArguments, prompt })
+
+  assert.equal(isolated[0], 'exec')
+  assert.equal(isolated[1], '--ephemeral')
+  assert.deepEqual(subagents.slice(0, 2), ['exec', '--skip-git-repo-check'])
+  assert.equal(subagents.includes('--ephemeral'), false)
+  assert.deepEqual(
+    isolated.filter((argument) => argument !== '--ephemeral'),
+    subagents,
+  )
+  assert.equal(isolated.at(-1), prompt)
+  assert.equal(subagents.at(-1), prompt)
+  assert.deepEqual(isolated.slice(isolated.indexOf('--image'), isolated.indexOf('--image') + 2), imageArguments)
+  assert.deepEqual(subagents.slice(subagents.indexOf('--image'), subagents.indexOf('--image') + 2), imageArguments)
+  assert.equal(isolated.includes('--skip-git-repo-check'), true)
+  assert.equal(subagents.includes('--skip-git-repo-check'), true)
+  assert.throws(
+    () => safety.modelExecArgs({ allowSubagents: 'yes' as unknown as boolean, prompt }),
+    /allowSubagents must be a boolean/,
+  )
+  assert.throws(() => safety.modelExecArgs({ allowSubagents: true, prompt: '' }), /prompt must be a non-empty string/)
+})
+
+test('only subagent-capable runs receive the larger bounded Codex home', () => {
+  assert.equal(safety.modelCodexHomeBytes(false), 64 * 1024 * 1024)
+  assert.equal(safety.modelCodexHomeBytes(true), 512 * 1024 * 1024)
+  assert.throws(() => safety.modelCodexHomeBytes('yes' as unknown as boolean), /allowSubagents must be a boolean/)
+})
+
+test('no-subagent runs explicitly disable V2 while subagent runs use harness defaults', () => {
+  assert.deepEqual(safety.modelAgentConfigLines(false), [
+    '',
+    '[features.multi_agent_v2]',
+    'enabled = false',
+    '',
+    '[agents]',
+    'enabled = false',
+  ])
+  assert.deepEqual(safety.modelAgentConfigLines(true), [])
+  assert.deepEqual(safety.modelFeatureArgs(false), ['--disable', 'multi_agent_v2'])
+  assert.deepEqual(safety.modelFeatureArgs(true), [])
+  assert.throws(() => safety.modelAgentConfigLines('yes' as unknown as boolean), /allowSubagents must be a boolean/)
+})
+
+test('zero-exit rollout and subagent failures remain runner failures', () => {
+  const rollout =
+    '2026-11-27T04:54:30Z ERROR codex_rollout::recorder: rollout writer failed for /codex-home/sessions/run.jsonl: No space left on device (os error 28)'
+  const thread =
+    '2026-11-27T04:57:02Z ERROR codex_core::tools::router: error=collab spawn failed: agent thread limit reached'
+  assert.deepEqual(safety.modelRuntimeFailure(rollout), {
+    kind: 'rollout persistence',
+    detail: rollout,
+  })
+  assert.deepEqual(safety.modelRuntimeFailure(thread), {
+    kind: 'subagent spawn',
+    detail: thread,
+  })
+  assert.equal(
+    safety.modelRuntimeFailure('failed to load model context: no rollout found for thread id child')?.kind,
+    'rollout persistence',
+  )
+  assert.equal(safety.modelRuntimeFailure('collab manager unavailable')?.kind, 'subagent spawn')
+  assert.equal(safety.modelRuntimeFailure('error=collab tool failed')?.kind, 'subagent spawn')
+  const structuredFailure = JSON.stringify({
+    type: 'item.completed',
+    item: { type: 'collab_tool_call', tool: 'wait', status: 'failed' },
+  })
+  assert.deepEqual(safety.modelRuntimeFailure('', structuredFailure), {
+    kind: 'subagent tool',
+    detail: 'failed wait tool call',
+  })
+  assert.equal(safety.modelRuntimeFailure('2026-11-27T04:57:02Z WARN codex_core: ordinary warning'), undefined)
+  assert.throws(() => safety.modelRuntimeFailure(null as unknown as string), /stderr must be a string/)
+})
+
+test('isolated-context evidence requires a completed child state', () => {
+  const empty = JSON.stringify({
+    type: 'item.completed',
+    item: { type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], agents_states: {}, status: 'completed' },
+  })
+  assert.equal(safety.returnedIsolatedContext(empty), undefined)
+  const returned = JSON.stringify({
+    type: 'item.completed',
+    item: {
+      type: 'collab_tool_call',
+      tool: 'wait',
+      receiver_thread_ids: ['child-1'],
+      agents_states: { 'child-1': { status: 'completed', message: 'returned result' } },
+      status: 'completed',
+    },
+  })
+  assert.deepEqual(safety.returnedIsolatedContext(returned), {
+    tool: 'wait',
+    completed_agents: [{ agent_id: 'child-1', message: 'returned result' }],
+  })
+})
 
 function createFakeCodexHarness(root: string): { codexHome: string; bin: string } {
   const codexHome = join(root, 'codex-home')
@@ -1138,6 +1251,10 @@ test('sandbox mounts put every writable model directory behind a tmpfs size', ()
     safety.sandboxTmpfsArgs(safety.MODEL_EVIDENCE_LIMITS, { includeWorkspace: false }).includes('/workspace'),
     false,
   )
+  const subagentMounts = safety.sandboxTmpfsArgs(safety.MODEL_EVIDENCE_LIMITS, {
+    codexHomeBytes: safety.MODEL_EVIDENCE_LIMITS.subagentCodexHomeBytes,
+  })
+  assert.equal(subagentMounts[subagentMounts.indexOf('/codex-home') - 2], String(512 * 1024 * 1024))
 })
 
 test('bwrap enforces the generated workspace tmpfs quota', (t) => {
@@ -1527,6 +1644,144 @@ test('the real model runner skips final and artifact processing after model fail
     assert.equal(result.status, 1)
     assert.equal(existsSync(output), false)
     assert.doesNotMatch(result.stderr, /Codex final response|artifact above/)
+  } finally {
+    rmSync(cleanupRoot, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the subagent runner rejects zero-exit rollout storage failures before promotion', (t) => {
+  if (!bwrapAvailable()) {
+    t.skip('bubblewrap namespaces and --size are unavailable on this host')
+    return
+  }
+  const repository = dirname(import.meta.dirname)
+  const root = mkdtempSync(join(tmpdir(), 'runner-rollout-failure-'))
+  const evidenceDate = '2099-12-31-runner-rollout-failure'
+  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const output = join(cleanupRoot, 'dsh-spec-find-simplifications', 'rollout-storage-failure')
+  try {
+    const { codexHome, bin } = createFakeCodexHarness(root)
+    const fakeCodex = join(bin, 'fake-codex')
+    writeFakeCodex(fakeCodex, [
+      "const fs = require('node:fs')",
+      'if (process.argv.includes("--ephemeral")) process.exit(42)',
+      "if (fs.readFileSync('/codex-home/config.toml', 'utf8').includes('max_concurrent_threads_per_session')) process.exit(44)",
+      "const home = fs.statfsSync('/codex-home')",
+      'if (home.bsize * home.blocks < 500 * 1024 * 1024) process.exit(43)',
+      "console.error('2026-11-27T04:54:30Z ERROR codex_rollout::recorder: rollout writer failed for /codex-home/sessions/run.jsonl: No space left on device (os error 28)')",
+      "fs.writeFileSync('/response/final.md', 'claimed child evidence')",
+      `process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'claimed child evidence' } }) + '\\n')`,
+      `process.stdout.write(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }) + '\\n')`,
+    ])
+    const result = runFakeModelRunner(repository, codexHome, fakeCodex, [
+      '--skill',
+      'dsh-spec-find-simplifications',
+      '--scenario',
+      'isolated-context-fanout',
+      '--output',
+      output,
+      '--sandbox',
+      'workspace-write',
+    ])
+    assert.equal(result.status, 1)
+    assert.match(String(result.stderr), /model runtime reported rollout persistence failure/)
+    assert.match(String(result.stderr), /\/codex-home\/sessions\/run\.jsonl/)
+    assert.equal(existsSync(output), false)
+  } finally {
+    rmSync(cleanupRoot, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the real runner rejects unwrapped and structured collab failures before promotion', (t) => {
+  if (!bwrapAvailable()) {
+    t.skip('bubblewrap namespaces and --size are unavailable on this host')
+    return
+  }
+  const repository = dirname(import.meta.dirname)
+  const root = mkdtempSync(join(tmpdir(), 'runner-structured-failures-'))
+  const evidenceDate = '2099-12-31-runner-structured-failures'
+  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cases = [
+    {
+      output: join(cleanupRoot, 'dsh-spec-error-handling', 'unwrapped-rollout'),
+      lines: ["console.error('failed to load model context: no rollout found for thread id child')"],
+      expected: /rollout persistence failure/,
+    },
+    {
+      output: join(cleanupRoot, 'dsh-spec-error-handling', 'failed-collab-item'),
+      lines: [
+        `process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'collab_tool_call', tool: 'wait', status: 'failed' } }) + '\\n')`,
+      ],
+      expected: /subagent tool failure/,
+    },
+  ]
+  try {
+    const { codexHome, bin } = createFakeCodexHarness(root)
+    const fakeCodex = join(bin, 'fake-codex')
+    for (const item of cases) {
+      writeFakeCodex(fakeCodex, [
+        "const fs = require('node:fs')",
+        "fs.writeFileSync('/response/final.md', 'claimed completion\\n')",
+        `process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'claimed completion\\n' } }) + '\\n')`,
+        ...item.lines,
+        `process.stdout.write(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }) + '\\n')`,
+      ])
+      const result = runFakeModelRunner(repository, codexHome, fakeCodex, [
+        '--skill',
+        'dsh-spec-error-handling',
+        '--scenario',
+        'outcome-classification-and-extensible-codes',
+        '--output',
+        item.output,
+        '--sandbox',
+        'workspace-write',
+      ])
+      assert.equal(result.status, 1)
+      assert.match(String(result.stderr), item.expected)
+      assert.equal(existsSync(item.output), false)
+    }
+  } finally {
+    rmSync(cleanupRoot, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the subagent runner rejects a zero-exit trace without a returned child state', (t) => {
+  if (!bwrapAvailable()) {
+    t.skip('bubblewrap namespaces and --size are unavailable on this host')
+    return
+  }
+  const repository = dirname(import.meta.dirname)
+  const root = mkdtempSync(join(tmpdir(), 'runner-child-state-'))
+  const evidenceDate = '2099-12-31-runner-missing-child-state'
+  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const output = join(cleanupRoot, 'dsh-spec-find-simplifications', 'missing-child-state')
+  try {
+    const { codexHome, bin } = createFakeCodexHarness(root)
+    const fakeCodex = join(bin, 'fake-codex')
+    writeFakeCodex(fakeCodex, [
+      "const fs = require('node:fs')",
+      `process.stdout.write(JSON.stringify({ type: 'thread.started', thread_id: 'root-thread' }) + '\\n')`,
+      `process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], agents_states: {}, status: 'completed' } }) + '\\n')`,
+      `fs.writeFileSync('/response/final.md', 'claimed child evidence\\n')`,
+      `process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'claimed child evidence\\n' } }) + '\\n')`,
+      `process.stdout.write(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }) + '\\n')`,
+    ])
+    const result = runFakeModelRunner(repository, codexHome, fakeCodex, [
+      '--skill',
+      'dsh-spec-find-simplifications',
+      '--scenario',
+      'isolated-context-fanout',
+      '--output',
+      output,
+      '--sandbox',
+      'workspace-write',
+    ])
+    assert.equal(result.status, 1)
+    assert.match(String(result.stderr), /no completed child state/)
+    assert.equal(existsSync(output), false)
   } finally {
     rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })

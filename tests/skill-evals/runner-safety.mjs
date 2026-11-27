@@ -49,6 +49,7 @@ export const MODEL_EVIDENCE_LIMITS = Object.freeze({
   artifactFiles: 256,
   artifactFileBytes: 16 * 1024 * 1024,
   codexHomeBytes: 64 * 1024 * 1024,
+  subagentCodexHomeBytes: 512 * 1024 * 1024,
   codexHomeEntries: 4096,
   finalResponseBytes: 2 * 1024 * 1024,
   homeBytes: 128 * 1024 * 1024,
@@ -62,11 +63,14 @@ export const MODEL_EVIDENCE_LIMITS = Object.freeze({
   workspaceEntries: 8192,
 })
 
-export function sandboxTmpfsArgs(limits = MODEL_EVIDENCE_LIMITS, { includeWorkspace = true } = {}) {
+export function sandboxTmpfsArgs(
+  limits = MODEL_EVIDENCE_LIMITS,
+  { includeWorkspace = true, codexHomeBytes = limits.codexHomeBytes } = {},
+) {
   return [
     ...(includeWorkspace ? ['--size', String(limits.workspaceBytes), '--tmpfs', '/workspace'] : []),
     '--size',
-    String(limits.codexHomeBytes),
+    String(codexHomeBytes),
     '--tmpfs',
     '/codex-home',
     '--size',
@@ -82,6 +86,121 @@ export function sandboxTmpfsArgs(limits = MODEL_EVIDENCE_LIMITS, { includeWorksp
     '--tmpfs',
     '/tmp',
   ]
+}
+
+export function modelCodexHomeBytes(allowSubagents) {
+  if (typeof allowSubagents !== 'boolean') throw new Error('allowSubagents must be a boolean')
+  return allowSubagents ? MODEL_EVIDENCE_LIMITS.subagentCodexHomeBytes : MODEL_EVIDENCE_LIMITS.codexHomeBytes
+}
+
+export function modelAgentConfigLines(allowSubagents) {
+  if (typeof allowSubagents !== 'boolean') throw new Error('allowSubagents must be a boolean')
+  return allowSubagents ? [] : ['', '[features.multi_agent_v2]', 'enabled = false', '', '[agents]', 'enabled = false']
+}
+
+export function modelFeatureArgs(allowSubagents) {
+  if (typeof allowSubagents !== 'boolean') throw new Error('allowSubagents must be a boolean')
+  return allowSubagents ? [] : ['--disable', 'multi_agent_v2']
+}
+
+export function modelExecArgs({ allowSubagents, imageArguments = [], prompt }) {
+  if (typeof allowSubagents !== 'boolean') throw new Error('allowSubagents must be a boolean')
+  if (!Array.isArray(imageArguments) || imageArguments.some((argument) => typeof argument !== 'string')) {
+    throw new Error('imageArguments must be an array of strings')
+  }
+  if (typeof prompt !== 'string' || prompt.length === 0) throw new Error('prompt must be a non-empty string')
+  return [
+    'exec',
+    ...(allowSubagents ? [] : ['--ephemeral']),
+    '--skip-git-repo-check',
+    '--dangerously-bypass-approvals-and-sandbox',
+    '-c',
+    'plugins."codex-ds-gateway@codex-ds-adapter".enabled=false',
+    ...imageArguments,
+    '-C',
+    '/workspace',
+    '--json',
+    '-o',
+    '/response/final.md',
+    prompt,
+  ]
+}
+
+function runtimeFailureFromText(text) {
+  for (const line of text.split(/\r?\n/)) {
+    if (
+      /\b(?:no rollout found for thread id|rollout writer failed|failed to record rollout items)\b/i.test(line) ||
+      /(?:storagefull|no space left on device).*(?:rollout|codex-home)/i.test(line)
+    ) {
+      return { kind: 'rollout persistence', detail: line.trim() }
+    }
+    if (
+      /\b(?:collab spawn failed|agent thread limit reached|collab manager unavailable|error=collab tool failed)\b/i.test(
+        line,
+      )
+    ) {
+      return { kind: 'subagent spawn', detail: line.trim() }
+    }
+  }
+  return undefined
+}
+
+export function modelRuntimeFailure(stderr, trace = '') {
+  if (typeof stderr !== 'string') throw new Error('stderr must be a string')
+  if (typeof trace !== 'string') throw new Error('trace must be a string')
+  for (const [index, line] of trace.split(/\r?\n/).entries()) {
+    if (!line) continue
+    let event
+    try {
+      event = JSON.parse(line)
+    } catch {
+      return { kind: 'structured trace', detail: `trace line ${index + 1} is not JSON` }
+    }
+    if (event?.type === 'error' || event?.type === 'turn.failed') {
+      return { kind: 'structured trace', detail: `trace event ${event.type}` }
+    }
+    if (event?.type === 'item.completed' && event.item?.type === 'collab_tool_call' && event.item.status === 'failed') {
+      return { kind: 'subagent tool', detail: `failed ${String(event.item.tool ?? 'collab')} tool call` }
+    }
+    if (event?.type === 'item.completed' && event.item?.type === 'error') {
+      const failure = runtimeFailureFromText(String(event.item.message ?? ''))
+      if (failure) return { kind: failure.kind, detail: failure.detail }
+    }
+  }
+  return runtimeFailureFromText(stderr)
+}
+
+export function returnedIsolatedContext(trace) {
+  if (typeof trace !== 'string') throw new Error('trace must be a string')
+  for (const line of trace.split(/\r?\n/).filter(Boolean)) {
+    let event
+    try {
+      event = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (event?.type !== 'item.completed' || event.item?.type !== 'collab_tool_call') continue
+    if (
+      event.item.status !== 'completed' ||
+      !event.item.agents_states ||
+      typeof event.item.agents_states !== 'object'
+    ) {
+      continue
+    }
+    const completed = Object.entries(event.item.agents_states).filter(
+      ([agentId, state]) => typeof agentId === 'string' && agentId.length > 0 && state?.status === 'completed',
+    )
+    if (completed.length > 0) {
+      return {
+        tool: String(event.item.tool ?? 'unknown'),
+        completed_agents: completed.map(([agentId, state]) => ({
+          agent_id: agentId,
+          message: typeof state.message === 'string' ? state.message : null,
+        })),
+      }
+    }
+  }
+  return undefined
 }
 
 export function isolatedGitEnvironment(extra = {}, inherited = process.env) {
