@@ -1,5 +1,10 @@
 # Skill-forge capability fallback evidence
 
+> **Historical supporting evidence:** this run passed 4/4 against the final
+> post-#193 skill content hash. The combined, rerun behavior evidence is current
+> under `2026-11-27-issue185/dsh-spec-skill-forge/`; this directory remains
+> provenance for the semantic repair.
+
 The `capability-dependent-fallback-design` run exercises the corrected
 capability rule against `dsh-spec-skill-forge` content hash
 `08223409660df54888c13419df08345fbd8e27e656d855588e33489f158c6973`.

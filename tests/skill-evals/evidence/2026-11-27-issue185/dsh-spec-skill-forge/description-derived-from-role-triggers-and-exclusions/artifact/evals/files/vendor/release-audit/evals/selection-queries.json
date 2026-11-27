@@ -1,0 +1,18 @@
+{
+  "queries": [
+    {
+      "id": "positive-evidence-review",
+      "kind": "positive",
+      "query": "Check this release candidate's version, migration, rollback, and compatibility evidence before we ship it.",
+      "expectedSelection": "release-audit",
+      "rationale": "The request asks for evidence review across every in-scope release concern."
+    },
+    {
+      "id": "near-miss-release-operations",
+      "kind": "near-miss",
+      "query": "Deploy this release, apply the migration, and manage its feature flags; escalate any incident.",
+      "expectedSelection": "none",
+      "rationale": "The request shares release terminology but asks for operational actions that are explicitly outside this skill."
+    }
+  ]
+}

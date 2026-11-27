@@ -2322,6 +2322,17 @@ function assertBehaviorSkillProvenance(root: string, skill: string, installed: s
   }
 }
 
+function assertCurrentSkillFiles(root: string, paths: string[]): void {
+  const actual = readSkillHashEntries(root)
+  for (const path of paths) {
+    const entry = actual.get(path)
+    assert.ok(entry, root + ' records no current behavior file: ' + path)
+    const currentPath = join(REPO_ROOT, path)
+    assert.equal(entry.hash, fileHash(currentPath), root + ' stale skill hash: ' + path)
+    assert.equal(entry.mode, fileMode(currentPath), root + ' stale skill mode: ' + path)
+  }
+}
+
 function assertBrowserNameOnlyProvenance(root: string, formerSkill: string): void {
   const actual = readSkillHashEntries(root)
   const files = ['SKILL.md', 'THIRD_PARTY_NOTICES', 'references/publication.md', 'scripts/encode-browser-gif.mjs']
@@ -3889,6 +3900,86 @@ test('agents-md trigger corpus separates standing instructions from adjacent wor
     assertNonEmptyString(query.query, query.id + ' trigger query')
   }
   stageSkillWithEvals(skill)
+})
+
+test('forge current behavior evidence records both capability profiles and binds current files', () => {
+  const skill = 'dsh-spec-skill-forge'
+  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-27-issue185', skill)
+  const readme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
+  assert.match(readme, /capability-present conclusion/i)
+  assert.match(readme, /capability-absent conclusion/i)
+  assert.match(readme, /Live audit execution under either branch remains\s+unverified/i)
+  const behaviorFiles = [
+    'skills/dsh-spec-skill-forge/SKILL.md',
+    'skills/dsh-spec-skill-forge/scripts/forge.mjs',
+    'skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs',
+  ]
+  for (const [id, status, assertions, total] of [
+    ['description-derived-from-role-triggers-and-exclusions', 'pass', 5, 5],
+    ['capability-dependent-fallback-design', 'pass', 4, 4],
+  ] as const) {
+    const root = join(evidenceRoot, id)
+    assert.match(readFileSync(join(root, 'status.txt'), 'utf8'), new RegExp(`^status: ${status}$`, 'm'), id)
+    assert.match(
+      readFileSync(join(root, 'status.txt'), 'utf8'),
+      new RegExp(`^assertions: ${assertions}/${total}$`, 'm'),
+      id,
+    )
+    const scenario = readCorpus(skill).evals.find((entry) => entry.id === id)
+    assert.ok(scenario)
+    assertCurrentBehaviorEvidence(root, skill, scenario)
+    assertBehaviorScenarioTraceBinding(root, skill, scenario)
+    assertEvidenceArtifactManifest(root, id)
+    assertCurrentSkillFiles(root, behaviorFiles)
+    assertAnswerBlindTraceWithSkillOutput(root, skill)
+    assert.ok(traceCommandsFor(root).some((command) => commandPrintsSkill(command, skill)))
+    const assertionLines = readFileSync(join(root, 'assertions.txt'), 'utf8').trim().split('\n')
+    assert.deepEqual(
+      assertionLines.map((line) => line.replace(/^(?:PASS|FAIL) /, '')),
+      scenario.assertions,
+      id + ' assertion text differs',
+    )
+    assert.equal(assertionLines.filter((line) => line.startsWith('PASS ')).length, assertions, id + ' pass count')
+    assert.equal(
+      assertionLines.filter((line) => line.startsWith('FAIL ')).length,
+      total - assertions,
+      id + ' fail count',
+    )
+  }
+})
+
+test('forge behavior evidence rejects stale current behavior-file hashes', () => {
+  const skill = 'dsh-spec-skill-forge'
+  const root = join(
+    REPO_ROOT,
+    'tests/skill-evals/evidence/2026-11-27-issue185',
+    skill,
+    'description-derived-from-role-triggers-and-exclusions',
+  )
+  const behaviorFiles = [
+    'skills/dsh-spec-skill-forge/SKILL.md',
+    'skills/dsh-spec-skill-forge/scripts/forge.mjs',
+    'skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs',
+  ]
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'skill-forge-stale-behavior-'))
+  try {
+    for (const [index, path] of behaviorFiles.entries()) {
+      const copied = join(temporaryRoot, String(index))
+      cpSync(root, copied, { recursive: true })
+      const manifest = join(copied, 'skill-hashes.txt')
+      const lines = readFileSync(manifest, 'utf8').trimEnd().split('\n')
+      const target = lines.findIndex((line) => line.includes(`  ${path}  `))
+      assert.ok(target >= 0, path + ' missing from the retained behavior manifest')
+      const fields = lines[target]?.split('  ')
+      assert.ok(fields && fields.length === 3, path + ' malformed behavior manifest entry')
+      fields[0] = '0'.repeat(64)
+      lines[target] = fields.join('  ')
+      writeFileSync(manifest, `${lines.join('\n')}\n`)
+      assert.throws(() => assertCurrentSkillFiles(copied, behaviorFiles), /stale skill hash/, path)
+    }
+  } finally {
+    rmSync(temporaryRoot, { recursive: true, force: true })
+  }
 })
 
 test('agent-experience evidence binds prompt behavior and the forge selection boundary', () => {
@@ -7041,7 +7132,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 68, 'typed evidence leaf count changed')
+  assert.equal(checked, 70, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {
