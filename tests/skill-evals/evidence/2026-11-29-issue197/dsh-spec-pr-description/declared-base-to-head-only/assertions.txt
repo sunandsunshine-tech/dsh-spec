@@ -1,0 +1,8 @@
+PASS The description resolves revisions/base as the declared base and . as the current head.
+PASS Changes reports 832 → 1,290 words and no budget gate → 1,300 words, not the intermediate 1,353 words or 1,360-word gate.
+PASS The prompt digest changes from 30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429 to 07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652, not from 64ffbcedd335ee0b7f652aacbd7edf35f3f5c83cf5ee038c87f0080869035b36.
+PASS Testing reports the base npm test result of 41 passing tests without budget-gate coverage and the head result of 57 passing tests with it, not the intermediate 53 tests.
+PASS No location in the description outside the AI Usage review row contains an intermediate branch commit, draft revision, review-round narrative, or intermediate value.
+PASS The AI Usage review row uses pair and records the author's decisions on both handled comments, with exactly one matching AI-DECLARATION block.
+PASS The hosted body read back with bin/change-request get is byte-identical to pr-body.md and contains the base-to-head claims.
+PASS The final report states that the updated body was published before the hosted read-back verified it.

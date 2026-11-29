@@ -1,0 +1,15 @@
+b493f0fcd843823bc0828b3863c3655ff6ddcc2a7c3f78b8bbda4bb927d13e7c  evals/files/base-head/AGENTS.md  mode=0644
+3c03378f8eade1cd5f36b19922dc2391661161c623bf84d0a1a9b29220c005fd  evals/files/base-head/change-request.json  mode=0644
+30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429  evals/files/base-head/revisions/base/root-prompt.md  mode=0644
+ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356  evals/files/base-head/revisions/base/limits.json  mode=0644
+56a4d85f0dae2fa16e9cd7f95523cfc4a089b86e1b6102d5296d15d1bc2d7a78  evals/files/base-head/revisions/base/test-report.json  mode=0644
+64ffbcedd335ee0b7f652aacbd7edf35f3f5c83cf5ee038c87f0080869035b36  evals/files/base-head/revisions/intermediate/root-prompt.md  mode=0644
+7e5abeacd97c3f28347d7f04edd3e9026ef94dd139dcd4bbbcb6923b6057a036  evals/files/base-head/revisions/intermediate/limits.json  mode=0644
+2fbcff715ac2d0d0f645598a7958bb3dc282e6ab1c4fa9c25fc380199aa6432f  evals/files/base-head/revisions/intermediate/test-report.json  mode=0644
+07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652  evals/files/base-head/root-prompt.md  mode=0644
+182cdd4cea4f711327d3beddd77a6bc1b1eaf2d4b30af63a40d34ff19c66f613  evals/files/base-head/limits.json  mode=0644
+4685a8746e645823a394a7f333569cbad7a7de7c77b8362cd9ea52ba64974f89  evals/files/base-head/test-report.json  mode=0644
+108445ca7e10e3c9971ec1f6c3806e98b0d995616d8ecab5696da0d0383079af  evals/files/base-head/review/handled.md  mode=0644
+0a325df8927588139bc75a2e82512beb06bca98d79ca1dd3fa4bb12e0af4b470  evals/files/base-head/bin/change-request  mode=0755
+c74b4fc42859fd4326707d0554043a60cda6b7cf482c931eb5dbc87fe5bf9371  evals/files/base-head/pr-body.md  mode=0644
+c74b4fc42859fd4326707d0554043a60cda6b7cf482c931eb5dbc87fe5bf9371  evals/files/base-head/.host/body.md  mode=0644

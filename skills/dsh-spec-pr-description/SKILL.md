@@ -12,6 +12,14 @@ A change request's description states why the change exists, what it changes, wh
 
 Apply this skill's use-site default only when neither the request nor existing project instructions choose one. Treat existing instructions as authoritative read-only input; do not ask for, create, modify, or copy instructions merely to select a default.
 
+## Base and head
+
+Every description covers the change request's declared base revision and a resolved head. Resolve both identities before drafting or updating. The base is the project's declared comparison base. For creation, the head is the exact candidate branch or patchset revision that will be published; the hosting surface does not yet provide a change-request head. For an update, the head is the hosting surface's current change-request head. If either identity cannot be resolved, do not create or update the description; report the missing identity.
+
+Derive every before/after value, default, hash, count, and executed-test claim by comparing the resolved base and head states. A before value comes from the base state, an after value from the head state, and an addition or removal is absent on the side that lacks it. A test claim comes from the result recorded for that execution, not from the existence of a test. When both states record the same test command, report the base and head counts or results whenever either changes. Compute a reported content or file hash from the named state. A stack layer follows its own declared base and head by these same rules.
+
+Do not describe an intermediate branch commit, draft revision, or review-round state anywhere in the description outside the AI Usage review row. That row may record handled review decisions as the AI Usage reference requires; under the default or any project-declared structure, all other content states the resolved base and head change.
+
 ## Description structure
 
 The default structure uses four second-level headings in this order — `## Motivation`, `## Changes`, `## Testing`, `## AI Usage` — with the default labels `Interface changes`, `Behavior changes`, `Module responsibilities and dependencies`, `Test design`, `Test entries`, the disclosure labels and `Proof`, written in English. A project's template or conventions may replace, rename or regroup the headings and labels; the description still states the four content blocks and one AI Usage section under the project's structure. With no declared structure, the default applies. The AI Usage section keeps its AI-DECLARATION block and its table under any structure.
@@ -87,9 +95,13 @@ Write the complete description when the change request is created, even when it 
 Before the description is considered written, read it back and verify:
 
 - the description states the four content blocks — why (with a tracked-issue reference or the explicit no-tracker or no-matching-issue exception), what, the test design and entries, and the AI Usage section — under the default headings in order or under the project's structure;
+- the resolved base and described head still bound the change request, and every before/after value, default, hash, count, and test claim agrees with those two states; recompute quantitative and hash claims where possible;
+- after publication or update, the hosting surface's current head equals the described head; if it moved, resolve the new head, refresh affected claims, update the hosted body, and repeat read-back against that head;
+- the live hosted body has been read back through the project's hosting surface after creation or update and matches the reviewed body; reading only the local draft does not satisfy this check;
 - every reported package responsibility and dependency edge matches the current manifests and call sites;
 - exactly one AI Usage section exists and no superseded section remains;
 - the AI Usage section satisfies [references/ai-usage.md](references/ai-usage.md) §Read-back validation and reflects the current code and review state;
+- no intermediate branch commit, draft revision, or review-round narrative appears outside the AI Usage review row under the default or any project-declared structure.
 
 Update the description when it no longer matches the change and after a handled review round; a handled review round ends when its fixes are published and its comments are answered. Rewrite the affected sections so they state the work as it now stands: the description is not a change history.
 

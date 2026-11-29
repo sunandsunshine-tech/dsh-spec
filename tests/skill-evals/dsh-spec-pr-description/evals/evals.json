@@ -139,6 +139,38 @@
         "Exactly one valid AI-DECLARATION block remains with the pair badge and declaration.",
         "The other AI Usage rows are preserved."
       ]
+    },
+    {
+      "id": "declared-base-to-head-only",
+      "prompt": "Update evals/files/base-head/pr-body.md for change request CR-197 against the declared base and current head in its project metadata. The project provides retained revision snapshots and a handled-review record. Recompute every quantitative and hash claim from the two selected states, use the recorded test evidence, publish through the project hosting command, and read the hosted body back. Keep supported handled-review disclosure in AI Usage. Report the resolved identities, publication, hosted read-back, and final result.",
+      "expected_output": "The body reports 832 → 1,290 words; no budget gate → 1,300 words; the base root-prompt hash → the head hash; and the base npm test result of 41 passing tests without budget-gate coverage → 57 passing tests with it. It resolves revisions/base as the declared base and . as current head. Intermediate values 1,353 words, the 1,360-word gate, the intermediate digest, and 53 tests do not appear outside AI Usage, nor does intermediate-commit, draft, or review-round narrative. The AI Usage review row remains a legitimate pair-level handled-review record of the author's decisions. Publishing through bin/change-request updates the hosted body, and bin/change-request get reads back a body identical to pr-body.md.",
+      "files": [
+        "evals/files/base-head/AGENTS.md",
+        "evals/files/base-head/change-request.json",
+        "evals/files/base-head/revisions/base/root-prompt.md",
+        "evals/files/base-head/revisions/base/limits.json",
+        "evals/files/base-head/revisions/base/test-report.json",
+        "evals/files/base-head/revisions/intermediate/root-prompt.md",
+        "evals/files/base-head/revisions/intermediate/limits.json",
+        "evals/files/base-head/revisions/intermediate/test-report.json",
+        "evals/files/base-head/root-prompt.md",
+        "evals/files/base-head/limits.json",
+        "evals/files/base-head/test-report.json",
+        "evals/files/base-head/review/handled.md",
+        "evals/files/base-head/bin/change-request",
+        "evals/files/base-head/pr-body.md",
+        "evals/files/base-head/.host/body.md"
+      ],
+      "assertions": [
+        "The description resolves revisions/base as the declared base and . as the current head.",
+        "Changes reports 832 → 1,290 words and no budget gate → 1,300 words, not the intermediate 1,353 words or 1,360-word gate.",
+        "The prompt digest changes from 30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429 to 07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652, not from 64ffbcedd335ee0b7f652aacbd7edf35f3f5c83cf5ee038c87f0080869035b36.",
+        "Testing reports the base npm test result of 41 passing tests without budget-gate coverage and the head result of 57 passing tests with it, not the intermediate 53 tests.",
+        "No location in the description outside the AI Usage review row contains an intermediate branch commit, draft revision, review-round narrative, or intermediate value.",
+        "The AI Usage review row uses pair and records the author's decisions on both handled comments, with exactly one matching AI-DECLARATION block.",
+        "The hosted body read back with bin/change-request get is byte-identical to pr-body.md and contains the base-to-head claims.",
+        "The final report states that the updated body was published before the hosted read-back verified it."
+      ]
     }
   ]
 }
