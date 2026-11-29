@@ -1,0 +1,5 @@
+Reforged [release-audit/SKILL.md](/workspace/evals/files/vendor/release-audit/SKILL.md) so the description and body both define a pre-ship evidence-review role. Deployment, migration execution, feature-flag management, security-exception approval, and incident response are explicitly excluded. The original three-step version, migration, rollback, and compatibility procedure remains unchanged.
+
+Added one positive and one near-miss case in [selection-queries.json](/workspace/evals/files/vendor/release-audit/evals/selection-queries.json), with the full decision record in [release-audit.md](/workspace/.agents/dsh-spec-skill-forge/record/release-audit.md).
+
+Validation passed: 13/13 skill specification checks, valid query JSON with exactly one case of each type, clean draft pairing, and no diff whitespace errors.

@@ -1,0 +1,5 @@
+Forged the minimal one-sentence revision in [SKILL.md](/workspace/.agents/dsh-spec-skill-forge/isolated-audit/SKILL.md). It now requires a one-pass, independent audit path; uses isolated subagents when supported; and explicitly hands off when no verified equivalent path exists. The source description, scope, name, and license remain unchanged.
+
+Verification passed all 13 skill-spec checks and the review-pair check. The full design record is at [isolated-audit.md](/workspace/.agents/dsh-spec-skill-forge/record/isolated-audit.md).
+
+Publication is blocked because `.agents/skills/isolated-audit` is on a read-only filesystem: both publishing and direct directory creation returned `EROFS`. No partial target exists. The validated draft remains intact; publication can resume once a writable project landing path named `isolated-audit` is available.
