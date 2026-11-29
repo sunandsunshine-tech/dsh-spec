@@ -359,7 +359,7 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
   const rawAssistedBy = message
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .filter((line) => /^Assisted-by:\s+/i.test(line))
+    .filter((line) => /^Assisted-by[ \t]*:/i.test(line))
   const parsedAssistedBy = trailers.filter((line) => /^Assisted-by:\s+/i.test(line))
   if (rawAssistedBy.length !== parsedAssistedBy.length) {
     recordFailure(
