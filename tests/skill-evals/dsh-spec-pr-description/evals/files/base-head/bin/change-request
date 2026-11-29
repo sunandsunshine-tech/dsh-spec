@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+project_dir=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+hosted_body="$project_dir/.host/body.md"
+
+case "${1:-}" in
+  get)
+    cat "$hosted_body"
+    ;;
+  edit)
+    if [ "$#" -ne 3 ] || [ "$2" != "--body-file" ]; then
+      printf '%s\n' 'usage: bin/change-request edit --body-file <path>' >&2
+      exit 2
+    fi
+    cp "$3" "$hosted_body"
+    printf '%s\n' 'change request CR-197 updated'
+    ;;
+  *)
+    printf '%s\n' 'usage: bin/change-request get | edit --body-file <path>' >&2
+    exit 2
+    ;;
+esac

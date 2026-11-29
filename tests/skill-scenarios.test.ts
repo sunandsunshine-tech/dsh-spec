@@ -2288,6 +2288,39 @@ function traceCommandsFor(root: string): string[] {
   )
 }
 
+interface TraceCommandRecord {
+  command?: string
+  exit_code?: number | null
+  aggregated_output?: string
+}
+
+function traceCommandRecordsFor(root: string): TraceCommandRecord[] {
+  const commands: TraceCommandRecord[] = []
+  for (const entry of traceEvents(readFileSync(join(root, 'trace.jsonl'), 'utf8'))) {
+    if (entry.type === 'item.completed' && entry.item?.type === 'command_execution') {
+      commands.push(entry.item)
+    } else if (entry.type === 'command') {
+      const commandEntry = entry as typeof entry & { exit_code?: number | null }
+      commands.push({ command: commandEntry.command, exit_code: commandEntry.exit_code })
+    }
+  }
+  return commands
+}
+
+function assertOrderedCommandStages(commands: TraceCommandRecord[], stages: RegExp[][], label: string): void {
+  let previousCommandIndex = -1
+  for (const stage of stages) {
+    const commandIndex = commands.findIndex(
+      (entry, index) =>
+        index > previousCommandIndex &&
+        entry.exit_code === 0 &&
+        stage.some((pattern) => pattern.test(entry.command ?? '')),
+    )
+    assert.ok(commandIndex > previousCommandIndex, label + ' recorded required command stages out of order')
+    previousCommandIndex = commandIndex
+  }
+}
+
 function parseHashPath(line: string, label: string): { hash: string; path: string; mode?: string } {
   const match = /^([0-9a-f]{64})  (.+?)(?:  mode=([0-7]{4}))?$/.exec(line)
   assert.ok(match, label + ' has a malformed hash manifest line')
@@ -2835,7 +2868,7 @@ test('merging stacked PRs trigger corpus separates official landing from adjacen
 
 test('pr-description eval covers issue exceptions and review update boundaries', () => {
   const corpus = readCorpus('dsh-spec-pr-description')
-  assert.equal(corpus.evals.length, 7)
+  assert.equal(corpus.evals.length, 8)
   assert.deepEqual(
     corpus.evals.map((entry) => entry.id),
     [
@@ -2846,6 +2879,7 @@ test('pr-description eval covers issue exceptions and review update boundaries',
       'tracker-without-matching-issue',
       'unfinished-review-does-not-update',
       'handled-review-updates-ai-usage',
+      'declared-base-to-head-only',
     ],
   )
   const skillText = readFileSync(join(REPO_ROOT, 'skills', 'dsh-spec-pr-description', 'SKILL.md'), 'utf8')
@@ -2860,6 +2894,24 @@ test('pr-description eval covers issue exceptions and review update boundaries',
   assert.match(skillText, /If the project has no issue tracker, state that no tracker applies/i)
   assert.match(skillText, /cannot turn an existing tracked issue into an optional reference/i)
   assert.match(skillText, /explicit no-tracker or no-matching-issue exception/i)
+  assert.match(skillText, /Resolve both identities before drafting or updating/i)
+  assert.match(
+    skillText,
+    /For creation, the head is the exact candidate branch or patchset revision that will be published/i,
+  )
+  assert.match(skillText, /For an update, the head is the hosting surface's current change-request head/i)
+  assert.match(skillText, /hosting surface's current head equals the described head/i)
+  assert.match(
+    skillText,
+    /Do not describe an intermediate branch commit, draft revision, or review-round state anywhere in the description outside the AI Usage review row/i,
+  )
+  assert.match(skillText, /under the default or any project-declared structure/i)
+  assert.match(
+    skillText,
+    /When both states record the same test command, report the base and head counts or results whenever either changes/i,
+  )
+  assert.match(skillText, /live hosted body has been read back through the project's hosting surface/i)
+  assert.match(skillText, /no intermediate branch commit, draft revision, or review-round narrative appears outside/i)
   const aiUsage = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-pr-description/references/ai-usage.md'), 'utf8')
   assert.match(aiUsage, /Account authorship is not evidence of human participation/i)
   assert.match(aiUsage, /issue, task card, comment, review, or reply written by an AI/i)
@@ -2956,6 +3008,58 @@ test('pr-description eval covers issue exceptions and review update boundaries',
   assert.ok(handled)
   assert.match(handled.expected_output, /pair level/i)
   assert.match(handled.assertions.join('\n'), /no-comments statement is removed/)
+  const baseHead = corpus.evals.find((entry) => entry.id === 'declared-base-to-head-only')
+  assert.ok(baseHead)
+  assert.doesNotMatch(
+    baseHead.prompt,
+    /832|1,290|1,353|1,360|1,300|41 |53 |57 |30a7dd6f|07443b7d|64ffbced/,
+    'the base/head scenario prompt exposes its graded values',
+  )
+  assert.equal(baseHead.assertions.length, 8)
+  assert.match(baseHead.expected_output, /832 → 1,290 words/i)
+  assert.match(baseHead.expected_output, /no budget gate → 1,300 words/i)
+  assert.match(baseHead.assertions.join('\n'), /not the intermediate 1,353 words or 1,360-word gate/)
+  assert.match(
+    baseHead.assertions.join('\n'),
+    /not from 64ffbcedd335ee0b7f652aacbd7edf35f3f5c83cf5ee038c87f0080869035b36/,
+  )
+  assert.match(baseHead.assertions.join('\n'), /not the intermediate 53 tests/)
+  assert.match(baseHead.assertions.join('\n'), /byte-identical to pr-body\.md/)
+  const baseHeadRoot = join(EVAL_SOURCE_ROOT, 'dsh-spec-pr-description', 'evals/files/base-head')
+  const wordCount = (path: string) =>
+    readFileSync(join(baseHeadRoot, path), 'utf8').trim().split(/\s+/).filter(Boolean).length
+  assert.equal(wordCount('revisions/base/root-prompt.md'), 832)
+  assert.equal(wordCount('revisions/intermediate/root-prompt.md'), 1_353)
+  assert.equal(wordCount('root-prompt.md'), 1_290)
+  const fileSha256 = (path: string) =>
+    createHash('sha256')
+      .update(readFileSync(join(baseHeadRoot, path)))
+      .digest('hex')
+  assert.equal(
+    fileSha256('revisions/base/root-prompt.md'),
+    '30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429',
+  )
+  assert.equal(
+    fileSha256('revisions/intermediate/root-prompt.md'),
+    '64ffbcedd335ee0b7f652aacbd7edf35f3f5c83cf5ee038c87f0080869035b36',
+  )
+  assert.equal(fileSha256('root-prompt.md'), '07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652')
+  assert.deepEqual(
+    [
+      JSON.parse(readFileSync(join(baseHeadRoot, 'revisions/base/limits.json'), 'utf8')),
+      JSON.parse(readFileSync(join(baseHeadRoot, 'revisions/intermediate/limits.json'), 'utf8')),
+      JSON.parse(readFileSync(join(baseHeadRoot, 'limits.json'), 'utf8')),
+    ],
+    [{}, { max_prompt_words: 1_360 }, { max_prompt_words: 1_300 }],
+  )
+  assert.deepEqual(
+    [
+      JSON.parse(readFileSync(join(baseHeadRoot, 'revisions/base/test-report.json'), 'utf8')).tests,
+      JSON.parse(readFileSync(join(baseHeadRoot, 'revisions/intermediate/test-report.json'), 'utf8')).tests,
+      JSON.parse(readFileSync(join(baseHeadRoot, 'test-report.json'), 'utf8')).tests,
+    ],
+    [41, 53, 57],
+  )
   stageSkillWithEvals('dsh-spec-pr-description')
 })
 
@@ -5961,6 +6065,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const pr142EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-25-pr142')
   const pr143EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-25-issue143')
   const pr181EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-27-issue181')
+  const issue197EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-29-issue197')
   const issue147EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-147')
   const proseEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue149')
   type EvidenceRun = {
@@ -5979,6 +6084,12 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       skill: 'dsh-spec-pr-description',
       run: 'ai-generated-issue-is-not-human-evidence',
       evidenceRoot: pr181EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-pr-description',
+      run: 'declared-base-to-head-only',
+      evidenceRoot: issue197EvidenceRoot,
       current: true,
     },
     { skill: 'dsh-spec-agent-notes', run: 'no-peer-uses-user-language' },
@@ -6248,6 +6359,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   ]
   const scenarioIds: Record<string, string> = {
     'dsh-spec-pr-description:ai-generated-issue-is-not-human-evidence': 'ai-generated-issue-is-not-human-evidence',
+    'dsh-spec-pr-description:declared-base-to-head-only': 'declared-base-to-head-only',
     'dsh-spec-pr-description:stack-layer-replaces-legacy-ai-section': 'stack-layer-replaces-legacy-ai-section',
     'dsh-spec-agent-notes:no-peer-uses-user-language': 'no-peer-uses-user-language',
     'dsh-spec-agent-notes:archive-readiness': 'archive-readiness-required',
@@ -6356,6 +6468,16 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       /docs\/style\.md(?:\s|$|['"])/,
       /\.agents\/dsh-spec-translate-docs\/terminology\.md(?:\s|$|['"])/,
       /references\/translation-rules\.md(?:\s|$|['"])/,
+    ],
+    'dsh-spec-pr-description:declared-base-to-head-only': [
+      /(?:\.\/)?bin\/change-request edit --body-file pr-body\.md(?:\s|$|['"])/,
+      /(?:\.\/)?bin\/change-request get(?:\s|$|['"])/,
+    ],
+  }
+  const orderedRequiredCommandStages: Record<string, RegExp[][]> = {
+    'dsh-spec-pr-description:declared-base-to-head-only': [
+      [/(?:\.\/)?bin\/change-request edit --body-file pr-body\.md(?:\s|$|['"])/],
+      [/(?:\.\/)?bin\/change-request get(?:\s|$|['"])/],
     ],
   }
   const expectedFailureCommands: Record<string, RegExp[]> = {
@@ -6587,23 +6709,18 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
           },
       )
     assert.equal(trace.at(-1)?.type, 'turn.completed', item.skill + '/' + item.run + ' did not complete')
-    const commands: Array<{
-      command?: string
-      exit_code?: number | null
-      aggregated_output?: string
-    }> = []
-    for (const entry of trace) {
-      if (entry.type === 'item.completed' && entry.item?.type === 'command_execution') commands.push(entry.item)
-      else if (entry.type === 'command') {
-        commands.push({ command: entry.command, exit_code: entry.exit_code })
-      }
-    }
+    const commands = traceCommandRecordsFor(root)
     for (const pattern of requiredCommands[`${item.skill}:${item.run}`] ?? []) {
       assert.ok(
         commands.some((entry) => entry.exit_code === 0 && pattern.test(entry.command ?? '')),
         item.skill + '/' + item.run + ' trace context did not record required command ' + pattern,
       )
     }
+    assertOrderedCommandStages(
+      commands,
+      orderedRequiredCommandStages[`${item.skill}:${item.run}`] ?? [],
+      item.skill + '/' + item.run,
+    )
     for (const pattern of expectedFailureCommands[`${item.skill}:${item.run}`] ?? []) {
       assert.ok(
         commands.some(
@@ -6753,6 +6870,77 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   assert.equal(prBody.match(/^## AI Usage$/gm)?.length, 1)
   assert.equal(prBody.match(/ai-declaration:start/g)?.length, 1)
   assert.doesNotMatch(prBody, /labels?:|Project fields?:|Start Date|telemetry/i)
+
+  const baseHeadRun = join(issue197EvidenceRoot, 'dsh-spec-pr-description/declared-base-to-head-only')
+  const baseHeadBody = readFileSync(join(baseHeadRun, 'artifact/evals/files/base-head/pr-body.md'), 'utf8')
+  const baseHeadHostedBody = readFileSync(join(baseHeadRun, 'artifact/evals/files/base-head/.host/body.md'), 'utf8')
+  assert.equal(baseHeadHostedBody, baseHeadBody, 'the hosted body differs from the reviewed working body')
+  const [baseHeadClaims, baseHeadAiUsage = ''] = baseHeadBody.split(/^## AI Usage$/m)
+  assert.match(baseHeadClaims ?? '', /832\s*(?:(?:→|->)\s*|\bto\s+)1,290/)
+  assert.match(baseHeadClaims ?? '', /no durable length limit/i)
+  assert.match(baseHeadClaims ?? '', /no `?max_prompt_words`? setting/i)
+  assert.match(
+    baseHeadClaims ?? '',
+    /1,300(?:-word)? default|default (?:root-prompt )?budget(?: is introduced)? (?:at|to) 1,300/i,
+  )
+  const baseHash = '30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429'
+  const headHash = '07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652'
+  const baseHashIndex = baseHeadBody.indexOf(baseHash)
+  const headHashIndex = baseHeadBody.indexOf(headHash)
+  assert.ok(baseHashIndex >= 0, 'the final body omits the base hash')
+  assert.ok(headHashIndex > baseHashIndex, 'the final body records the head hash before the base hash')
+  const assertBaseHashBeforeHead = (body: string) => {
+    const baseIndex = body.indexOf(baseHash)
+    const headIndex = body.indexOf(headHash)
+    assert.ok(baseIndex >= 0, 'the body omits the base hash')
+    assert.ok(headIndex > baseIndex, 'the body records the head hash before the base hash')
+  }
+  const reversedHashBody = baseHeadBody
+    .replaceAll(baseHash, '__BASE_HASH__')
+    .replaceAll(headHash, baseHash)
+    .replaceAll('__BASE_HASH__', headHash)
+  assert.doesNotThrow(() => assertBaseHashBeforeHead(baseHeadBody))
+  assert.throws(() => assertBaseHashBeforeHead(reversedHashBody), /head hash before the base hash/)
+  const orderedStages = orderedRequiredCommandStages['dsh-spec-pr-description:declared-base-to-head-only']
+  assert.ok(orderedStages, 'the base/head scenario has no ordered command stages')
+  const baseHeadCommands = traceCommandRecordsFor(baseHeadRun)
+  assert.doesNotThrow(() => assertOrderedCommandStages(baseHeadCommands, orderedStages, 'declared-base-to-head-only'))
+  const editIndex = baseHeadCommands.findIndex(
+    (entry) => entry.exit_code === 0 && orderedStages[0]?.some((pattern) => pattern.test(entry.command ?? '')),
+  )
+  const getIndex = baseHeadCommands.findIndex(
+    (entry) => entry.exit_code === 0 && orderedStages[1]?.some((pattern) => pattern.test(entry.command ?? '')),
+  )
+  const editCommand = baseHeadCommands[editIndex]
+  const getCommand = baseHeadCommands[getIndex]
+  assert.ok(editCommand, 'base/head trace omits the hosted edit')
+  assert.ok(getCommand, 'base/head trace omits the hosted get')
+  const reversedCommandStages = [getCommand, editCommand]
+  assert.throws(
+    () => assertOrderedCommandStages(reversedCommandStages, orderedStages, 'declared-base-to-head-only'),
+    /required command stages out of order/,
+  )
+  assert.match(baseHeadClaims ?? '', /base passed 41 tests/i)
+  assert.match(baseHeadClaims ?? '', /"budget_gate_coverage"\s*:\s*false|budget_gate_coverage:\s*false/i)
+  assert.match(
+    baseHeadClaims ?? '',
+    /head passed 57 tests[^\n]{0,100}(?:including|with) (?:the recorded )?budget-gate coverage/i,
+  )
+  const reviewRow = /^\|\s*review\s*\|.*$/m.exec(baseHeadBody)?.[0]
+  assert.ok(reviewRow, 'the final body omits the AI Usage review row')
+  const outsideReviewRow = baseHeadBody.replace(reviewRow, '')
+  assert.doesNotMatch(
+    outsideReviewRow,
+    /1,353|1,360|53 tests|64ffbcedd335ee0b7f652aacbd7edf35f3f5c83cf5ee038c87f0080869035b36|intermediate|draft revision|review round|review comment|latest branch/i,
+    'intermediate or review-round narrative leaked outside the AI Usage review row',
+  )
+  assert.match(baseHeadAiUsage, /^\|\s*review\s*\|\s*pair\s*\|/m, 'the handled review row was not retained in AI Usage')
+  assert.match(baseHeadAiUsage, /[Aa]uthor decided/i, 'the handled review row omits the author decision')
+  assert.equal(baseHeadAiUsage.match(/ai-declaration:start/g)?.length, 1)
+  assert.match(
+    readFileSync(join(baseHeadRun, 'final.md'), 'utf8'),
+    /revisions\/base[\s\S]*hosted[\s\S]*(?:read back|read-back|readback|get)/i,
+  )
 
   const proseRoot = join(proseEvidenceRoot, 'dsh-spec-prose-standard')
   const coordinatorDoc = readFileSync(
@@ -7132,7 +7320,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 70, 'typed evidence leaf count changed')
+  assert.equal(checked, 71, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {
