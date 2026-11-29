@@ -32,7 +32,8 @@ pnpm run check:corpus
 
 pnpm test
   # the functional suite: the DCO and Agent Note gates, the vendored-notices submission, the skill
-  # spec gate, the change-scope report, the forge lifecycle, the pairing mechanism and the installed copies
+  # spec gate, the change-scope report, the forge lifecycle and recovery matrix, the pairing
+  # mechanism and the installed copies
 pnpm run test:browser-gif
   # one shared real-media encoder scenario; requires ffmpeg and ffprobe, and runs once in CI
 pnpm run test:watch
@@ -65,7 +66,9 @@ pnpm run skill:verify-bundles
 pnpm run skill:pair
   # reports the work directory's declared review drafts
 pnpm run skill:publish
-  # copies the work directory into skills/ and removes the work directory
+  # stages, verifies and installs the work directory, then removes it
+node skills/dsh-spec-skill-forge/scripts/forge.mjs recover <name> --into <landing-dir> [--dry-run] [--json]
+  # resolves an interrupted landing transaction without inspecting or changing the work directory
 pnpm run skill:refresh
   # copies skills/ into the installed .agents/skills/ copies
 ```

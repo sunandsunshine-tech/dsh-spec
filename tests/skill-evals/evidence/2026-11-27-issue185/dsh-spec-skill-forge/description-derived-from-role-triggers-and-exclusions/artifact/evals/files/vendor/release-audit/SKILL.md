@@ -1,14 +1,14 @@
 ---
 name: release-audit
-description: "Use when reviewing a release candidate's evidence before shipping, including version alignment, migration and rollback evidence, and compatibility gaps. Not for deployment, applying migrations, managing feature flags, approving security exceptions, or incident response."
+description: "Use when reviewing a release candidate's pre-ship evidence for version, migration, rollback, and compatibility. Do not use to deploy, apply migrations, manage feature flags, approve security exceptions, or respond to incidents."
 license: "MIT"
 ---
 
 # Release audit
 
-Review a release candidate's version, migration, rollback, and compatibility evidence before shipping. Report what the evidence supports and identify gaps or missing evidence.
+Review a release candidate's version, migration, rollback, and compatibility evidence before shipping.
 
-Keep the work at evidence review. Do not deploy the release, apply migrations, manage feature flags, approve security exceptions, or respond to incidents. Those actions remain outside this skill even when the review finds a problem.
+This is a read-only evidence review. Do not deploy, apply migrations, manage feature flags, approve security exceptions, or respond to incidents.
 
 ## Procedure
 

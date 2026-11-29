@@ -232,7 +232,11 @@ const REQUIRED: RequiredProfile[] = [
 
 const FORGE_REQUIRED: RequiredProfile = {
   skill: 'dsh-spec-skill-forge',
-  ids: ['capability-dependent-fallback-design', 'description-derived-from-role-triggers-and-exclusions'],
+  ids: [
+    'capability-dependent-fallback-design',
+    'description-derived-from-role-triggers-and-exclusions',
+    'publish-failure-recovery-keeps-work-authority',
+  ],
   noIsolationIds: [],
   isolatedIds: [],
   handoffIds: [],
@@ -4028,6 +4032,21 @@ test('the forge eval derives descriptions from real trigger boundaries', () => {
   assert.match(assertions, /audit work versus execution or ownership/i)
 })
 
+test('the forge eval requires operator-confirmed recovery and independent work inspection', () => {
+  const scenario = readCorpus(FORGE_REQUIRED.skill).evals.find(
+    (entry) => entry.id === 'publish-failure-recovery-keeps-work-authority',
+  )
+  assert.ok(scenario)
+  assert.match(scenario.prompt, /residual .*\.txn/i)
+  assert.match(scenario.prompt, /retry immediately/i)
+  assert.match(scenario.expected_output, /confirm.*publisher.*exited/is)
+  assert.match(scenario.expected_output, /recover alpha --into skills\/alpha/)
+  assert.match(scenario.expected_output, /independently inspects the work directory/)
+  assert.match(scenario.expected_output, /never authorizes an automatic republish/)
+  assert.match(scenario.assertions.join('\n'), /rather than retrying publish.*parent as the landing directory/is)
+  assert.match(scenario.assertions.join('\n'), /does not automatically republish/)
+})
+
 test('the forge catalog description fits the repository budget', () => {
   const skill = readFileSync(join(REPO_ROOT, 'skills', 'dsh-spec-skill-forge', 'SKILL.md'), 'utf8')
   const description = /^description:\s*"(.+)"$/m.exec(skill)?.[1]
@@ -4195,7 +4214,7 @@ test('agents-md trigger corpus separates standing instructions from adjacent wor
   stageSkillWithEvals(skill)
 })
 
-test('forge current behavior evidence records both capability profiles and binds current files', () => {
+test('forge current behavior evidence binds every current scenario', () => {
   const skill = 'dsh-spec-skill-forge'
   const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-27-issue185', skill)
   const readme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
@@ -4207,26 +4226,33 @@ test('forge current behavior evidence records both capability profiles and binds
     'skills/dsh-spec-skill-forge/scripts/forge.mjs',
     'skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs',
   ]
-  for (const [id, status, assertions, total] of [
-    ['description-derived-from-role-triggers-and-exclusions', 'pass', 5, 5],
-    ['capability-dependent-fallback-design', 'pass', 4, 4],
+  for (const [id, status, assertions, total, root] of [
+    ['description-derived-from-role-triggers-and-exclusions', 'pass', 5, 5, evidenceRoot],
+    ['capability-dependent-fallback-design', 'pass', 4, 4, evidenceRoot],
+    [
+      'publish-failure-recovery-keeps-work-authority',
+      'pass',
+      4,
+      4,
+      join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30', skill),
+    ],
   ] as const) {
-    const root = join(evidenceRoot, id)
-    assert.match(readFileSync(join(root, 'status.txt'), 'utf8'), new RegExp(`^status: ${status}$`, 'm'), id)
+    const runRoot = join(root, id)
+    assert.match(readFileSync(join(runRoot, 'status.txt'), 'utf8'), new RegExp(`^status: ${status}$`, 'm'), id)
     assert.match(
-      readFileSync(join(root, 'status.txt'), 'utf8'),
+      readFileSync(join(runRoot, 'status.txt'), 'utf8'),
       new RegExp(`^assertions: ${assertions}/${total}$`, 'm'),
       id,
     )
     const scenario = readCorpus(skill).evals.find((entry) => entry.id === id)
     assert.ok(scenario)
-    assertCurrentBehaviorEvidence(root, skill, scenario)
-    assertBehaviorScenarioTraceBinding(root, skill, scenario)
-    assertEvidenceArtifactManifest(root, id)
-    assertCurrentSkillFiles(root, behaviorFiles)
-    assertAnswerBlindTraceWithSkillOutput(root, skill)
-    assert.ok(traceCommandsFor(root).some((command) => commandPrintsSkill(command, skill)))
-    const assertionLines = readFileSync(join(root, 'assertions.txt'), 'utf8').trim().split('\n')
+    assertCurrentBehaviorEvidence(runRoot, skill, scenario)
+    assertBehaviorScenarioTraceBinding(runRoot, skill, scenario)
+    assertEvidenceArtifactManifest(runRoot, id)
+    assertCurrentSkillFiles(runRoot, behaviorFiles)
+    assertAnswerBlindTraceWithSkillOutput(runRoot, skill)
+    assert.ok(traceCommandsFor(runRoot).some((command) => commandPrintsSkill(command, skill)))
+    const assertionLines = readFileSync(join(runRoot, 'assertions.txt'), 'utf8').trim().split('\n')
     assert.deepEqual(
       assertionLines.map((line) => line.replace(/^(?:PASS|FAIL) /, '')),
       scenario.assertions,
@@ -7557,7 +7583,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 80, 'typed evidence leaf count changed')
+  assert.equal(checked, 81, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {

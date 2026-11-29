@@ -3,7 +3,8 @@
 The suite covers the checks and tooling this repository owns rather than the skills it ships: the DCO
 and commit-metadata check, the vendored-notices submission, the CLI contract, the corpus and bundle
 gates, the pinned toolchain, the skill gate, the Agent Note gate, the change-scope report, the draft
-lifecycle, the installed-copy refresh, the shipped pairing mechanism and retained model evidence. Run
+and transactional publish lifecycle, the installed-copy refresh, the shipped pairing mechanism and
+retained model evidence. Run
 the commands below from the repository root.
 
 ```sh
@@ -28,9 +29,10 @@ line, and the test fails rather than skipping when either binary is absent.
 |---|---|
 | `helpers/fixtures.ts` | Scratch repositories: a temporary directory with its own `git init`, files, and a commit. A gate reads its scope through `--root`, so a case needs a real repository rather than a mock. |
 | `helpers/workspace.ts` | Scratch directory trees for the workspace tooling: a temporary root, files written into it, and a disposal, without Git. |
-| `helpers/cli.ts` | Invoking a repository-side script, and reading its exit status and both streams. |
+| `helpers/cli.ts` | Invoking a repository-side script, and reading its exit status or terminating signal and both streams. |
 | `helpers/bundles.ts` | The work-draft/landed bundle resolution shared by the cases that run a bundled skill script. |
 | `helpers/fake-cdp-chrome.mjs` | A deterministic fake DevTools endpoint for the browser GIF capture fixture: programmatic commands, successful screenshots, post-handshake disconnects and a descendant process for cleanup checks. |
+| `helpers/forge-fault-hook.mjs` | A test-only `node:fs` preload for the forge recovery suite: deterministic copy, rename, cleanup and symlink-identity faults, real child SIGKILL checkpoints, a two-process barrier, and a canary that fails if recovery addresses the work directory. Production code has no failpoint; timeout teardown reaps both children before workspace cleanup. |
 | `cli-contract.test.ts` | The shared command-line contract: `--help`/`-h`, unknown-option diagnostics, exit codes and indented JSON, checked across the repository and bundled scripts. |
 | `dco.test.ts` | `scripts/verify-dco.ts`: every unfolded LF or CRLF final-block sign-off, hostile separator-safe metadata, per-SHA GitHub committer and signature facts, Git's actual prospective PR subjects by non-merge commit count, and the explicit one-parent positive true-end post-squash mode. |
 | `toolchain.test.ts` | The pinned pnpm version agreeing across `package.json`, the checks workflow and the lockfile's self-management document; the Node engine, CI matrix, type-check configuration, direct toolchain pins, format/lint/type negative controls and shipped bundle targets. |
@@ -41,7 +43,8 @@ line, and the test fails rather than skipping when either binary is absent.
 | `vendored-submission.test.ts` | `scripts/submit-vendored.ts`: the payload the dependency-submission endpoint requires, printed by a dry run; and the generated notice table plus each skill-root bundled-package list. |
 | `skill-spec.test.ts` | `skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs`: the mechanical half of Agent Skills conformance. |
 | `agent-notes.test.ts` | `skills/dsh-spec-agent-notes/scripts/notes.mjs`: `init`, the non-empty active Agent Note tree (folders, filenames, header, required sections, declared companions, non-default roots and symlinked paths) and the non-empty frozen archive (manifest, required companion readiness, seal, append-only baseline and sealed companions). |
-| `forge-lifecycle.test.ts` | `skills/dsh-spec-skill-forge/scripts/forge.mjs`: the work directory, translation-pair and publish lifecycle, including the pair exclusion and cleanup scope. |
+| `forge-lifecycle.test.ts` | `skills/dsh-spec-skill-forge/scripts/forge.mjs`: the work directory, declared-review-draft and transactional publish lifecycle, including the pair exclusion and cleanup scope. |
+| `forge-recovery.test.ts` | `skills/dsh-spec-skill-forge/scripts/forge.mjs`: canonical future paths and final-entry symlink refusal, the complete empty/stage/backup/both by real/absent/other recovery matrix, copy/rename/cleanup and real child SIGKILL failures, concurrent idempotent recovery, dry-run and JSON exits, and the work-directory access boundary. |
 | `skill-defaults.test.ts` | The default-bearing skill inventory, the single shared default contract in each skill, its use-site values, and the forge's acceptance requirement. |
 | `refresh-skills.test.ts` | `scripts/refresh-skills.ts`: each skill under `skills/` replaces its installed copy, and other installed skills stay alone. |
 | `translation-docs.test.ts` | The pairing mechanism (source in `package/dsh-spec-translate-docs/`, bundle at the work-draft path while forging and under `skills/` after landing): the existing-pair gate, one aggregate multi-language record per source, per-file source and target languages, `--select`/`--skip` and discovery prunes, structural switchers and link locale, generated regions with section anchors and the region helper CLI, the briefing and mechanical splice, the terminology template and the CLI's failure modes. |

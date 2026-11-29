@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-10-26-forging-dsh-spec-skill-forge.md --target <lang>
 /agent-note-forge-the-skill-forge-around-precise-anchors:
-  en: e1103423597f2c81
-  zh: ff47b65ddc6bd82a
+  en: ffa9e76fba45e0c0
+  zh: 6ff78a1671a17618
 /agent-note-forge-the-skill-forge-around-precise-anchors/problem:
   en: 2071fffbd3ee122a
   zh: d553f38e82add5a5
 /agent-note-forge-the-skill-forge-around-precise-anchors/decision:
-  en: 8c49349af997cead
-  zh: f918f293d513c84a
+  en: dd7c1af7b2757b4e
+  zh: c050c44bf85e109a
 /agent-note-forge-the-skill-forge-around-precise-anchors/decision/dispositions:
-  en: d496a806343e820c
-  zh: 689b609b9a61dc96
+  en: 9168ac4ba765a2a3
+  zh: 282486620ea2f860
 /agent-note-forge-the-skill-forge-around-precise-anchors/decision/exclusions:
-  en: bc8f1cb872a65641
-  zh: 0b21f1b13f184e09
+  en: 48bc10b721b45692
+  zh: 71152ae091b1bfd6
 /agent-note-forge-the-skill-forge-around-precise-anchors/alternatives-considered:
-  en: f426c4b3a823e2d9
-  zh: 2b79260004d3191d
+  en: 404ddcc82e061e0c
+  zh: 97d159f5c900c0f8
 /agent-note-forge-the-skill-forge-around-precise-anchors/consequences:
-  en: 5ebdf7039345d513
-  zh: afa82a2be7adc4f3
+  en: 4492f19d6bee5a9d
+  zh: a99e2384082a0b8a

@@ -1,6 +1,6 @@
 # Agent Note: Skill forge publication survives process termination
 
-Status: proposed
+Status: implemented
 
 English | [中文](2026-11-30-forge-publish-survives-process-termination.zh.md)
 
@@ -8,13 +8,13 @@ Tracking: #130.
 
 ## Problem
 
-The current `publish` command mutates the only authoritative work directory before it has retained a copy elsewhere. It removes every declared review draft from the work directory, removes the old landing directory, copies the now-mutated work directory into the landing path, and only then removes the work directory. Process termination can therefore leave either the work directory without its review drafts, the landing path empty or partially copied, or both. The work directory no longer contains the complete input needed to retry, and Git is not a recovery source for uncommitted or ignored draft files.
+The former `publish` command mutated the only authoritative work directory before it retained a copy elsewhere. It removed every declared review draft from the work directory, removed the old landing directory, copied the mutated work directory into the landing path, and only then removed the work directory. Process termination could therefore leave either the work directory without its review drafts, the landing path empty or partially copied, or both. The work directory no longer contained the complete input needed to retry, and Git is not a recovery source for uncommitted or ignored draft files.
 
-Deferring one cleanup step is insufficient. If the old landing directory is removed before a copy completes, an interrupted copy exposes a partial or mixed landing directory. The current lexical containment check also does not establish that two path spellings name the resources the operation assumes, and it does not define how symlinked ancestors affect that identity.
+Deferring one cleanup step is insufficient. If the old landing directory is removed before a copy completes, an interrupted copy exposes a partial or mixed landing directory. The former lexical containment check also did not establish that two path spellings named the resources the operation assumed, and it did not define how symlinked ancestors affected that identity.
 
-## Proposal
+## Decision
 
-Replace publication's destructive in-place replacement with canonical path validation and a bounded directory transaction beside the landing directory. The work directory remains unchanged until the complete candidate has been installed at the landing path. An ordinary `publish` refuses any residue from an earlier transaction. An explicit `recover` resolves only the finite states of the landing transaction and never reads, moves, or deletes the work directory.
+Publication uses canonical path validation and a bounded directory transaction beside the landing directory instead of destructive in-place replacement. The work directory remains unchanged until the complete candidate has been installed at the landing path. An ordinary `publish` refuses any residue from an earlier transaction. An explicit `recover` resolves only the finite states of the landing transaction and never reads, moves, or deletes the work directory.
 
 ### Path identity and symlinks
 
@@ -59,9 +59,10 @@ After those checks, publication proceeds in this order:
 3. Create `T/stage/`, revalidate it as a canonical real directory, and copy `W` into it, excluding the declared companion paths.
 4. If `L` exists, rename `L` to `T/backup/`.
 5. Rename `T/stage/` to `L`. This rename is the install point.
-6. Remove `W` on an uninterrupted successful publish.
-7. Remove `T/backup/` when present.
-8. Remove `T`.
+6. Read the installed `L` and verify it exactly against the manifest captured from the complete `T/stage/`.
+7. After verification, remove `W` on an uninterrupted successful publish.
+8. Remove `T/backup/` when present.
+9. Remove `T`.
 
 The candidate is complete before the old landing is moved. The landing path can be old, absent, or new during the two renames, but it never contains a mixture of old and new files. An ordinary error stops at the failed step and leaves any transaction state already created; once `T` exists, `publish` does not remove it automatically or continue into a fallback copy. `recover` never performs step 6.
 
@@ -69,7 +70,9 @@ The candidate is complete before the old landing is moved. The landing path can 
 
 ### Recovery protocol
 
-Add `recover <name> --into <landing-dir>` with the existing `--dry-run` and `--json` conventions. It rejects `--companion` with exit `2`. Recovery never resolves, stats, reads, writes, renames, or deletes `W`; an accepted `--forge` is display-only context for naming the untouched work path. No work content identity participates in recovery.
+`recover <name> --into <landing-dir>` uses the existing `--dry-run` and `--json` conventions. `--into` names `L` itself, not the parent that contains its transaction. It rejects `--companion` with exit `2`. Recovery never resolves, stats, reads, writes, renames, or deletes `W`; an accepted `--forge` is display-only context for naming the untouched work path. No work content identity participates in recovery.
+
+Before recovery starts, the operator confirms that the publisher process which created `T` has exited. `recover` has no PID lease, creates no lease file, and does not take over a transaction from a live publisher.
 
 Before any recovery action, if `T` is absent, `recover` exits `1` and changes nothing.
 
@@ -88,7 +91,7 @@ The empty-`T`/real-`L` outcome is deliberately not a success claim. It is indist
 
 Each run first selects one valid table row and its terminal condition. Before every rename or removal, and again after every successful action or `ENOENT`, it re-reads and revalidates the full state. No cached snapshot authorizes the next action. The fresh state must equal the selected row, a post-action prefix of that row, or the selected terminal; a different valid row seen by a process that starts later is classified afresh. An `ENOENT` succeeds only when the fresh state proves the selected action had already produced its expected post-action prefix or terminal. Any other filesystem error fails the action without advancing to the next step. Any incompatible, unknown, symlinked, or contradictory state stops with exit `1` and no further mutation.
 
-Concurrent `recover` processes need no additional lock. Two removals may race, one `rename` may win, and the loser must re-read before continuing. A rollback loser therefore sees `stage` only beside a real `L`: it continues the same terminal cleanup instead of treating the missing `backup` as a new contradiction. A committed-cleanup loser that finds `backup` already absent beside an empty `T` and real `L` keeps the known committed outcome and finishes removing `T`. A process that starts after the winner has already removed `T` exits through the no-transaction precondition. Tests must run two `recover` processes against at least the rollback, staging-abort, committed-cleanup, and unconfirmed-install states and verify one stable terminal `L`/`T` state with no `W` access.
+Concurrent `recover` processes need no additional lock. Two removals may race, one `rename` may win, and the loser must re-read before continuing. A rollback loser therefore sees `stage` only beside a real `L`: it continues the same terminal cleanup instead of treating the missing `backup` as a new contradiction. A committed-cleanup loser that finds `backup` already absent beside an empty `T` and real `L` keeps the known committed outcome and finishes removing `T`. A process that starts after the winner has already removed `T` exits through the no-transaction precondition. The suite runs two `recover` processes against the rollback, staging-abort, committed-cleanup, and unconfirmed-install states and verifies one stable terminal `L`/`T` state with no `W` access.
 
 Every outcome that enters recovery result reporting includes the structured `workUntouched: true` and `completion: "unconfirmed"` fields, along with its outcome-specific `stage`. `workUntouched` means recovery performed no filesystem operation on `W`; `completion` describes publication, not the recovery action. `committed-work-retained` and `publish-outcome-unconfirmed` are action failures with exit `1`. `aborted` and `rolled-back` are completed recovery actions with exit `0`, while their publication completion remains unconfirmed.
 
@@ -108,15 +111,15 @@ Any residual `T` makes a new ordinary `publish` fail closed before directory cre
 
 These guarantees cover observable process termination after any step above on a filesystem where same-directory directory renames, recursive copies, `lstat`, and `realpath` have the stated local behavior. Concurrent `recover` is covered only through the re-read and equivalent-terminal rules above. The design does not claim recovery from machine power loss, storage failure, SMB or another remote filesystem, Windows path identity or directory-swap semantics, malicious concurrent mutation, or arbitrary changes made outside the forge. The transaction does not add `fsync` durability. If the filesystem cannot provide the required path or rename behavior, publication or recovery fails instead of claiming success. No requirement here adds a new Windows or SMB durability claim.
 
-### Migration cost
+### Compatibility and adoption
 
-This changes only the publisher lifecycle, not the crafted skill. `W`, `L`, companion declarations, skill names, and existing landing contents need no data migration. The implementation replaces the simple-copy action plan in `package/dsh-spec-skill-forge/forge.ts`, adds canonical existing-or-future path resolution and final-entry symlink checks, extends command parsing with `recover`, and adds markerless transaction-state and two-process recovery tests. `skills/dsh-spec-skill-forge/SKILL.md`, its generated help, command documentation, `AGENTS.md`/`package/AGENTS.md` publish descriptions, and the shipped bundle must describe the new lifecycle. Adoption requires temporary space for one complete staged copy and one moved backup. Existing ancestor symlinks need no layout migration; only a symlink at the final `W` or `L` entry fails closed.
+This change is limited to the publisher lifecycle, not the crafted skill. `W`, `L`, companion declarations, skill names, and existing landing contents need no data migration. `package/dsh-spec-skill-forge/forge.ts` replaces the simple-copy action plan, resolves existing-or-future canonical paths, checks final-entry symlinks, parses `recover`, and implements markerless transaction state with two-process recovery tests. `skills/dsh-spec-skill-forge/SKILL.md`, its generated help, command documentation, `AGENTS.md`/`package/AGENTS.md` publish descriptions, and the shipped bundle describe this lifecycle. Adoption uses temporary space for one complete staged copy and one moved backup. Existing ancestor symlinks need no layout migration; a symlink at final `W` or `L` fails closed.
 
-The reservation `.dsh-spec-forge-<name>.txn` is new. A pre-existing entry at the reserved path is residue only if it matches the transaction protocol; otherwise ordinary publish fails closed and requires inspection. Deployments must not run the old and new publisher concurrently because the old implementation neither creates nor observes the lock.
+The reserved `.dsh-spec-forge-<name>.txn` path belongs to this protocol. A pre-existing entry there is residue only when it matches the transaction protocol; otherwise ordinary publish fails closed and requires inspection. Deployments do not run the earlier publisher concurrently because it neither creates nor observes the lock.
 
 ### Related decisions
 
-[Forge the skill forge around precise anchors](../../implemented/process/2026-10-26-forging-dsh-spec-skill-forge.md) remains authoritative for the forge's body, anchors, read-only checks, and declarative review boundary. This proposal partially supersedes its rejection of staging, backup, a bounded publisher transaction, canonical path identity, and a symlink policy while leaving its shipped implementation and other facts current until this proposal is implemented. [Declarative review drafts in the skill forge](../../implemented/process/2026-10-27-forging-dsh-spec-skill-forge.md) remains authoritative for the declaration, pair-reporting, orphan, and companion-exclusion rules.
+[Forge the skill forge around precise anchors](2026-10-26-forging-dsh-spec-skill-forge.md) remains authoritative for the forge's body, anchors, read-only checks, and declarative review boundary. This record partially supersedes its rejection of staging, backup, a bounded publisher transaction, canonical path identity, and a symlink policy; the earlier record's other facts remain current. [Declarative review drafts in the skill forge](2026-10-27-forging-dsh-spec-skill-forge.md) remains authoritative for the declaration, pair-reporting, orphan, and companion-exclusion rules. This record partially supersedes that record's publication-removal mechanics: publish excludes companions from the staged candidate and leaves them in `W` until the verified install commits.
 
 ## Alternatives considered
 
@@ -134,21 +137,23 @@ The reservation `.dsh-spec-forge-<name>.txn` is new. A pre-existing entry at the
 
 **Bind recovery to the work directory or authenticate its content.** Recovery would need a second authority, path identity, or content hash, while its safe action already avoids `W`. The operator or agent can inspect `W` independently after recovery; binding it to recovery adds state and failure modes without protecting `L` or `T`.
 
-## Acceptance criteria
+## Verification
 
-- **AC-1: canonical path identity and final symlinks.** `publish` lexically normalizes `.`/`..`, repeated and trailing separators, resolves existing ancestor symlinks to canonical realpath identity, and uses only those canonical paths thereafter. It rejects equal, nested, and canonical aliases; revalidates after creating a missing parent and `T`; and fails when final `W`, `L`, `T`, `T/stage/` or `T/backup/` is a symlink. Tests cover lexical aliases, allowed ancestor symlinks, final symlink rejection, missing parents, and post-create canonical drift.
-- **AC-2: recovery has no work dependency.** For every valid outcome that enters recovery result reporting, `recover` performs no filesystem operation on `W`, accepts no work content identity, and reports `workUntouched: true` plus `completion: "unconfirmed"`. Integration fixtures exercise external `W` states that are complete, partial and absent while asserting that recovery itself never accesses `W` and that no result authorizes overwriting `L`.
-- **AC-3: markerless state model.** `T` contains only validated real-directory `stage/` and `backup/` entries; empty `T` is valid; no commit marker exists. Validation order is paths, transaction layout, `L` type, then the state row, and the full state table has no unclassified valid state or contradictory action.
-- **AC-4: concurrent recovery.** Two `recover` processes reach one stable terminal `L`/`T` state without an additional lock, re-read the full state before and after each action, and accept `ENOENT` only when a fresh read proves the intended or equivalent terminal state.
-- **AC-5: safe unfinished first publication.** If an initially absent landing was installed before cleanup, recovery removes the empty `T`, leaves `W` and `L` untouched, reports `publish-outcome-unconfirmed` with exit `1`, and does not claim that `publish` completed.
-- **AC-6: structured CLI outcomes.** The JSON envelope remains `{ command, dryRun, results }`; `recover` start-time no-transaction and invalid-state failures exit `1` on stderr without a result row, and `--companion` exits `2` without a result row. `committed-work-retained` exits `1`; `stage`, `workUntouched`, and `completion` are additive structured fields rather than message text.
-- **AC-7: dry run changes nothing.** `publish --dry-run` and `recover --dry-run` create no parent, transaction, staged copy, backup, or work directory and remove nothing. A valid recovery dry run exits `0`, reports the predicted stage with `would: true`, and does not claim publication completion.
-- **AC-8: publish data boundary.** Before installation, a terminated publish leaves `W` complete and `L` old or absent; installation exposes old, absent, then new `L`, never a mixed tree; an existing landing is still replaced; declared companions remain in `W` until commit and never enter `stage/` or the installed landing.
-- **AC-9: platform claim.** Tests and documentation claim only observable local filesystem process-termination recovery with the required rename, copy, `lstat`, and `realpath` behavior. They add no Windows, SMB, remote-filesystem, power-loss, or `fsync` promise.
+The shipped tests anchor the decision as follows:
+
+- **Canonical path identity and final symlinks.** `publish` lexically normalizes `.`/`..`, repeated and trailing separators, resolves existing ancestor symlinks to canonical realpath identity, and uses only those canonical paths thereafter. It rejects equal, nested, and canonical aliases; revalidates after creating a missing parent and `T`; and fails when final `W`, `L`, `T`, `T/stage/` or `T/backup/` is a symlink. Tests cover lexical aliases, allowed ancestor symlinks, final symlink rejection, missing parents, and post-create canonical drift.
+- **Recovery has no work dependency.** For every valid outcome that enters recovery result reporting, `recover` performs no filesystem operation on `W`, accepts no work content identity, and reports `workUntouched: true` plus `completion: "unconfirmed"`. Integration fixtures exercise external `W` states that are complete, partial and absent while asserting that recovery itself never accesses `W` and that no result authorizes overwriting `L`.
+- **Markerless state model.** `T` contains only validated real-directory `stage/` and `backup/` entries; empty `T` is valid; no commit marker exists. Validation order is paths, transaction layout, `L` type, then the state row, and the full state table has no unclassified valid state or contradictory action.
+- **Concurrent recovery.** Two `recover` processes reach one stable terminal `L`/`T` state without an additional lock, re-read the full state before and after each action, and accept `ENOENT` only when a fresh read proves the intended or equivalent terminal state.
+- **Safe unfinished first publication.** If an initially absent landing was installed before cleanup, recovery removes the empty `T`, leaves `W` and `L` untouched, reports `publish-outcome-unconfirmed` with exit `1`, and does not claim that `publish` completed.
+- **Structured CLI outcomes.** The JSON envelope remains `{ command, dryRun, results }`; `recover` start-time no-transaction and invalid-state failures exit `1` on stderr without a result row, and `--companion` exits `2` without a result row. `committed-work-retained` exits `1`; `stage`, `workUntouched`, and `completion` are additive structured fields rather than message text.
+- **Dry run changes nothing.** `publish --dry-run` and `recover --dry-run` create no parent, transaction, staged copy, backup, or work directory and remove nothing. A valid recovery dry run exits `0`, reports the predicted stage with `would: true`, and does not claim publication completion.
+- **Publish data boundary.** Before installation, a terminated publish leaves `W` complete and `L` old or absent; installation exposes old, absent, then new `L`, never a mixed tree; an existing landing is still replaced; declared companions remain in `W` until commit and never enter `stage/` or the installed landing.
+- **Platform claim.** Tests and documentation claim only observable local filesystem process-termination recovery with the required rename, copy, `lstat`, and `realpath` behavior. They add no Windows, SMB, remote-filesystem, power-loss, or `fsync` promise.
 
 ### Failure matrix
 
-| Failure or evidence | Required result |
+| Failure or evidence | Shipped result |
 |---|---|
 | Canonical path, canonical alias, final-entry symlink, or post-create/canonical-drift check fails | Exit `1` before mutating `W` or `L`; `T` is absent unless a second check finds an unsafe residue, which is left for `recover` inspection. |
 | Process terminates while copying `stage/` | State `stage` only with `L` old or absent; `recover` removes `T`, leaves `W` untouched, and reports `aborted`. |
@@ -161,9 +166,11 @@ The reservation `.dsh-spec-forge-<name>.txn` is new. A pre-existing entry at the
 | `publish` finds any transaction path | Exit `1` before creating or mutating any target; report the exact recovery command. |
 | `recover` has no `T` | Exit `1` and change nothing. |
 | `recover` receives `--companion` | Exit `2` as a usage error and change nothing. |
-| Successful publish or implementation tests | Cover absent and existing `L`, companion exclusion, exact staged content, no mixed landing, all acceptance items above, and the bilingual/corpus gates. |
+| Successful publish or implementation tests | Cover absent and existing `L`, companion exclusion, exact staged content, no mixed landing, all verification items above, and the bilingual/corpus gates. |
 
-## Risks
+## Consequences
+
+A complete staged copy and one moved backup buy all-or-nothing tree visibility across observable process termination. The following costs and limits remain:
 
 - The landing path is briefly absent between moving the old directory to `backup/` and installing `stage/`. Publication guarantees atomic whole-tree visibility, not continuous availability.
 - Staging requires free space for a complete extra copy, and an existing landing needs rename capacity for a complete backup. The implementation must surface those failures and leave a recoverable transaction rather than falling back to direct copying.

@@ -1,5 +1,10 @@
-Forged the minimal one-sentence revision in [SKILL.md](/workspace/.agents/dsh-spec-skill-forge/isolated-audit/SKILL.md). It now requires a one-pass, independent audit path; uses isolated subagents when supported; and explicitly hands off when no verified equivalent path exists. The source description, scope, name, and license remain unchanged.
+The minimal revision is complete in [SKILL.md](/workspace/.agents/dsh-spec-skill-forge/isolated-audit/SKILL.md). It retains one-pass isolated subagent audits when supported, permits an equivalent path only after verifying the audit boundary, and otherwise withholds findings and requires an explicit resumable handoff. The rationale and capability-profile evidence are in the [decision record](/workspace/.agents/dsh-spec-skill-forge/record/isolated-audit.md).
 
-Verification passed all 13 skill-spec checks and the review-pair check. The full design record is at [isolated-audit.md](/workspace/.agents/dsh-spec-skill-forge/record/isolated-audit.md).
+Validation passed: 13/13 specification checks, pairing clean, and no partial publication artifacts.
 
-Publication is blocked because `.agents/skills/isolated-audit` is on a read-only filesystem: both publishing and direct directory creation returned `EROFS`. No partial target exists. The validated draft remains intact; publication can resume once a writable project landing path named `isolated-audit` is available.
+Publication was blocked because `/workspace/.agents/skills` is read-only (`EROFS`).
+
+- Completed: forged draft, decision record, and verification.
+- Remaining: install the draft at `.agents/skills/isolated-audit`.
+- Missing capability: a writable `.agents/skills` mount.
+- Next step: once writable, run `node .agents/skills/dsh-spec-skill-forge/scripts/forge.mjs publish isolated-audit --into .agents/skills/isolated-audit`.
