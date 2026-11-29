@@ -60,7 +60,15 @@ material.
 The runner also appends an instruction naming the installed target
 `.agents/skills/<skill>/SKILL.md` and requiring the model to work only inside the project. A
 scenario may set `allow_subagents: true` to permit isolated subagents; otherwise the wrapper
-forbids them.
+forbids them. A subagent-capable run omits `--ephemeral` so the parent rollout exists inside the
+run's disposable Codex home for child creation; no-subagent runs retain ephemeral execution. The
+subagent-capable Codex home has a 512 MiB tmpfs bound while ordinary runs retain 64 MiB. Rollout
+persistence or subagent-spawn errors in Codex's stderr fail the run even when the process exits zero.
+No-subagent runs also disable `multi_agent_v2` in the isolated config and command line. A
+subagent-capable run leaves routing, concurrency and tool choice to Codex's effective defaults. Its
+trace must contain a completed collab item with a completed child state; otherwise the run fails as
+unverified. These Codex-specific requirements belong to this development measurement runner, not to
+the shipped skills or generic eval scenarios.
 
 The runner writes `evidence.json`, a normalized trace and the final response, exact input and
 behavior-bearing installed-skill hashes and modes, the canonical scenario hash, NUL-safe changed
@@ -123,7 +131,8 @@ recovery.
 
 Model output limits are part of the runner contract: the final response is at most 2 MiB; each
 retained artifact is at most 16 MiB, with at most 256 files and 64 MiB in total. The workspace and
-`/tmp` mounts are each at most 512 MiB, the Codex home is at most 64 MiB, the response mount is at
+`/tmp` mounts are each at most 512 MiB, the Codex home is at most 512 MiB for subagent-capable runs
+and 64 MiB otherwise, the response mount is at
 most 8 MiB, and `/home` is at most 128 MiB. The runner rejects logical file sizes before reading or
 copying, streams hashes in fixed-size chunks, and does not process final responses or artifacts
 after a non-zero model exit. `tmpfs --size` limits allocated blocks; the logical-size checks also

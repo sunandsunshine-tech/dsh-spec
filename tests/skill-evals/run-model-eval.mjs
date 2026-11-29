@@ -41,11 +41,17 @@ import {
   hashFileNoFollow,
   mediaExecutablePaths,
   modeBits,
+  modelAgentConfigLines,
+  modelCodexHomeBytes,
+  modelExecArgs,
+  modelFeatureArgs,
+  modelRuntimeFailure,
   parseNulSeparatedPaths,
   proxyProviderLines,
   readFileNoFollowLimited,
   readSafeModelCatalog,
   removeModelTree,
+  returnedIsolatedContext,
   resolveCapability,
   resolveExecutableFile,
   resolveMiseMediaRoot,
@@ -550,7 +556,7 @@ async function startModelAuthProxy(upstream, token) {
   }
 }
 
-async function createIsolatedCodexHome(root) {
+async function createIsolatedCodexHome(root, allowSubagents) {
   const sourceHome = configuredCodexHome()
   const sourceConfig = readFileSync(join(sourceHome, 'config.toml'), 'utf8')
   const lines = sourceConfig.split('\n')
@@ -612,6 +618,7 @@ async function createIsolatedCodexHome(root) {
           .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),
         model_catalog_sha256: modelCatalog ? sha256(modelCatalog) : null,
         credential_mode: authProxy ? 'host-proxy' : 'direct',
+        subagent_threads: allowSubagents ? MODEL_EVIDENCE_LIMITS.subagentThreads : null,
       }),
     )
     const rewrittenTopLevel = modelCatalogLine
@@ -627,6 +634,7 @@ async function createIsolatedCodexHome(root) {
         '',
         header,
         ...providerSection,
+        ...modelAgentConfigLines(allowSubagents),
         '',
         '[sandbox_workspace_write]',
         'network_access = true',
@@ -661,6 +669,7 @@ function isolatedCodexCommand(
   const codexPath = run('which', [codexBinary], {}).stdout.trim()
   if (!codexPath) throw new Error(`cannot find Codex binary: ${codexBinary}`)
   const codexRuntimeSha256 = hashFileNoFollow(realpathSync(codexPath))
+  const codexHomeBytes = modelCodexHomeBytes(allowSubagents)
   const pnpmPath = run('which', ['pnpm'], {}).stdout.trim()
   if (!pnpmPath) throw new Error('cannot find pnpm')
   const nodeRuntimeRoot = dirname(dirname(realpathSync(process.execPath)))
@@ -747,7 +756,7 @@ function isolatedCodexCommand(
       '--ro-bind',
       controlRoot,
       '/run/control',
-      ...sandboxTmpfsArgs(MODEL_EVIDENCE_LIMITS, { includeWorkspace: workspaceWritable }),
+      ...sandboxTmpfsArgs(MODEL_EVIDENCE_LIMITS, { includeWorkspace: workspaceWritable, codexHomeBytes }),
       ...(workspaceWritable ? [] : ['--ro-bind', workspaceSeed, '/workspace']),
       '--ro-bind',
       trustedGit,
@@ -805,7 +814,7 @@ function isolatedCodexCommand(
       '--workspace-entries',
       String(MODEL_EVIDENCE_LIMITS.workspaceEntries),
       '--codex-home-bytes',
-      String(MODEL_EVIDENCE_LIMITS.codexHomeBytes),
+      String(codexHomeBytes),
       '--codex-home-entries',
       String(MODEL_EVIDENCE_LIMITS.codexHomeEntries),
       '--',
@@ -816,7 +825,7 @@ function isolatedCodexCommand(
       'browser_use_external',
       '--disable',
       'computer_use',
-      ...(allowSubagents ? [] : ['--disable', 'multi_agent']),
+      ...modelFeatureArgs(allowSubagents),
       ...args,
     ],
     cwd: workspaceSeed,
@@ -1254,7 +1263,7 @@ try {
   stagedOutput = mkdtempSync(join(outputParent, '.run-'))
   temporaryParent = mkdtempSync(join(tmpdir(), 'skill-eval-project-'))
   const workspaceSeed = join(temporaryParent, 'workspace-seed')
-  const isolatedHome = await createIsolatedCodexHome(temporaryParent)
+  const isolatedHome = await createIsolatedCodexHome(temporaryParent, scenario?.allow_subagents ?? false)
   authProxy = isolatedHome.authProxy
   const codexHome = isolatedHome.codexHome
   const sandboxOutput = join(temporaryParent, 'sandbox-output')
@@ -1342,21 +1351,11 @@ try {
     isolatedHome.credentialMode,
     scenario?.capabilities,
     scenario?.allow_subagents ?? false,
-    [
-      'exec',
-      '--ephemeral',
-      '--skip-git-repo-check',
-      '--dangerously-bypass-approvals-and-sandbox',
-      '-c',
-      'plugins."codex-ds-gateway@codex-ds-adapter".enabled=false',
-      ...imageArguments,
-      '-C',
-      '/workspace',
-      '--json',
-      '-o',
-      '/response/final.md',
+    modelExecArgs({
+      allowSubagents: scenario?.allow_subagents ?? false,
+      imageArguments,
       prompt,
-    ],
+    }),
   )
   const executionProfile = {
     ...invocation.profile,
@@ -1380,6 +1379,10 @@ try {
   assertNoPrivacyCanariesInText('model stderr', result.stderr, privacyCanaries)
   const modelTrace = sanitizeEvidenceText(result.stdout)
   const sanitizedStderr = sanitizeEvidenceText(result.stderr)
+  const runtimeFailure = modelRuntimeFailure(sanitizedStderr, modelTrace)
+  if (runtimeFailure) {
+    throw new Error(`model runtime reported ${runtimeFailure.kind} failure: ${runtimeFailure.detail}`)
+  }
   const tracePrefix = scenario
     ? {
         type: 'scenario',
@@ -1398,6 +1401,12 @@ try {
     process.exitCode = result.status ?? 1
   } else {
     terminalTurnEvent(trace)
+    if (scenario?.allow_subagents) {
+      const child = returnedIsolatedContext(modelTrace)
+      if (!child) {
+        throw new Error('unsupported/unverified isolated context result: the trace returned no completed child state')
+      }
+    }
     const project = join(sandboxOutput, 'workspace')
     const finalResponse = join(sandboxOutput, 'response', 'final.md')
     const finalText = sanitizeEvidenceText(
