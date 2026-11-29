@@ -14,7 +14,7 @@ Status: implemented
 
 模型可写目录都是设有上限的 tmpfs 挂载：工作区 512 MiB，允许使用 subagent 时 Codex home 为 512 MiB，否则为 64 MiB，响应目录 8 MiB，home 目录 128 MiB，临时文件 512 MiB。Codex 启动前，包装器会把一份只读种子复制到工作区和 Codex home。受信任的 Git 目录和已安装技能仍作为只读叠加层。
 
-不允许使用 subagent 的运行会保留 `--ephemeral`，在隔离配置中设置 `agents.enabled = false` 和 `features.multi_agent_v2.enabled = false`，并在命令行中禁用 `multi_agent_v2`。允许使用 subagent 的运行会把 rollout 保留在更大的 home 中，其余方面采用 Codex 实际生效的路由、并发和工具默认值；运行器不规定线程数。
+不允许使用 subagent 的运行会保留 `--ephemeral`，在隔离配置中设置 `agents.enabled = false` 和 `features.multi_agent_v2.enabled = false`，并在命令行中禁用 `multi_agent_v2`。允许使用 subagent 的运行会把 rollout 保留在更大的 home 中，显式启用 `multi_agent_v2`，其余方面则采用 Codex 实际生效的路由、并发和工具默认值；运行器不规定线程数。
 
 即使 Codex 以零状态退出，trace 解析和有界 stderr 匹配也会在 rollout 持久化失败、child 启动、线程上限、collab 管理不可用、collab item 失败及其他已知运行时失败时让本次运行失败。对于允许使用 subagent 的场景，正式收录还要求存在一个已完成的 collab item，且其 child state 为 completed。最终文本和空的 V2 wait summary 不能作为 child evidence。
 
@@ -26,7 +26,7 @@ Status: implemented
 
 ## Verification
 
-`tests/runner-safety.test.ts` 覆盖凭据名称、内嵌及格式错误的 catalog URL、精确的最终响应上限与产物上限、流式哈希的内存占用、有界目录树复制、两种模型执行标志配置、两种 Codex home 容量上限、无 subagent 运行显式禁用 V2 的配置、生成的 tmpfs 参数、真实的 bwrap 工作区配额、真实的模型运行器成功路径、一个会创建超限输出并失败的模型、返回的 child state 缺失，以及真实运行器入口中的 unwrapped、结构化和 rollout 失败。`tests/skill-scenarios.test.ts` 验证历史证据辅助程序会忽略所有继承来的 `GIT_*` 变量，并验证 PR #121 证据仍绑定到其记录的修订，而不会被描述为当前行为。
+`tests/runner-safety.test.ts` 覆盖凭据名称、内嵌及格式错误的 catalog URL、精确的最终响应上限与产物上限、流式哈希的内存占用、有界目录树复制、允许使用 subagent 的运行显式启用 V2、无 subagent 的运行显式禁用 V2、两种模型执行标志配置、两种 Codex home 容量上限、生成的 tmpfs 参数、真实的 bwrap 工作区配额、真实的模型运行器成功路径、一个会创建超限输出并失败的模型、返回的 child state 缺失，以及真实运行器入口中的 unwrapped、结构化和 rollout 失败。`tests/skill-scenarios.test.ts` 验证历史证据辅助程序会忽略所有继承来的 `GIT_*` 变量，并验证 PR #121 证据仍绑定到其记录的修订，而不会被描述为当前行为。
 
 ## Alternatives considered
 

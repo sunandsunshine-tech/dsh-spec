@@ -65,10 +65,10 @@ run's disposable Codex home for child creation; no-subagent runs retain ephemera
 subagent-capable Codex home has a 512 MiB tmpfs bound while ordinary runs retain 64 MiB. Rollout
 persistence or subagent-spawn errors in Codex's stderr fail the run even when the process exits zero.
 No-subagent runs also disable `multi_agent_v2` in the isolated config and command line. A
-subagent-capable run leaves routing, concurrency and tool choice to Codex's effective defaults. Its
-trace must contain a completed collab item with a completed child state; otherwise the run fails as
-unverified. These Codex-specific requirements belong to this development measurement runner, not to
-the shipped skills or generic eval scenarios.
+subagent-capable run explicitly enables `multi_agent_v2` and then leaves routing, concurrency and
+tool choice to Codex's effective behavior. Its trace must contain a completed collab item with a
+completed child state; otherwise the run fails as unverified. These Codex-specific requirements
+belong to this development measurement runner, not to the shipped skills or generic eval scenarios.
 
 The runner writes `evidence.json`, a normalized trace and the final response, exact input and
 behavior-bearing installed-skill hashes and modes, the canonical scenario hash, NUL-safe changed

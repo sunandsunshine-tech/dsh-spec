@@ -618,7 +618,6 @@ async function createIsolatedCodexHome(root, allowSubagents) {
           .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),
         model_catalog_sha256: modelCatalog ? sha256(modelCatalog) : null,
         credential_mode: authProxy ? 'host-proxy' : 'direct',
-        subagent_threads: allowSubagents ? MODEL_EVIDENCE_LIMITS.subagentThreads : null,
       }),
     )
     const rewrittenTopLevel = modelCatalogLine
