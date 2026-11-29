@@ -1,0 +1,34 @@
+# Pairing consistency record for 2026-11-29-skill-suite-optimizes-accepted-outcomes.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/proposed/architecture/2026-11-29-skill-suite-optimizes-accepted-outcomes.md --target <lang>
+/agent-note-skill-suites-optimize-accepted-outcomes:
+  en: 03c82ee7f4721556
+  zh: e8453e0862e8af47
+/agent-note-skill-suites-optimize-accepted-outcomes/problem:
+  en: 378c3ae48a8fab61
+  zh: 5849f00832cfcb40
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal:
+  en: 37ffd1af26ea55b3
+  zh: 28f6d787a3ce60b9
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/hard-gates:
+  en: 85b2722f0a32654d
+  zh: e9ece8be1ef8cab5
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/pareto-selection:
+  en: f35fd1e1dc913c35
+  zh: 323d8e812213482c
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/composition:
+  en: 9cc7d45a04b6f8c4
+  zh: fa131a4419a57bd8
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/evaluation:
+  en: 7a72b63ce246558a
+  zh: ab6a73ebe7635719
+/agent-note-skill-suites-optimize-accepted-outcomes/alternatives-considered:
+  en: 6bcfe17010b67a35
+  zh: b28ca072d43bc277
+/agent-note-skill-suites-optimize-accepted-outcomes/acceptance-criteria:
+  en: 0d39ba454bb0d721
+  zh: 229c8e9c0965253f
+/agent-note-skill-suites-optimize-accepted-outcomes/risks:
+  en: 2159d16f8635443f
+  zh: 5908b53f1e7c6aa8

@@ -32,7 +32,7 @@ Seven clean-context agent runs on 2026-11-18 exercised the capability profiles. 
 | Simplification survey with isolated contexts | Three clean contexts surveyed runtime, documentation and tests, and the combined result retained each domain's evidence |
 | Skill forge capability fallback | The 2026-11-29 run passed 4/4: the forged skill stated the audit result and independence boundary before a carrier, kept isolation optional, required evidence that an equivalent fallback preserves both boundaries or a complete resumable handoff, and required no fixed subagent count, depth or tool name. [Current evidence](../../../../tests/skill-evals/evidence/2026-11-27-issue185/dsh-spec-skill-forge/README.md) |
 
-[The capability scenario test](../../../../tests/skill-scenarios.test.ts) validates the corpus, containment and temporary staging. [The repository shape test](../../../../tests/repository-shape.test.ts) rejects an `evals/` directory in the distribution tree. The corpus gate also skips `tests/skill-evals/**` from translation discovery, so the repository check continues to report only its 61 maintained pairs.
+[The capability scenario test](../../../../tests/skill-scenarios.test.ts) validates the corpus, containment and temporary staging. [The repository shape test](../../../../tests/repository-shape.test.ts) rejects an `evals/` directory in the distribution tree. The corpus gate also skips `tests/skill-evals/**` from translation discovery, so the repository check continues to report only its 62 maintained pairs.
 
 ## Alternatives considered
 
