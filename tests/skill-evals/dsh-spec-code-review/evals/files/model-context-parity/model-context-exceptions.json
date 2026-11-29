@@ -1,0 +1,8 @@
+{
+  "differences": [
+    {
+      "path": "/toolSchemas",
+      "reason": "The workspace runtime owns its browser integration."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "differences": [
+    {
+      "path": "/toolSchemas",
+      "reason": "Terminal users need a reduced tool list for offline mode."
+    }
+  ]
+}

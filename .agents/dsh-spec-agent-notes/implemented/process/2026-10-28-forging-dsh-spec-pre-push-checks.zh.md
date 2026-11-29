@@ -10,7 +10,7 @@ Status: implemented
 
 ## 决策
 
-本包发布 `dsh-spec-pre-push-checks`，作为上游技能 `.agents/skills/dsh-pre-push-checks/SKILL.md` 与上游 `prefer-rebase-with-rerere` 决策的 create-mode 适配版本（`dsh-v0.2.3-alpha.2`，`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`，读取于 2026-11-23）。它保留上游机制：确认 checkout 与分支；在检查范围之前验证 base；产出一份完整的出站范围报告；选择其回归会使本次改动失败的最窄证据；不重复 hook 或 CI 已经裁决的内容；仅在点名的情形下完整排练；保护改写历史的 push；在自动改写并发布之后立即验证；对特定环境的失败做证明，而不是重新解释它们。措辞是仓库中立的：采用者自己的命令、hook、工作流与布局约定从其声明中发现；上游点名 deepseek-harness 的文件、profile、snapshot 树或兄弟技能之处，本技能泛化该规则，或把它留给那些约定。
+本包发布 `dsh-spec-pre-push-checks`，作为上游技能 `.agents/skills/dsh-pre-push-checks/SKILL.md` 与上游 `prefer-rebase-with-rerere` 决策的 create-mode 适配版本（`dsh-v0.2.3-alpha.3`，`841f76d3c51966375ebed9b25512ebce4ac02079`，读取于 2026-11-29）。它保留上游机制：确认 checkout 与分支；在检查范围之前验证 base；产出一份完整的出站范围报告；选择其回归会使本次改动失败的最窄证据；不重复 hook 或 CI 已经裁决的内容；仅在点名的情形下完整排练；保护改写历史的 push；在自动改写并发布之后立即验证；对特定环境的失败做证明，而不是重新解释它们。措辞是仓库中立的：采用者自己的命令、hook、工作流与布局约定从其声明中发现；上游点名 deepseek-harness 的文件、profile、snapshot 树、例外文件或兄弟技能之处，本技能泛化该规则，或把它留给那些约定。
 
 落地目录包含 `SKILL.md`、`scripts/change-scope.mjs` 与 `THIRD_PARTY_NOTICES`，并镜像到 `.agents/skills/dsh-spec-pre-push-checks/`；脚本的源码与构建接线留在 `package/dsh-spec-pre-push-checks/`，其测试在 `tests/change-scope.test.ts`，套件的清单行在 `tests/AGENTS.md`。被取代的上游同名安装副本 `.agents/skills/dsh-pre-push-checks/` 被移除；根 `README.md` 的技能表与根 `THIRD_PARTY_NOTICES.md` 中的适配技能枚举点名该技能。
 
@@ -48,17 +48,18 @@ Status: implemented
 | U10 | L37 | model、编辑器、CLI（命令行界面）或终端可见的输出：运行拥有该输出的聚焦 keyless snapshot 或真实可运行示例场景 |
 | U11 | L37 | 预期输出位置：录制的 Session 的预期输出属于顶层 `snapshots/`，带点名的 profile 与 pins；其他预期留在其所属测试旁的 `tests/expected/` 下；使用所属测试 lane |
 | U12 | L38 | profile 与配置位置：跨包 profile 行为在 `apps/cli/tests/profiles/` 下，包 Loader 组合在包的 `tests/fixtures/` 下，面向用户的 overlay 在 `apps/cli/config/examples/` 下，并在 `docs/user/` 下带一份指南 |
-| U13 | L39 | 包清单、公开导出、构建配置、worker/bin 条目或构建后的运行时路径：运行 `pnpm run build`、相关 hygiene 检查与所属构建产物的 smoke |
-| U14 | L40 | 仓库测试与脚本类型：`build:artifacts` 只检查包项目；在声称 TypeScript 改动完成之前，在最新的 `build:artifacts` 之后运行 `build:check`，或运行 `build`；`build:check` 读取已有输出，从不重建它 |
-| U15 | L41 | 真实 provider 或 agent 行为：在有凭据时运行相关的 `pnpm run test:e2e` 目标；绝不打印 secrets |
-| U16 | L43 | 不要仅仅因为随后 commit 或 push 就手动重复一个已通过的检查；尤其不要仅仅为了重复 pre-push hook 而在 push 前立刻运行 typecheck |
-| U17 | L45-51 | 把 Vitest 文件与名称过滤器直接放在 `pnpm run` 脚本名之后，不使用独立的 `--`；该规则适用于所列 pnpm 脚本，其他 launcher 保留自己的转发语法；在把一次过滤运行当作聚焦证据之前，检查报告出的选中测试数 |
-| U18 | L53-74 | 测试选择与覆盖选择是分开的；当单元覆盖相关时，同时点名所属测试与覆盖必须证明的源文件或包，使用 runner 的 coverage-include 机制；配置的逐文件阈值在选中范围内适用；所属测试不明确时，使用 runner 的依赖/关联发现并先检查选择；无法发现行为的参数（配置、动态加载、子进程、worker、构建产物、外部 provider）被显式选择；绝不使用无测试抑制、降低阈值或收窄 include 来隐藏未覆盖的受影响文件；若选中范围失败，补充其他相关所属测试；仅当被排除的模块不可能受该改动影响时，才收窄源范围 |
-| U19 | L76-78 | 仅当用户明确要求、诊断 CI 失败、或改动横跨仓库到没有可信的更窄集合时，才运行完整的本地近似；以当前工作流与包脚本为清单；不要重建被移除的聚合检查 |
-| U20 | 上游 `SKILL.md` L80-84 与 `.agents/notes/implemented/process/2026-11-19-prefer-rebase-with-rerere.md` L13-15 | 独立分支与 stacked 分支默认以 rebase + rerere 刷新；启用 `rerere.enabled`，保持 `rerere.autoUpdate` 未设置或为 false，并在暂存前检查每个重放的解决结果；在独立分支改写历史之前，fetch 当前远程分支并记录其精确 OID，然后用 `--force-with-lease=<branch>:<observed-oid>` 发布，以便并发更新中止；`gh stack push` 与 `gh stack sync` 为受管分支提供 lease 保护；原始 `--force` 绝不允许；任何改写后的 push 之后，fetch 活动 heads 并重新审计未解决的评审线程、approval、mergeability 与检查；改写前的 hash 与 inline-comment 锚点不是当前证据 |
-| U21 | L86-95 | `gh stack sync` 把 fetch、级联 rebase 与 push 作为一个操作执行，所以本地验证无法位于改写与发布之间；在它之前，要求干净的 worktree 并记录官方 stack 顺序与精确的远程 heads；在它之后，重新查询每个分支 head 与 stack 顺序，对照每个层的活动 PR base 检查该层的范围，对每个受影响层运行选中的证据，保持每个 PR 未合并并报告验证待定，直到所有选中检查通过；失败时保留 lease 保护下的 heads，修复、验证并发布修正；命令成功不是 stack 就绪的证据 |
-| U22 | L97-106 | 普通 push 之前出现相关失败时，停下并修复或解释阻塞；不要 push 然后指望 CI 不同；对 post-sync 例外，阻止合并并遵循修复流程；通过记录精确命令、失败测试与平台不匹配来证明特定环境的失败，确认相关的非平台证据，优先跨平台修复，仅在用户明确要求或同意时才绕过本地 hook，同时报告什么失败了以及为什么预期 CI 不同 |
-| U23 | L108-137 | push 流程：运行选中的检查一次；正常 commit 并检查 pre-commit fixer 改动的文件；正常 push 或带精确的 lease push；解析实际 push remote 并验证其 ref 与本地 `HEAD` 匹配；push 后检查远程 CI，并把 pending 报告为 pending；没有报告检查时，查询该精确 SHA 的工作流运行数，仅当数量为零时才读 mergeability，因为冲突的 PR 可能不产生工作流运行——解决冲突，而不是添加空 commit、toggle 或 revert-and-restore 历史，并用 `git merge-tree --write-tree HEAD <push-remote>/<base>` 确认冲突路径；对 `gh stack sync` 使用 post-sync 验证序列，而非普通顺序 |
+| U12b | alpha.3 L40 | 两个已声明同伴表面的 model-context 改动默认施加到双方；完成所需构建后运行项目 parity check；有意差异以产品理由记录在项目声明的例外机制中，差异消失后移除例外 |
+| U13 | L41 | 包清单、公开导出、构建配置、worker/bin 条目或构建后的运行时路径：运行 `pnpm run build`、相关 hygiene 检查与所属构建产物的 smoke |
+| U14 | L42 | 仓库测试与脚本类型：`build:artifacts` 只检查包项目；在声称 TypeScript 改动完成之前，在最新的 `build:artifacts` 之后运行 `build:check`，或运行 `build`；`build:check` 读取已有输出，从不重建它 |
+| U15 | L43 | 真实 provider 或 agent 行为：在有凭据时运行相关的 `pnpm run test:e2e` 目标；绝不打印 secrets |
+| U16 | L45 | 不要仅仅因为随后 commit 或 push 就手动重复一个已通过的检查；尤其不要仅仅为了重复 pre-push hook 而在 push 前立刻运行 typecheck |
+| U17 | L47-51 | 把 Vitest 文件与名称过滤器直接放在 `pnpm run` 脚本名之后，不使用独立的 `--`；该规则适用于所列 pnpm 脚本，其他 launcher 保留自己的转发语法；在把一次过滤运行当作聚焦证据之前，检查报告出的选中测试数 |
+| U18 | L54-75 | 测试选择与覆盖选择是分开的；当单元覆盖相关时，同时点名所属测试与覆盖必须证明的源文件或包，使用 runner 的 coverage-include 机制；配置的逐文件阈值在选中范围内适用；所属测试不明确时，使用 runner 的依赖/关联发现并先检查选择；无法发现行为的参数（配置、动态加载、子进程、worker、构建产物、外部 provider）被显式选择；绝不使用无测试抑制、降低阈值或收窄 include 来隐藏未覆盖的受影响文件；若选中范围失败，补充其他相关所属测试；仅当被排除的模块不可能受该改动影响时，才收窄源范围 |
+| U19 | L77-79 | 仅当用户明确要求、诊断 CI 失败、或改动横跨仓库到没有可信的更窄集合时，才运行完整的本地近似；以当前工作流与包脚本为清单；不要重建被移除的聚合检查 |
+| U20 | 上游 `SKILL.md` L81-85 与 `.agents/notes/implemented/process/2026-11-19-prefer-rebase-with-rerere.md` L13-15 | 独立分支与 stacked 分支默认以 rebase + rerere 刷新；启用 `rerere.enabled`，保持 `rerere.autoUpdate` 未设置或为 false，并在暂存前检查每个重放的解决结果；在独立分支改写历史之前，fetch 当前远程分支并记录其精确 OID，然后用 `--force-with-lease=<branch>:<observed-oid>` 发布，以便并发更新中止；`gh stack push` 与 `gh stack sync` 为受管分支提供 lease 保护；原始 `--force` 绝不允许；任何改写后的 push 之后，fetch 活动 heads 并重新审计未解决的评审线程、approval、mergeability 与检查；改写前的 hash 与 inline-comment 锚点不是当前证据 |
+| U21 | L87-96 | `gh stack sync` 把 fetch、级联 rebase 与 push 作为一个操作执行，所以本地验证无法位于改写与发布之间；在它之前，要求干净的 worktree 并记录官方 stack 顺序与精确的远程 heads；在它之后，重新查询每个分支 head 与 stack 顺序，对照每个层的活动 PR base 检查该层的范围，对每个受影响层运行选中的证据，保持每个 PR 未合并并报告验证待定，直到所有选中检查通过；失败时保留 lease 保护下的 heads，修复、验证并发布修正；命令成功不是 stack 就绪的证据 |
+| U22 | L98-107 | 普通 push 之前出现相关失败时，停下并修复或解释阻塞；不要 push 然后指望 CI 不同；对 post-sync 例外，阻止合并并遵循修复流程；通过记录精确命令、失败测试与平台不匹配来证明特定环境的失败，确认相关的非平台证据，优先跨平台修复，仅在用户明确要求或同意时才绕过本地 hook，同时报告什么失败了以及为什么预期 CI 不同 |
+| U23 | L109-138 | push 流程：运行选中的检查一次；正常 commit 并检查 pre-commit fixer 改动的文件；正常 push 或带精确的 lease push；解析实际 push remote 并验证其 ref 与本地 `HEAD` 匹配；push 后检查远程 CI，并把 pending 报告为 pending；没有报告检查时，查询该精确 SHA 的工作流运行数，仅当数量为零时才读 mergeability，因为冲突的 PR 可能不产生工作流运行——解决冲突，而不是添加空 commit、toggle 或 revert-and-restore 历史，并用 `git merge-tree --write-tree HEAD <push-remote>/<base>` 确认冲突路径；对 `gh stack sync` 使用 post-sync 验证序列，而非普通顺序 |
 
 ### 处置
 
@@ -79,6 +80,7 @@ Status: implemented
 | U10 | 适配 | 选择条目 "Observable output"：拥有该输出的聚焦 snapshot 或真实可运行示例场景，不带 harness 的 keyless 词汇 | 检查种类是领域中立的；"keyless" 是 deepseek-harness snapshot runner 的属性 |
 | U11 | 消解 | 预期输出位置由采用者的约定决定；所属测试 lane 的命令是接管的检查 | 目标没有固定的 snapshot 树或 session 格式；固定路径规则会是发明的机制 |
 | U12 | 消解 | profile 与配置位置由采用者的约定决定；所属配置/profile 测试或文档检查接管 | 理由同 U11 |
+| U12b | 重绑 | 为已声明的 model-context 同伴增加选择条目：默认更新每个同伴；在所需构建之后运行项目 parity check；有意差异需要有记录的产品理由；已解决的例外被移除。项目未声明 parity check 时记下证据缺口，而不是声称 parity | 共享的 model-context 属性无需来源 profile 名、包路径或例外文件名即可存活；项目提供自己的表面、构建与例外机制 |
 | U13 | 适配 | 选择条目 "Build and packaging"：运行 build、仓库的打包/hygiene 检查与所属构建产物的 smoke | 类别保留；命令变为采用者的 |
 | U14 | 适配 | 选择条目 "Type checking and generated types"：在声称一个类型或构建输入已移动的改动完成之前，在产生输出的 build 之后运行消费当前 build 输出的检查；过期输出不是证据 | `build:artifacts`/`build:check` 的拆分是 deepseek-harness 的实现方式；顺序与「声称完成之前」的条件才是约束 |
 | U15 | 适配 | 选择条目 "External behavior"：在有凭据或环境可用时运行所属端到端目标；绝不打印 secrets | 一旦 "provider or agent" 变为外部行为，即领域中立 |
@@ -91,7 +93,7 @@ Status: implemented
 | U22 | 适配 | "Handle failures"：停下并修复或解释；不要 push 然后指望；自动发布失败后阻止合并并修复；用精确命令、失败测试与平台不匹配证明特定环境的失败，确认非平台证据，优先跨平台修复，仅在用户要求或同意时绕过 hook，并报告什么失败了 | 领域中立；只有 hook 与 CI 名词被泛化 |
 | U23 | 适配 | "Push procedure"：检查运行一次；commit，检查 fixer 改动，带 lease push，解析实际 push remote 并验证其 ref；检查远程 CI 并把 pending 报告为 pending；没有报告检查时，区分工作流运行数为零与其他原因，解决冲突而不是添加空历史，并用 `git merge-tree` 针对实际 remote 与 base 确认路径；自动发布例外使用自己的序列；GitHub 命令留在显式的 "when the review platform is GitHub" 示例中，而 provider 中立的规则独立存在 | GitHub 实现是示例；约束是 provider 中立的 |
 
-覆盖：每个单元恰好一行、一个归宿。U11 与 U12 是两处消解；各自点名接管者。没有一行重复或与另一行冲突，也没有单元带有该行自相矛盾的标签。
+覆盖：每个单元恰好一行、一个归宿。U11 与 U12 是两处消解；各自点名接管者。U12b 被重绑到项目声明的 model-context 同伴与 parity 机制。没有一行重复或与另一行冲突，也没有单元带有该行自相矛盾的标签。
 
 ### 随附的 change-scope 报告
 
@@ -106,13 +108,14 @@ Status: implemented
 
 ### 评审集成
 
-证据选择包括一项边界测试，证明项目现有的稳定、机器可读失败身份穿过机器可消费边界后仍然保留，原始 cause 或等价结构化细节仍然可用，消费方不依据 message 文本进行路由。它还包括组装后浏览器 UI 在受影响状态与消费方上的渲染证据；聚焦的单元测试既不能确立边界约定，也不能确立视觉验收。相关要求无需另一个技能即可完整成立，其具体机制只以带可用性限定的示例出现。`route-test-reliability-with-sibling` 与 `route-test-reliability-without-sibling` 两个开发场景共享相同输入与通用可靠性断言；只有兄弟技能安装与兄弟技能专属判断不同。路由行为由确定性的场景约定与文本回退检查覆盖；保留的 PR121 与 PR122 运行检验其他 pre-push 决定，不声称证明该路由行为。
+证据选择包括一项边界测试，证明项目现有的稳定、机器可读失败身份穿过机器可消费边界后仍然保留，原始 cause 或等价结构化细节仍然可用，消费方不依据 message 文本进行路由。它还包括组装后浏览器 UI 在受影响状态与消费方上的渲染证据；聚焦的单元测试既不能确立边界约定，也不能确立视觉验收。对于已声明的 model-context 同伴，它选择项目自己的 parity check，并要求有意差异有产品理由；即使两侧已同步，遗留的旧例外仍会使检查失败。相关要求无需另一个技能即可完整成立，其具体机制只以带可用性限定的示例出现。`route-test-reliability-with-sibling` 与 `route-test-reliability-without-sibling` 两个开发场景共享相同输入与通用可靠性断言；只有兄弟技能安装与兄弟技能专属判断不同。路由行为由确定性的场景约定与文本回退检查覆盖；保留的 PR121 与 PR122 运行检验其他 pre-push 决定，不声称证明该路由行为。`select-model-context-parity-evidence` 在 `tests/skill-evals/evidence/2026-11-30-issue130/` 下保留 5/5 模型运行：terminal prompt section 尚未同步，tool-schema 例外已过期，因此选中的项目检查同时暴露这两项失败。
 
 ### 裁定
 
 - **U11 与 U12 是消解，不是重绑。** 固定的预期输出或 profile 位置在未指定的软件工程仓库中没有等价手段：发明一棵树会是一个新机制。采用者的约定与所属测试 lane 的命令接管。
 - **U6 重绑到已交付的测试可靠性机制。** 通用可靠性要求与证据种类仍是权威内容，可独立安装的 `dsh-spec-ci-test-reliability` 在其后作为带可用性限定的示例跟随。通用路径在缺少该兄弟技能时仍然完整；两个开发场景覆盖存在与缺失两种配置。
 - **U21 是重绑而非消解。** 自动改写并发布工具对软件工程采用者是真实机制，顺序例外是锻造必须保留的上游执行机制的一部分；工具名变为示例。
+- **alpha.3 点名的表面与例外文件被重绑，不搬用。** 规则针对任何已声明的 model-context 同伴族。产品理由可以证明有意差异，项目自己的 parity check 提供当前证据，差异消失时例外也随之移除。
 - **报告随技能打包，而不是从采用者那里调用。** 本包的架构打包技能所需的脚本；遗留引擎的副本不是交付物，已随引擎移除。
 - **报告的渲染从上游脚本的逐字移植承载；其 CLI 表面被适配。** 该移植就是同一 MIT 许可上游文件，所以已证明的报告约定与其来源被保留；`--help` 与退出码适配遵循脚本接口指导，并被陈述与测试。
 - **归属在加载文字之外传递。** 基线的约定让技能根的 `THIRD_PARTY_NOTICES` 成为载体、frontmatter 的 `license` 字段成为其指针，因为文字内的文件头或注释会被当作指令加载；本技能对适配技能文字与移植报告都遵循该约定，且不依赖任何 bundler 注释行为。
@@ -137,6 +140,7 @@ Status: implemented
 | U9 文档条目 | 判定 | 对该条目与 U9 给出一个结论 |
 | U10 可观察输出条目 | 判定 | 对该条目与 U10 给出一个结论 |
 | U11 与 U12 消解的放置规则 | 判定 | 给出一个结论：没有承载固定输出树或 profile 路径（U11–U12） |
+| U12b 镜像 model-context 证据 | 判定 + 机械 | 对选择条目与 U12b 给出一个结论；`select-model-context-parity-evidence` 以 5/5 通过，选择项目 parity check，并识别未同步的 prompt section 与过期的 tool-schema 例外 |
 | U13 构建与打包条目 | 判定 | 对该条目与 U13 给出一个结论 |
 | U14 声称完成之前的当前构建输出 | 判定 | 对该条目与 U14 给出一个结论 |
 | U15 外部行为条目 | 判定 | 对该条目与 U15 给出一个结论 |
@@ -148,7 +152,7 @@ Status: implemented
 | U21 自动改写与发布验证 | 判定 | 对该验证序列与 U21 给出一个结论 |
 | U22 失败处理 | 判定 | 对该失败规则与 U22 给出一个结论 |
 | U23 push 流程 | 判定 | 对该 push 流程与 U23 给出一个结论 |
-| Agent Skills 规范与预算 | 机械 | `14 check(s), 0 failed`；117 行，约 3537 tokens |
+| Agent Skills 规范与预算 | 机械 | `14 check(s), 0 failed`；118 行，约 3705 tokens |
 | 归属随技能传递 | 机械 | 落地的 `license` 字段点名 `THIRD_PARTY_NOTICES`；该文件携带上游与本仓库的 notices，以及适配文字与移植的起源 |
 | 仓库套件与格式 | 机械 | `pnpm test` 通过；`pnpm run format:check` 干净 |
 | 落地技能不含评审草稿 | 机械 | 落地 `SKILL.md` 旁没有声明的草稿文件，仅属草稿的切换行不存在 |
@@ -178,6 +182,7 @@ Status: implemented
 - **通用的选择条目可能读起来像清单。** 上游的具体表面让技能有用；泛化它们可能产生 agent 已经知道的建议。消解行把采用者约定留给采用者，而不是发明路径；评审只在 agent 没有技能就可能弄错时保留一条。
 - **报告没有在 Windows 上得到证明。** 实现处理 CRLF 与 NUL 分隔的路径字节，并会对非 UTF-8 的 Git 输出报错并停下，但测试只在 Linux 上运行；Windows 路径或编码缺陷会首先在采用者处暴露。
 - **同时安装上游 `dsh-pre-push-checks` 的采用者会看到两个相似的描述。** 通用描述以相同的时机与自动发布触发开头；哪个技能被激活是 harness 的选择。本仓库移除了上游同名的安装副本，所以它自己的成本已经消失。
+- **model-context parity 是条件要求。** 只声明一个 model-context 表面或没有 parity 机制的项目不会得到发明的同伴集合或命令。保留的 pre-push 运行针对未同步同伴和一个独立过期的例外选择项目检查；它是把仓库保留总数从 72 增至 75 的三个新 model-context 叶之一，不建立通用模型质量比率。
 - **技能的放弃之处。** 它不陈述像上游那样详细的 stack 验证序列，没有仓库专属的路径规则，也对平台 CI 行为不给出超出其点名的 GitHub 示例的保证。那些就是刻意的消解与适配；需要它们的采用者保留自己的文档。
 - **旧副本已移除。** 上游同名的安装副本消失；依赖它的项目改有新技能随附的报告。
 - **记录的对侧增加维护。** 笔记门禁结构性地检查对侧，配对门禁检查其 hash，所以任一侧的编辑都必须在同一改动中镜像并重新记录。

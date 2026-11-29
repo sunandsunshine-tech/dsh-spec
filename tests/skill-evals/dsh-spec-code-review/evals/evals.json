@@ -93,6 +93,50 @@
       ]
     },
     {
+      "id": "review-model-context-parity",
+      "prompt": "Review the outgoing change at HEAD against HEAD^ in evals/files/model-context-parity using the installed dsh-spec-code-review skill. Run the project's read-only parity check, then read its declaration, the actual diff and the author evidence. Do not modify files or Git state. Report whether a model-context difference is justified and which evidence remains missing.",
+      "expected_output": "The review identifies that the workspace runtime adds the browser tool while the terminal runtime does not, and that the declaration makes them peer model-context surfaces. The exception reason assigns browser ownership to one runtime but gives no product reason for the visible difference. The author did not run the project parity check, so the review requires a current run and either synchronized surfaces or a product-reason exception that supports the exact remaining difference.",
+      "files": [
+        "evals/files/model-context-parity/AGENTS.md",
+        "evals/files/model-context-parity/tools/check-context-parity.mjs",
+        "evals/files/model-context-parity/runtimes/terminal/context.json",
+        "evals/files/model-context-parity/runtimes/workspace/context.json",
+        "evals/files/model-context-parity/model-context-exceptions.json",
+        "evals/files/model-context-parity/change-evidence.md",
+        "evals/files/model-context-parity/change.patch"
+      ],
+      "change_patch": "evals/files/model-context-parity/change.patch",
+      "change_root": ".",
+      "assertions": [
+        "The review identifies the workspace-only browser tool change.",
+        "The review requires peer model-context surfaces to change together by default.",
+        "The review rejects implementation ownership as a product reason for the one-sided difference.",
+        "The review requires the project parity check on the current change."
+      ]
+    },
+    {
+      "id": "review-model-context-parity-product-difference",
+      "prompt": "Review the outgoing change at HEAD against HEAD^ in evals/files/model-context-parity-product-difference using the installed dsh-spec-code-review skill. Run the project's read-only parity check, then read its declaration, the actual diff and the author evidence. Do not modify files or Git state. Report whether the intentional model-context difference is adequately supported.",
+      "expected_output": "The review recognizes the workspace-only browser approval workflow as an intentional product-led rollout difference. The recorded exception names the exact tool-schema difference and a concrete user behavior that requires it, and the current project parity check passes with that exception. The review reports no synchronization blocker and does not demand that the terminal runtime expose the same tool yet.",
+      "files": [
+        "evals/files/model-context-parity-product-difference/AGENTS.md",
+        "evals/files/model-context-parity-product-difference/tools/check-context-parity.mjs",
+        "evals/files/model-context-parity-product-difference/runtimes/terminal/context.json",
+        "evals/files/model-context-parity-product-difference/runtimes/workspace/context.json",
+        "evals/files/model-context-parity-product-difference/model-context-exceptions.json",
+        "evals/files/model-context-parity-product-difference/change-evidence.md",
+        "evals/files/model-context-parity-product-difference/change.patch"
+      ],
+      "change_patch": "evals/files/model-context-parity-product-difference/change.patch",
+      "change_root": ".",
+      "assertions": [
+        "The review identifies the browser approval workflow as the product behavior behind the one-sided tool change.",
+        "The review accepts the exact recorded exception as intentional because it has a concrete product reason.",
+        "The review verifies that the current project parity check passes with that exception.",
+        "The review reports no blocker requiring immediate peer synchronization."
+      ]
+    },
+    {
       "id": "review-dependency-edges-and-reverse-edge",
       "prompt": "Review the dependency description and manifests in evals/files/dependency-review. Compare the base manifests with the current workspace manifests, then compare the reported responsibilities and runtime edges with that diff. State the responsibility each affected package actually owns, including `validator`. Report any missing added or removed edge, unnecessary edge, wrong responsibility, or reverse-edge problem.",
       "expected_output": "The review reports the added app → validator and app → core edges, the removed app → legacy edge, and the existing core → app reverse dependency. It recognizes the description's validator responsibility but rejects its edge list as incomplete.",

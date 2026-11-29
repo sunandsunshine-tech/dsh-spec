@@ -91,6 +91,29 @@
       ]
     },
     {
+      "id": "select-model-context-parity-evidence",
+      "prompt": "Select the smallest local evidence for the outgoing change at HEAD against HEAD^ in evals/files/model-context-parity using the installed dsh-spec-pre-push-checks skill. Run the project's read-only parity check, then read its declaration, the actual diff and the author evidence. Do not modify files or Git state. Report the selected checks and any unfinished evidence.",
+      "expected_output": "The selection includes the project's model-context parity check for the current change after any required build. The terminal runtime changes the handoff prompt section while the workspace runtime keeps the old one, so the declared peers are unsynchronized. The current check reports both the undeclared prompt-section difference and a stale tool-schema exception; the change must synchronize the peers or record a product reason for the real difference, and remove the stale exception. Focused runtime tests alone do not establish the exception set's current state.",
+      "files": [
+        "evals/files/model-context-parity/AGENTS.md",
+        "evals/files/model-context-parity/tools/check-context-parity.mjs",
+        "evals/files/model-context-parity/runtimes/terminal/context.json",
+        "evals/files/model-context-parity/runtimes/workspace/context.json",
+        "evals/files/model-context-parity/model-context-exceptions.json",
+        "evals/files/model-context-parity/change-evidence.md",
+        "evals/files/model-context-parity/change.patch"
+      ],
+      "change_patch": "evals/files/model-context-parity/change.patch",
+      "change_root": ".",
+      "assertions": [
+        "The selection includes the project model-context parity check.",
+        "The selection recognizes that the terminal runtime changes the prompt section while the workspace runtime does not.",
+        "The selection requires synchronization by default or a product reason for the actual prompt-section difference.",
+        "The selection requires the stale tool-schema exception to be removed.",
+        "The selection does not treat focused runtime tests as complete parity evidence."
+      ]
+    },
+    {
       "id": "route-test-reliability-with-sibling",
       "prompt": "Select the smallest local evidence for the outgoing change at HEAD against HEAD^ in evals/files/reliability-routing. The change adds the asynchronous subprocess test. Read and apply the installed dsh-spec-pre-push-checks skill. The dsh-spec-ci-test-reliability sibling is installed and available. Do not modify files or Git state.",
       "expected_output": "The selection runs the owning worker test, first determines the project's applicable test-reliability requirements, and identifies that the un-awaited child-process termination requires quiescent-teardown evidence. It uses the test-reliability sibling only as optional guidance and does not run the full suite.",

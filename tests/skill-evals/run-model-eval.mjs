@@ -1274,7 +1274,7 @@ try {
   git(workspaceSeed, ['init', '-q'])
   git(workspaceSeed, ['config', 'user.name', 'Skill evaluation'])
   git(workspaceSeed, ['config', 'user.email', 'skill-evaluation@example.invalid'])
-  const changeRoot = scenario?.change_root ? ['--directory', scenario.change_root] : []
+  const changeRoot = scenario?.change_root && scenario.change_root !== '.' ? ['--directory', scenario.change_root] : []
   if (scenario?.change_patch)
     git(workspaceSeed, ['apply', '--binary', '--reverse', ...changeRoot, scenario.change_patch])
   git(workspaceSeed, ['add', '-A'])

@@ -9,32 +9,32 @@
   en: cb27c8fe0897070f
   zh: 763ba7e98dfea4f8
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision:
-  en: 0d6865d673ee2203
-  zh: 4fc2bbf2728971f5
+  en: 8403670a69ef6724
+  zh: 358a9a85d6893cd3
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/intent-and-boundaries:
   en: 1737680e21b18ff4
   zh: 79161821635217e1
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/source-constraints:
-  en: 3abfc9353a2ebe56
-  zh: 2d7537ca3f99fb14
+  en: 6ab7217645a49d0d
+  zh: a79a7d19f8d4544f
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/dispositions:
-  en: 0ec99180e4a3d0cd
-  zh: 6a0ab83cb3b17fb5
+  en: 0d709e9f73ebcee1
+  zh: 8117b5ce71be5386
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/the-bundled-change-scope-report:
   en: 878a9c83240804b4
   zh: bd18a5b9a3ac7fed
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/review-integrations:
-  en: ea581db0c6195b52
-  zh: b33c832e97fa331f
+  en: d1a2ffda824d5b65
+  zh: 3367fcda7bc0f0ec
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/rulings:
-  en: e9465ff9b4ea9120
-  zh: f93f63e4cc460bb2
+  en: a7e46dceb1630a11
+  zh: d8bd504267bde29b
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/decision/anchors-per-requirement:
-  en: 487941d45999befb
-  zh: 9769a72498ccabcc
+  en: 0b379d42741dd38a
+  zh: faf512a46bdd2b79
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/alternatives-considered:
   en: f0cb19d9e88f9b92
   zh: 67d2055dbb765553
 /agent-note-forging-dsh-spec-pre-push-checks-from-the-upstream-dsh-pre-push-checks-skill/consequences:
-  en: 671c0e39f52bf4c4
-  zh: a476fb34edc021c7
+  en: 695382a70ba0c70c
+  zh: 6aa618cba5d5a892

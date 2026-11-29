@@ -444,9 +444,14 @@ test('independently installed DeepSeek Harness skills name the current repositor
   }
 })
 
-test('Code Review attributes dependency-edge and projection rules to alpha.2', () => {
+test('Code Review attributes dependency-edge, projection and parity rules to their source revisions', () => {
   const notice = repoFile('skills/dsh-spec-code-review/THIRD_PARTY_NOTICES')
   assert.match(notice, /carried, including alpha\.2's workspace-responsibility and runtime-dependency-edge review/)
+  assert.match(
+    notice,
+    /Skill text source: .*read at `dsh-v0\.2\.3-alpha\.3` \(`841f76d3c51966375ebed9b25512ebce4ac02079`\)/,
+  )
+  assert.match(notice, /and alpha\.3's model-context parity review/)
   assert.match(notice, /\.agents\/skills\/dsh-session-projection\/SKILL\.md/)
   assert.doesNotMatch(notice, /target adds project-neutral checks[^\n]*workspace responsibilities/)
 })

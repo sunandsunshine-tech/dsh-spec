@@ -160,7 +160,9 @@ before invoking the model.
 
 A review or outgoing-diff scenario may declare `change_patch` and `change_root`. The runner applies
 that patch in reverse to commit the base state, then reapplies it to commit the candidate, so the
-model reviews a real `HEAD^..HEAD` diff. The patch file remains a declared input.
+model reviews a real `HEAD^..HEAD` diff. `change_root` is the directory holding the patch's target
+paths. The value `.` means those paths start at the project root, and the runner applies the patch
+there without a `--directory` argument. The patch file remains a declared input.
 
 A scenario may declare `project_root` under `evals/files/`. Every declared input must be below that
 root; the runner strips the prefix when staging, so the fixture directory itself becomes

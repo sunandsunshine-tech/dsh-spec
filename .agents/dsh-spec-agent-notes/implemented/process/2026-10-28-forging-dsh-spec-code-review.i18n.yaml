@@ -9,20 +9,20 @@
   en: a32a40586021c140
   zh: ece7aac5f3d8f590
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/decision:
-  en: 334f91d0bd3e8453
-  zh: 148ce16203f47c5c
+  en: 68138b20bd5f79f4
+  zh: 9d95e1dd0a7c4b71
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/source-and-revision:
-  en: 53c2a0f32d98c148
-  zh: 7b1265358c9c0559
+  en: 23a440635c2c0fc5
+  zh: cdfb02f29c438aa8
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/review-integrations:
-  en: 73b3ac362c9db0c0
-  zh: 8fcb23a24efb9409
+  en: 0f5a2415618004da
+  zh: e9cd836bcb6b77b7
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/target-shape:
-  en: f2315d98d9bd7d43
-  zh: 5b0640006f16f498
+  en: 16faf28c472edfc8
+  zh: abc06c96416be6bc
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/constraint-dispositions:
-  en: 6f5759253ac6a9b1
-  zh: 5f6d323a61f6fb64
+  en: aa0c4ad9756f7520
+  zh: 942d09466c0f3fd8
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/constraint-dispositions/frontmatter-title-and-description:
   en: 0b6bf77b3ceeca8d
   zh: 73003913cb1da0eb
@@ -36,20 +36,20 @@
   en: 5fc2bed352992c35
   zh: 33c611a12858e49e
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/constraint-dispositions/manual-checks:
-  en: 38ecc8df7e7eac0e
-  zh: f8ac7f921cadfdbc
+  en: c29263df9d0e505f
+  zh: c3d7770df36ad5bd
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/constraint-dispositions/reporting-findings:
   en: 8445dae68dc5c148
   zh: 52c83cb8ecf0f859
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/target-rulings:
-  en: c0ce7e4036e01a23
-  zh: c62aa9093cd1850f
+  en: f2ba2bbbdff16cb9
+  zh: 7e85748c3258b9fc
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/requirement-anchors:
-  en: 417523cab4101a0c
-  zh: faa11508b525d0ef
+  en: dc1978fac8d60962
+  zh: 04e71245c852dfb6
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/alternatives-considered:
-  en: 2c88df29dbc86eca
-  zh: 19dc3dd8df5e9a84
+  en: 79a25487b0576a99
+  zh: a515d36e46cd9010
 /agent-note-forging-dsh-spec-code-review-from-the-upstream-code-review-skill/consequences:
-  en: d543b45cce104d95
-  zh: 03d2c3e9b4a3697a
+  en: 6f67979d52e746f3
+  zh: 64dad6801b3709bb

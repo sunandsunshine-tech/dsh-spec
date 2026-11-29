@@ -1,0 +1,8 @@
+{
+  "differences": [
+    {
+      "path": "/toolSchemas",
+      "reason": "Workspace users need in-product browser approval before terminal users receive the workflow; the terminal rollout depends on a later migration."
+    }
+  ]
+}
