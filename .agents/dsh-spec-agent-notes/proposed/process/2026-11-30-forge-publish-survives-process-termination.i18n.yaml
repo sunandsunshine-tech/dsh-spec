@@ -1,0 +1,49 @@
+# Pairing consistency record for 2026-11-30-forge-publish-survives-process-termination.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/proposed/process/2026-11-30-forge-publish-survives-process-termination.md --target <lang>
+/agent-note-skill-forge-publication-survives-process-termination:
+  en: 8dfc14da18ceed12
+  zh: 5429301b8a5fab47
+/agent-note-skill-forge-publication-survives-process-termination/problem:
+  en: 0ed270e687a082f8
+  zh: 8daaeef8662fcf95
+/agent-note-skill-forge-publication-survives-process-termination/proposal:
+  en: 2c15c3dd15807d80
+  zh: 52623022808be324
+/agent-note-skill-forge-publication-survives-process-termination/proposal/path-identity-and-symlinks:
+  en: 47e50a2d1575d430
+  zh: 83e1547c419158ce
+/agent-note-skill-forge-publication-survives-process-termination/proposal/transaction-layout:
+  en: f5e760ce59262cab
+  zh: a85369beb8a8b5a9
+/agent-note-skill-forge-publication-survives-process-termination/proposal/publish-protocol:
+  en: ce60724cd6741c04
+  zh: 637f4ce49b66452e
+/agent-note-skill-forge-publication-survives-process-termination/proposal/recovery-protocol:
+  en: c7fd4a321a3a2c73
+  zh: e9b1de2c032c9566
+/agent-note-skill-forge-publication-survives-process-termination/proposal/command-compatibility:
+  en: 2089bc85abef7810
+  zh: ab3e058292ed679f
+/agent-note-skill-forge-publication-survives-process-termination/proposal/guarantee-boundary:
+  en: 15278c1d1adf4163
+  zh: c127adbd4594a016
+/agent-note-skill-forge-publication-survives-process-termination/proposal/migration-cost:
+  en: fda72c164e7479e7
+  zh: 42dac51afdb480d5
+/agent-note-skill-forge-publication-survives-process-termination/proposal/related-decisions:
+  en: cbb85f3d8b47a73d
+  zh: 47abfa6725b1fc51
+/agent-note-skill-forge-publication-survives-process-termination/alternatives-considered:
+  en: ed48ab2bcb0f1cf3
+  zh: be0365c14f2772ef
+/agent-note-skill-forge-publication-survives-process-termination/acceptance-criteria:
+  en: 74bbff42cd98b531
+  zh: 744dcefcb9353fc3
+/agent-note-skill-forge-publication-survives-process-termination/acceptance-criteria/failure-matrix:
+  en: ed94b90759990323
+  zh: c34ee0fa9b2a5574
+/agent-note-skill-forge-publication-survives-process-termination/risks:
+  en: 8c603c0dac77d889
+  zh: f2588149a6b9ae64
