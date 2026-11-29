@@ -100,7 +100,7 @@ export function modelAgentConfigLines(allowSubagents) {
 
 export function modelFeatureArgs(allowSubagents) {
   if (typeof allowSubagents !== 'boolean') throw new Error('allowSubagents must be a boolean')
-  return allowSubagents ? [] : ['--disable', 'multi_agent_v2']
+  return allowSubagents ? ['--enable', 'multi_agent_v2'] : ['--disable', 'multi_agent_v2']
 }
 
 export function modelExecArgs({ allowSubagents, imageArguments = [], prompt }) {

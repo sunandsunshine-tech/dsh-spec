@@ -152,7 +152,7 @@ test('only subagent-capable runs receive the larger bounded Codex home', () => {
   assert.throws(() => safety.modelCodexHomeBytes('yes' as unknown as boolean), /allowSubagents must be a boolean/)
 })
 
-test('no-subagent runs explicitly disable V2 while subagent runs use harness defaults', () => {
+test('no-subagent runs disable V2 while subagent runs explicitly enable V2', () => {
   assert.deepEqual(safety.modelAgentConfigLines(false), [
     '',
     '[features.multi_agent_v2]',
@@ -163,7 +163,7 @@ test('no-subagent runs explicitly disable V2 while subagent runs use harness def
   ])
   assert.deepEqual(safety.modelAgentConfigLines(true), [])
   assert.deepEqual(safety.modelFeatureArgs(false), ['--disable', 'multi_agent_v2'])
-  assert.deepEqual(safety.modelFeatureArgs(true), [])
+  assert.deepEqual(safety.modelFeatureArgs(true), ['--enable', 'multi_agent_v2'])
   assert.throws(() => safety.modelAgentConfigLines('yes' as unknown as boolean), /allowSubagents must be a boolean/)
 })
 
@@ -1344,6 +1344,9 @@ test('the real model runner seeds tmpfs mounts and collects outputs after model 
       [
         '#!/usr/bin/env node',
         "const fs = require('node:fs')",
+        'const args = process.argv.slice(2)',
+        'const hasPair = (flag, value) => args.some((argument, index) => argument === flag && args[index + 1] === value)',
+        "if (!args.includes('--ephemeral') || !hasPair('--disable', 'multi_agent_v2') || hasPair('--enable', 'multi_agent_v2')) { console.error('unexpected no-subagent feature argv'); process.exit(45) }",
         `if (fs.existsSync(${JSON.stringify(output)})) process.exit(42)`,
         "if (!fs.existsSync('/workspace/.agents/skills/dsh-spec-error-handling/SKILL.md')) process.exit(43)",
         "if (!fs.existsSync('/codex-home/config.toml')) process.exit(44)",
@@ -1665,7 +1668,9 @@ test('the subagent runner rejects zero-exit rollout storage failures before prom
     const fakeCodex = join(bin, 'fake-codex')
     writeFakeCodex(fakeCodex, [
       "const fs = require('node:fs')",
-      'if (process.argv.includes("--ephemeral")) process.exit(42)',
+      'const args = process.argv.slice(2)',
+      'const hasPair = (flag, value) => args.some((argument, index) => argument === flag && args[index + 1] === value)',
+      "if (args.includes('--ephemeral') || !hasPair('--enable', 'multi_agent_v2') || hasPair('--disable', 'multi_agent_v2')) { console.error('unexpected subagent feature argv'); process.exit(42) }",
       "if (fs.readFileSync('/codex-home/config.toml', 'utf8').includes('max_concurrent_threads_per_session')) process.exit(44)",
       "const home = fs.statfsSync('/codex-home')",
       'if (home.bsize * home.blocks < 500 * 1024 * 1024) process.exit(43)',

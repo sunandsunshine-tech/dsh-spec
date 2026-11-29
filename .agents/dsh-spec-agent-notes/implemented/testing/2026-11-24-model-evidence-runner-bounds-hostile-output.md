@@ -14,7 +14,7 @@ Credential-like query names are normalized across case and separators. Compound 
 
 Writable model directories are bounded tmpfs mounts: workspace 512 MiB, Codex home 512 MiB when subagents are allowed and 64 MiB otherwise, response 8 MiB, home 128 MiB and temporary files 512 MiB. A read-only seed is copied into workspace and Codex home by a wrapper before Codex starts. The trusted Git directory and installed skills remain read-only overlays.
 
-No-subagent runs retain `--ephemeral`, set `agents.enabled = false` and `features.multi_agent_v2.enabled = false` in the isolated config, and disable `multi_agent_v2` on the command line. Subagent-capable runs retain rollout in the larger home and otherwise use Codex's effective routing, concurrency and tool defaults; the runner does not prescribe a thread count.
+No-subagent runs retain `--ephemeral`, set `agents.enabled = false` and `features.multi_agent_v2.enabled = false` in the isolated config, and disable `multi_agent_v2` on the command line. Subagent-capable runs retain rollout in the larger home, explicitly enable `multi_agent_v2`, and otherwise use Codex's effective routing, concurrency and tool defaults; the runner does not prescribe a thread count.
 
 Trace parsing and bounded stderr matching fail the run on failed rollout persistence, child spawning, thread limits, unavailable collab management, failed collab items and other known runtime failures even when Codex exits zero. For a subagent-capable scenario, promotion also requires an existing completed collab item with a completed child state. Final prose and empty V2 wait summaries are not child evidence.
 
@@ -26,7 +26,7 @@ The final response is limited to 2 MiB. Each artifact is limited to 16 MiB, with
 
 ## Verification
 
-`tests/runner-safety.test.ts` covers credential names, embedded and malformed catalog URLs, exact final and artifact limits, streaming-hash memory, bounded tree copies, both model-execution flag profiles, both Codex-home capacities, explicit V2-disable config for no-subagent runs, generated tmpfs arguments, a real bwrap workspace quota, a real model-runner success path, a failing model that creates oversized outputs, missing returned child state, and unwrapped, structured and rollout failures through the real runner entry point. `tests/skill-scenarios.test.ts` verifies that historical evidence helpers ignore every inherited `GIT_*` variable and that PR #121 evidence remains bound to its recorded revisions rather than being described as current behavior.
+`tests/runner-safety.test.ts` covers credential names, embedded and malformed catalog URLs, exact final and artifact limits, streaming-hash memory, bounded tree copies, explicit V2 enablement for subagent-capable runs, explicit V2 disablement for no-subagent runs, both model-execution flag profiles, both Codex-home capacities, generated tmpfs arguments, a real bwrap workspace quota, a real model-runner success path, a failing model that creates oversized outputs, missing returned child state, and unwrapped, structured and rollout failures through the real runner entry point. `tests/skill-scenarios.test.ts` verifies that historical evidence helpers ignore every inherited `GIT_*` variable and that PR #121 evidence remains bound to its recorded revisions rather than being described as current behavior.
 
 ## Alternatives considered
 
