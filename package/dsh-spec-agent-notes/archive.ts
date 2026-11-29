@@ -111,11 +111,12 @@ function renderPlan(plan: SealPlan): ArchiveSealPlan {
 }
 
 function runPreflight(projectRoot: string, command: string, args: readonly string[]): string[] {
+  // Agent Notes imposes no internal readiness deadline or output cap; the command and calling
+  // workflow own those budgets. Infinity overrides spawnSync's 1 MiB default.
   const result = spawnSync(command, args, {
     cwd: projectRoot,
     encoding: 'utf8',
-    timeout: 30_000,
-    maxBuffer: 1024 * 1024,
+    maxBuffer: Infinity,
   })
   if (result.error !== undefined) {
     return ['archive: preflight could not start ' + JSON.stringify(command) + ': ' + result.error.message]

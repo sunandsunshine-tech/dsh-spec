@@ -2,10 +2,12 @@
 
 ## Execution
 
-- State: design review pending
-- Design owner: [Proposal-first planning](.agents/dsh-spec-agent-notes/proposed/process/2026-11-26-proposal-first-planning.md)
+- State: proposal drafted; review and target-branch retention pending
+- Design owner: [Proposal-first planning](.agents/dsh-spec-agent-notes/proposed/process/2026-11-30-proposal-first-planning.md)
 - Implementation evidence: none
-- Tracker links: this issue is the execution tracker
+- Tracker links: none
+- Next checkpoint: review and retain the proposal-only change; implementation
+  remains blocked until the proposed note is present in the target inventory
 
 ## Existing constraint
 

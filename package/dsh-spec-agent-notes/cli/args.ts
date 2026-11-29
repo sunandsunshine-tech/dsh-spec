@@ -69,7 +69,8 @@ options:
   --expect-plan <id>   bind --write to the plan printed by --prepare (archive --write only)
   --preflight-command <path>
                        executable to run without a shell before sealing; required when a new unit
-                       contains a companion (archive seal only)
+                       contains a companion. Agent Notes sets no time or output limit; the command
+                       or calling workflow owns those budgets and cancellation (archive seal only)
   --preflight-arg <arg>
                        one argument for --preflight-command; repeatable and may begin with "-"
   --json               print a JSON summary instead of lines

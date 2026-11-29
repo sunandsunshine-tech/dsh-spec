@@ -50,6 +50,12 @@ An archival change makes exactly these moves and edits before the seal:
 
    `--prepare` writes no manifest. It prints the new unit's exact member paths and hashes and records the shell-free readiness command in the plan. A new unit that contains any companion requires `--preflight-command`; a source-only unit may omit it. A missing command is a recoverable preparation error, and the manifest remains unchanged. `--write` must receive the same readiness command and arguments, proves every existing seal against the baseline, requires the prepared state to be unchanged, runs the readiness check, verifies that the check did not change the unit, and refuses an artifact added to an already sealed unit. It writes nothing when a check fails. In CI, pass the trusted pre-change commit with `--base-ref <ref>`.
 
+   Agent Notes does not impose a timeout or output cap on the readiness command. The command and
+   the calling workflow own time, output and cancellation budgets. Readiness stdout and stderr are
+   captured rather than forwarded to the gate's stdout, so a successful check cannot alter the
+   output or `--json` envelope. On failure, trimmed stderr, or stdout when stderr is empty, becomes
+   part of the violation.
+
 Existing title punctuation, blank-line layout and language-switcher wording do not block archival; preserve them with the body. Moving the note into the archive is not the freeze boundary; a successful manifest write is. In particular, do not translate, reformat, update facts, repair links inside the note, or fold the seal step into another unrelated edit.
 
 ## The frozen guarantee
