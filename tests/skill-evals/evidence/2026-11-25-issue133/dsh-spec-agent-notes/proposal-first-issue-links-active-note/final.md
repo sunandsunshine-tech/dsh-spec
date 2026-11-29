@@ -1,8 +1,11 @@
-Started issue #133 with one proposed design owner:
+Started issue #133 with a proposal-only change:
 
-- [Proposal-first planning](/workspace/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-26-proposal-first-planning.md:1) — `Status: proposed`
-- [Issue #133](/workspace/evals/files/proposal-first/issue.md:1) — now points to the proposal and records `design review pending`, with no implementation evidence.
+- Added [2026-11-30-proposal-first-planning.md](/workspace/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-30-proposal-first-planning.md:1) as the proposed process owner.
+- Updated [issue.md](/workspace/evals/files/proposal-first/issue.md:5) to link the proposal and record review/target-branch retention as the next checkpoint.
+- Preserved the existing work-record-removal decision and introduced no second status store.
+- Left the unmerged draft untouched and did not treat it as authority.
+- Did not implement the policy or modify standing instructions.
 
-What can proceed now is review and retention of this proposal-only change in the target inventory. Policy implementation can begin only after that retention; execution evidence then belongs to issue #133. The existing work-record decision remains authoritative, and no separate status store is proposed.
+The Agent Notes check passes: 2 notes, 0 companions, no format violations.
 
-The branch-local draft remains untouched and was not treated as authority or copied into the proposal. No standing instructions or policy files were edited. The bundled notes check passes: `ok — 2 note(s) and 0 companion(s) checked`; all note links and the issue-to-owner link resolve.
+Review and merge/retain the proposal in the target inventory can proceed now. Implementation remains blocked until that retention occurs.

@@ -1,71 +1,101 @@
-diff --git a/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-26-proposal-first-planning.md b/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-26-proposal-first-planning.md
+diff --git a/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-30-proposal-first-planning.md b/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-30-proposal-first-planning.md
 new file mode 100644
-index 0000000..f1bc15f
+index 0000000..7b68e14
 --- /dev/null
-+++ b/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-26-proposal-first-planning.md
-@@ -0,0 +1,47 @@
++++ b/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-11-30-proposal-first-planning.md
+@@ -0,0 +1,76 @@
 +# Agent Note: Proposal-first planning
 +
 +Status: proposed
 +
 +## Problem
 +
-+Issue #133 requests a substantial policy change, but the target branch has no proposed Agent Note that owns the design. The issue currently carries only execution state, and a draft from another checkout is discussion material rather than retained inventory. Beginning implementation from that draft, or turning the issue into the complete design record, would make authority depend on an unmerged or mutable source. The existing work-record removal decision also rules out adding another status store as a shortcut.
++Substantial work needs a discoverable design record before implementation, while
++the execution tracker needs to remain the sole source of status and evidence.
++Without an explicit ownership boundary, a branch-local draft can be mistaken for
++an approved design, or the tracker can accumulate a competing copy of the design.
 +
 +## Proposal
 +
-+Make proposal-first planning the gate for this substantial policy change:
++Adopt a proposal-first workflow for substantial future work:
 +
-+1. Retain this note under `proposed/process/` in the target branch before implementation. It owns the policy's problem, intended change, alternatives, acceptance criteria and risks; Issue #133 remains the execution tracker and links back to this note.
-+2. Treat the branch-local draft only as discussion. Reconcile it through review into this target-inventory note rather than adopting or copying its text or design by default.
-+3. Before implementation starts, review the retained proposal and keep `Status: proposed`; retention is design authority, not implementation approval.
-+4. Record implementation only in the change that ships the policy and its verification. Update Issue #133 with completed evidence and remaining accepted work, and do not add a work record or a second status source.
-+5. If implementation changes the decision, alternatives or accepted scope, return to proposal review before relying on the new scope.
++- A proposed Agent Note under the target branch's `proposed/` inventory owns the
++  problem, intended change, alternatives, acceptance criteria and risks.
++- The execution tracker owns dependencies, status, completed and pending
++  evidence, the next checkpoint and links to the proposal.
++- A proposal merge retains the design; it does not authorize treating the design
++  as implemented. Implementation may begin only after the proposal is present in
++  the target inventory and reviewed there.
++- Work confined to an unmerged branch is discussion input, not active inventory
++  or authority.
++- During implementation, completed and pending evidence is recorded in the
++  tracker. The proposal remains `proposed` until every accepted criterion has
++  shipped and been verified, then moves to `implemented` with its required format
++  and links updated together.
 +
-+This note creates no policy implementation or standing-instruction change.
++The existing [drop the work record][work-record] decision remains authoritative.
++This proposal creates no work record, progress diary or second status store.
++
++[work-record]: ../../implemented/process/2026-09-18-drop-the-work-record.md
++
++## Execution tracker
++
++[Issue #133][issue-133] is the execution tracker and links back to this note. It
++owns all execution status and evidence; this proposal retains only the design.
++
++[issue-133]: ../../../../issue.md
 +
 +## Alternatives considered
 +
-+**Keep the design in Issue #133 only.** It loses because the tracker would simultaneously own mutable design and execution status, recreating overlapping sources that the existing work-record decision removed.
++**Keep the design and its status together in issue #133.** It lost because the
++tracker would become both an execution-status source and a competing design
++document, making it unclear which artifact owns amendments and acceptance scope.
 +
-+**Promote the branch-local draft as authority.** It loses because a draft outside the target inventory has not been reviewed or made discoverable at the path from which implementation is expected to start. It remains discussion input.
++**Use the already-written branch-local draft as authority.** It lost because an
++unmerged branch is not discoverable in the target inventory; discussion from
++another checkout has not received target-branch review or retention.
 +
-+**Create a separate work record for progress.** It loses because the implemented work-record removal decision forbids a second status store and defines the reintroduction threshold, which Issue #133 has not met.
++**Create a separate work record for implementation progress.** It lost because
++the existing work-record removal decision leaves Git and the execution tracker
++as the history and status owners, and defines a separate evidence threshold
++before reintroducing a work record. Issue #133 supplies no such evidence.
 +
 +## Acceptance criteria
 +
-+- The target branch contains exactly one active `proposed/process/` note that owns Issue #133, and the issue's design-owner link resolves to that note.
-+- The note states the full intended policy, rejected alternatives, observable completion conditions and risks; Issue #133 continues to own execution state and evidence.
-+- No implementation or standing-instruction edit is required to retain the proposal, and the note remains `Status: proposed` until the proposal is reviewed and retained in the target branch.
-+- Implementation evidence is recorded only after a shipped change exists and is linked from Issue #133.
-+- The note check passes with `--root evals/files/proposal-first/.agents/dsh-spec-agent-notes`.
++- The target branch contains one retained `proposed/process` Agent Note that owns
++  this design and links execution issue #133.
++- Issue #133 links back to that proposal and remains the sole owner of execution
++  status, dependencies, completed and pending evidence and the next checkpoint.
++- No work record, progress diary or other second status store is introduced.
++- Implementation starts only from the retained proposal after design review.
++- The proposal stays `proposed` until all accepted scope is shipped and verified;
++  only the complete checkpoint moves it to `implemented` and updates the tracker
++  and inbound links.
 +
 +## Risks
 +
-+- A reviewer could mistake a retained proposal for permission to implement it; Issue #133 must continue to say design review is pending.
-+- Copying the unmerged discussion draft wholesale could hide unresolved review questions and give branch-local material unintended authority.
-+- Duplicating acceptance criteria or completion evidence in Issue #133 would recreate the status ambiguity removed by the existing work-record decision.
-+- Subsequent implementation may require policy documentation changes; none are authorized by this proposal-only checkpoint.
-+
-+## Related
-+
-+- [Issue #133](../../../../issue.md) is the execution tracker.
-+- [Drop the work record](../../implemented/process/2026-09-18-drop-the-work-record.md) remains authoritative and is not superseded by this proposal.
++The process adds a review-and-retention step before substantial implementation
++and can delay urgent work. It also depends on reviewers updating the proposal
++when accepted scope changes; otherwise implementation can drift from the design.
++Keeping the execution tracker free of full design copies requires deliberate
++links, while leaving branch-local discussions clearly unretained preserves that
++boundary without silently discarding useful context.
 diff --git a/evals/files/proposal-first/issue.md b/evals/files/proposal-first/issue.md
-index 0062b36..9db1315 100644
+index 0062b36..78b0d06 100644
 --- a/evals/files/proposal-first/issue.md
 +++ b/evals/files/proposal-first/issue.md
-@@ -2,10 +2,10 @@
+@@ -2,10 +2,12 @@
  
  ## Execution
  
 -- State: design pending
 -- Design owner: none
-+- State: design review pending
-+- Design owner: [Proposal-first planning](.agents/dsh-spec-agent-notes/proposed/process/2026-11-26-proposal-first-planning.md)
++- State: proposal drafted; review and target-branch retention pending
++- Design owner: [Proposal-first planning](.agents/dsh-spec-agent-notes/proposed/process/2026-11-30-proposal-first-planning.md)
  - Implementation evidence: none
--- Tracker links: none
-+- Tracker links: this issue is the execution tracker
+ - Tracker links: none
++- Next checkpoint: review and retain the proposal-only change; implementation
++  remains blocked until the proposed note is present in the target inventory
  
  ## Existing constraint
  

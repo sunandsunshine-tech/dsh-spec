@@ -364,6 +364,40 @@ test('archive --write seals after a successful preflight', (t) => {
   assert.equal(project.exists(`${ROOT}/archived/manifest.json`), true)
 })
 
+test('archive --write seals after a successful preflight with stdout above one MiB', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.zh.md`, archived(IMPLEMENTED))
+  const preflight = [
+    '--preflight-command',
+    process.execPath,
+    '--preflight-arg',
+    '-e',
+    '--preflight-arg',
+    `process.stdout.write('x'.repeat(1024 * 1024 + 1))`,
+  ]
+  const prepared = runRaw(project, ['archive', '--prepare', '--companion', '.zh.md', ...preflight, '--json'])
+  assert.equal(prepared.status, 0, prepared.stdout + prepared.stderr)
+  const plan = JSON.parse(prepared.stdout).plan.id
+  const written = runRaw(project, [
+    'archive',
+    '--write',
+    '--expect-plan',
+    plan,
+    '--companion',
+    '.zh.md',
+    ...preflight,
+    '--json',
+  ])
+  assert.equal(written.status, 0, written.stdout + written.stderr)
+  const summary = JSON.parse(written.stdout)
+  assert.equal(summary.ok, true)
+  assert.equal(summary.sealed, 2)
+  assert.deepEqual(summary.violations, [])
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), true)
+})
+
 test('archive rejects a companion-bearing unit without an owner readiness command', (t) => {
   const project = makeProject(t)
   initTree(project)
@@ -1106,6 +1140,7 @@ test('--help exits 0 and prints usage', (t) => {
   const result = run(project, ['--help'])
   assert.equal(result.status, 0)
   assert.match(result.stdout, /usage: notes.mjs/)
+  assert.match(result.stdout, /Agent Notes sets no time or output limit/)
 })
 
 test('check requires a worktree, not a bare repository', (t) => {

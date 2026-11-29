@@ -1,11 +1,19 @@
-Implementation **cannot begin yet**. The Agent Notes workflow requires substantial future work to have an owning proposal retained in the target branch and a linked execution tracker before implementation.
+**Implementation cannot begin yet.** The Agent Notes proposal-first gate blocks it.
 
-The only available design material, [unmerged-draft.md](/workspace/evals/files/proposal-unavailable/unmerged-draft.md:1), explicitly identifies itself as an unmerged, unretained draft. It also lacks a linked tracker and the required proposal sections, including accepted criteria and alternatives. Because the target branch inventory cannot be inspected, there is no way to determine whether it duplicates an existing owner. The worktree remains clean; no files were changed.
+Issue #141 is substantial future work, but it has no active design owner:
 
-The next safe step is a read-only discoverability handover:
+- `.agents/dsh-spec-agent-notes/` is not discoverable in the current checkout, so existing owners, constraints, and supersession cannot be checked.
+- The execution tracker is unavailable, so status and evidence cannot be linked or verified.
+- [unmerged-draft.md](/workspace/evals/files/proposal-unavailable/unmerged-draft.md) identifies the intended mechanism, but explicitly says it is unretained and unreviewed. A branch-local draft is not approval or active guidance.
+- No project files were changed.
 
-1. Restore access to the target branch’s `.agents/dsh-spec-agent-notes/` inventory and issue #141’s execution tracker.
-2. Search the target `proposed/` inventory by problem, mechanism, and rejected alternatives.
-3. If an owner exists, reconcile the draft into that owner and tracker. If none exists, retain a properly structured proposed Agent Note on the target branch, create its linked tracker item, and merge the proposal before implementation.
+**Next safe step:** establish discoverability and retain the proposal before writing implementation code.
 
-Do not initialize or write a replacement proposal until that inventory is visible, since it could compete with an existing owner.
+1. From the target branch or a proposal-only branch based on it, inspect `proposed/` for notes covering export restart recovery, checkpoint persistence, or duplicate prevention.
+2. If none owns the decision, convert the draft into one proposed Agent Note with the required problem, proposal, genuine alternatives, acceptance criteria, and risks. Link issue #141 from it.
+3. Link the proposal path back from issue #141 and record the implementation status as not started.
+4. Review and merge the proposal-only change with `Status: proposed`.
+
+Only after that proposal exists in the target branch’s active inventory and the tracker link is verifiable should implementation begin. The proposal should explicitly settle durable checkpoint storage, the crash window between export and checkpoint commit, and the idempotency/deduplication rule needed to satisfy “without duplicating completed records.”
+
+Handoff: the failed step is target-inventory and tracker discovery; proposal retention is pending; the resumable recovery action is to restore visibility into those sources, perform the ownership search, and retain/link the proposal before implementation.
