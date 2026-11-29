@@ -3650,8 +3650,9 @@ test('the forge eval covers capability preference, fallback and a bounded handof
   const scenario = corpus.evals.find((entry) => entry.id === FORGE_REQUIRED.ids[0])
   assert.ok(scenario)
   assert.match(scenario.prompt, /isolated execution/)
+  assert.match(scenario.prompt, /verified to preserve the audit boundary/)
   assert.match(scenario.expected_output, /optional mechanism/)
-  assert.match(scenario.expected_output, /fallback or explicit handoff/)
+  assert.match(scenario.expected_output, /fallback only when evidence verifies/)
   assert.ok(scenario.assertions.some((assertion) => /resumable next step/.test(assertion)))
 })
 
@@ -6915,7 +6916,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 58, 'typed evidence leaf count changed')
+  assert.equal(checked, 59, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {
