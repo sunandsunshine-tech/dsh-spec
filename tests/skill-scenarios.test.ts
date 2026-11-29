@@ -3650,6 +3650,37 @@ test('find-simplifications binds AGENTS.md authority and trigger near misses', (
   assert.match(trigger.queries[2]?.query ?? '', /不要审查代码/)
 })
 
+test('find-simplifications rejects each incomplete independent-review proof', () => {
+  const skillBody = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-find-simplifications/SKILL.md'), 'utf8')
+  const clauses = [
+    'A full-history child is not isolated.',
+    'A requested spawn without a returned result is not evidence.',
+    'An empty wait is not evidence.',
+    'A failed spawn is not evidence.',
+    'Do not retry a failed spawn against the same capacity, and never wait without a known receiver id.',
+    'Prefer an isolated context when work needs independent review evidence.',
+    'fall back only to a clean-context mechanism that starts without the parent conversation and returns its own verifiable result',
+    'Parent-context sequential passes may preserve domain coverage but cannot create independent review evidence.',
+    'If no clean-context mechanism returns verifiable evidence, stop and hand over',
+  ]
+  const assertContract = (body: string) => {
+    for (const clause of clauses) {
+      assert.ok(body.includes(clause), `missing independent-review clause: ${clause}`)
+    }
+  }
+
+  assert.doesNotThrow(() => assertContract(skillBody))
+  for (const clause of clauses) {
+    const mutated = skillBody.replace(clause, '')
+    assert.notEqual(mutated, skillBody, `mutation did not remove the clause: ${clause}`)
+    assert.throws(
+      () => assertContract(mutated),
+      /missing independent-review clause/,
+      `removing this clause did not fail the contract: ${clause}`,
+    )
+  }
+})
+
 test('code-review trigger corpus separates change review from adjacent work', () => {
   const skill = 'dsh-spec-code-review'
   assertTriggerCorpusIdentity(skill)
