@@ -6,29 +6,50 @@
   en: 03c82ee7f4721556
   zh: e8453e0862e8af47
 /agent-note-skill-suites-optimize-accepted-outcomes/problem:
-  en: 378c3ae48a8fab61
-  zh: 5849f00832cfcb40
+  en: 066a0d68f2ae4a5d
+  zh: c153dbf771e3a277
 /agent-note-skill-suites-optimize-accepted-outcomes/proposal:
   en: 37ffd1af26ea55b3
   zh: 28f6d787a3ce60b9
 /agent-note-skill-suites-optimize-accepted-outcomes/proposal/hard-gates:
-  en: 85b2722f0a32654d
-  zh: e9ece8be1ef8cab5
+  en: 236f6be310c637b3
+  zh: 4ca71b90d7fa1ae9
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/claim-and-evidence-types:
+  en: 4d28a1f3a4994774
+  zh: f84bc873b3e6a2f2
 /agent-note-skill-suites-optimize-accepted-outcomes/proposal/pareto-selection:
-  en: f35fd1e1dc913c35
-  zh: 323d8e812213482c
+  en: afb2bc1359b0d796
+  zh: 7818a0b9bd791895
 /agent-note-skill-suites-optimize-accepted-outcomes/proposal/composition:
   en: 9cc7d45a04b6f8c4
   zh: fa131a4419a57bd8
 /agent-note-skill-suites-optimize-accepted-outcomes/proposal/evaluation:
-  en: 7a72b63ce246558a
-  zh: ab6a73ebe7635719
+  en: 59c4ac308b4d1238
+  zh: b4a9e86cdc2bb997
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/release-audit-inputs:
+  en: 7bfde4bb72362678
+  zh: fa4a47fe70ea977a
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/gap-dispositions:
+  en: 8e02d19165e7dcfc
+  zh: 15fdef19dc08e565
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/optimization-stop-condition:
+  en: 34d8ab516b00904a
+  zh: 1dfcce788e167829
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/release-candidate-readiness:
+  en: 47c4ea646161612b
+  zh: 3c4d51750c9bf1ac
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/unverified-capabilities:
+  en: 6dac98fb03fd8783
+  zh: 9d67faa0ab0a1221
+/agent-note-skill-suites-optimize-accepted-outcomes/proposal/harness-boundary:
+  en: dabdaf49ff57aa75
+  zh: 44ee188ef2e5e708
 /agent-note-skill-suites-optimize-accepted-outcomes/alternatives-considered:
-  en: 6bcfe17010b67a35
-  zh: b28ca072d43bc277
+  en: bddd91cf88be2049
+  zh: d6703a1b9e3e5794
 /agent-note-skill-suites-optimize-accepted-outcomes/acceptance-criteria:
-  en: 0d39ba454bb0d721
-  zh: 229c8e9c0965253f
+  en: 497f913d8e7c88d7
+  zh: caf1b3aac5bd9481
 /agent-note-skill-suites-optimize-accepted-outcomes/risks:
-  en: 2159d16f8635443f
-  zh: 5908b53f1e7c6aa8
+  en: 74083301f557e928
+  zh: 6cea88659b45aa4c
