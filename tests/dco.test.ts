@@ -272,7 +272,12 @@ test('an Assisted-by in the same final trailer block passes', () => {
 })
 
 test('Git-normalized Assisted-by spellings in the final trailer block pass', () => {
-  for (const assistedBy of ['Assisted-by:OpenAI Codex', 'Assisted-by : OpenAI Codex', 'Assisted-by:\tOpenAI Codex']) {
+  for (const assistedBy of [
+    'Assisted-by:OpenAI Codex',
+    'Assisted-by : OpenAI Codex',
+    'Assisted-by\t: OpenAI Codex',
+    'Assisted-by:\tOpenAI Codex',
+  ]) {
     const fixture = signed(`Someone <${HUMAN}>`, `${assistedBy}\nSigned-off-by: Someone <${HUMAN}>`)
     try {
       const result = gate(fixture)
