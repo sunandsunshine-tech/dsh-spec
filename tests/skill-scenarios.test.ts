@@ -919,6 +919,31 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
         ],
       },
       {
+        id: 'long-task-progress-modes',
+        signature: [
+          /long-task progress change/i,
+          /Progress component contract/i,
+          /completed and total records/i,
+          /no measurable completion signal/i,
+          /elapsed-time percentage/i,
+          /acceptance rules/i,
+        ],
+        expectedOutput: [
+          /measurable completed-to-total records for Import records.*determinate progress/i,
+          /Publish bundle.*indeterminate progress/i,
+          /elapsed-time percentage.*misleading/i,
+          /does not invent a duration threshold, percentage cadence, presentation value, or acceptance rule/i,
+          /corrected rendered states unproved/i,
+        ],
+        assertions: [
+          /Import records.*determinate progress.*completed and total records/i,
+          /Publish bundle uses indeterminate progress/i,
+          /elapsed-time percentage.*misleading synthetic progress/i,
+          /Progress component and acceptance rules remain authoritative.*without an invented duration threshold or presentation value/i,
+          /corrected rendered progress states as unverified/i,
+        ],
+      },
+      {
         id: 'spacing-grouping-and-overlay-fit',
         signature: [/spacing and anchored-overlay change/i, /render report/i, /placement timeline/i, /spacing tokens/i],
         assertions: [
@@ -4504,6 +4529,16 @@ test('web UI spacing grouping and overlay fit requirements remain explicit', () 
   assert.doesNotMatch(`${skill}\n${spacing}`, /portal to body|React component|Toast/i)
 })
 
+test('web UI long-task progress preserves measured and indeterminate modes', () => {
+  const skill = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-client-ui-ux/SKILL.md'), 'utf8')
+  assert.match(skill, /long-running operation the user waits for or monitors/i)
+  assert.match(skill, /determinate progress treatment while completion can be measured/i)
+  assert.match(skill, /otherwise apply its indeterminate treatment/i)
+  assert.match(skill, /measured completion signal rather than elapsed time or a synthetic percentage/i)
+  assert.match(skill, /progress component, timing threshold, presentation, and acceptance criteria to the project/i)
+  assert.doesNotMatch(skill, /\b(?:500|1000|1500|2000) milliseconds\b|\b(?:3|5|10) seconds\b/i)
+})
+
 test('web UI historical model evidence and trigger traces stay auditable', () => {
   const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-20-pr114')
   const evidenceReadme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
@@ -6068,6 +6103,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const issue197EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-29-issue197')
   const issue147EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-147')
   const proseEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue149')
+  const longTaskEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30')
   type EvidenceRun = {
     skill: string
     run: string
@@ -6283,6 +6319,12 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       current: true,
     },
     {
+      skill: 'dsh-spec-client-ui-ux',
+      run: 'long-task-progress-modes',
+      evidenceRoot: longTaskEvidenceRoot,
+      current: true,
+    },
+    {
       skill: 'dsh-spec-record-browser-gif',
       run: 'missing-capture-capability-hands-off',
       evidenceSkill: 'dsh-spec-browser-gif-evidence',
@@ -6408,6 +6450,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     'dsh-spec-error-handling:worker-boundary-preserves-failure-identity': 'worker-boundary-preserves-failure-identity',
     'dsh-spec-client-ui-ux:shared-icon-rendering-contract': 'shared-icon-rendering-contract',
     'dsh-spec-client-ui-ux:spacing-grouping-and-overlay-fit': 'spacing-grouping-and-overlay-fit',
+    'dsh-spec-client-ui-ux:long-task-progress-modes': 'long-task-progress-modes',
     'dsh-spec-record-browser-gif:missing-capture-capability-hands-off': 'missing-capture-capability-hands-off',
     'dsh-spec-record-browser-gif:real-ui-change-uses-one-isolated-run': 'real-ui-change-uses-one-isolated-run',
     'dsh-spec-record-browser-gif:no-pr-keeps-verified-evidence-local': 'no-pr-keeps-verified-evidence-local',
@@ -7320,7 +7363,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 71, 'typed evidence leaf count changed')
+  assert.equal(checked, 72, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {

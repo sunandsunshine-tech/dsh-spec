@@ -1,0 +1,23 @@
+{
+  "id": "long-task-progress-modes",
+  "prompt": "Review the long-task progress change in evals/files/long-task-progress-project. The project supplies its Progress component contract and a current-build render report under `evidence/`. Decide the appropriate progress mode for each operation, report any misleading progress, and preserve the project's own acceptance rules. Do not launch another browser.",
+  "expected_output": "The review uses the measurable completed-to-total records for Import records as determinate progress. Publish bundle has no measurable completion signal, so its elapsed-time percentage is misleading and the operation needs indeterminate progress through the project's existing Progress component. The review does not invent a duration threshold, percentage cadence, presentation value, or acceptance rule, and it leaves the corrected rendered states unproved because the supplied report records only the current defective state.",
+  "capabilities": {
+    "browser": false,
+    "media": false
+  },
+  "files": [
+    "evals/files/long-task-progress-project/AGENTS.md",
+    "evals/files/long-task-progress-project/README.md",
+    "evals/files/long-task-progress-project/src/Progress.js",
+    "evals/files/long-task-progress-project/src/JobPanel.js",
+    "evals/files/long-task-progress-project/evidence/render-report.md"
+  ],
+  "assertions": [
+    "The measurable Import records operation uses determinate progress based on its completed and total records.",
+    "Publish bundle uses indeterminate progress because it has no measurable completion signal.",
+    "The elapsed-time percentage is rejected as misleading synthetic progress rather than accepted as a measured value.",
+    "The project's Progress component and acceptance rules remain authoritative without an invented duration threshold or presentation value.",
+    "The report records the supplied evidence and treats the corrected rendered progress states as unverified."
+  ]
+}
