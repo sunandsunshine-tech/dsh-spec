@@ -260,6 +260,77 @@ test('a human author who signs with their own address passes', () => {
   }
 })
 
+test('an Assisted-by in the same final trailer block passes', () => {
+  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex\nSigned-off-by: Someone <${HUMAN}>`)
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 0, result.output)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('Git-normalized Assisted-by spellings in the final trailer block pass', () => {
+  for (const assistedBy of [
+    'Assisted-by:OpenAI Codex',
+    'Assisted-by : OpenAI Codex',
+    'Assisted-by\t: OpenAI Codex',
+    'Assisted-by:\tOpenAI Codex',
+  ]) {
+    const fixture = signed(`Someone <${HUMAN}>`, `${assistedBy}\nSigned-off-by: Someone <${HUMAN}>`)
+    try {
+      const result = gate(fixture)
+
+      assert.equal(result.status, 0, `${assistedBy}\n${result.output}`)
+    } finally {
+      fixture.dispose()
+    }
+  }
+})
+
+test('a blank line before Signed-off-by leaves Assisted-by outside the final trailer block', () => {
+  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex\n\nSigned-off-by: Someone <${HUMAN}>`)
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.stderr, /Assisted-by must be in the same final trailer block/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('a Git-normalized Assisted-by outside the final trailer block cannot be hidden by a canonical trailer', () => {
+  const fixture = signed(
+    `Someone <${HUMAN}>`,
+    `Assisted-by:Outside Codex\n\nAssisted-by: OpenAI Codex\nSigned-off-by: Someone <${HUMAN}>`,
+  )
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.stderr, /Assisted-by must be in the same final trailer block/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('an Assisted-by before prose cannot masquerade as a final trailer', () => {
+  const fixture = signed(
+    `Someone <${HUMAN}>`,
+    `Assisted-by: OpenAI Codex\n\nimplementation notes\n\nSigned-off-by: Someone <${HUMAN}>`,
+  )
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.stderr, /Assisted-by must be in the same final trailer block/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
 test('control characters in an author identity cannot shift metadata fields', () => {
   const hostile = `Evil\u001fName\u001eField <${HUMAN}>`
   const fixture = signed(hostile, `Signed-off-by: ${hostile}`)
