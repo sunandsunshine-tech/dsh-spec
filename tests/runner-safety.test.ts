@@ -1309,7 +1309,7 @@ test('bwrap enforces the generated workspace tmpfs quota', (t) => {
   assert.match(result.stderr, /No space left on device/)
 })
 
-test('the real model runner seeds tmpfs mounts and collects outputs after model exit', (t) => {
+test('the real model runner seeds tmpfs mounts, applies root patches, and collects outputs', (t) => {
   if (!bwrapAvailable()) {
     t.skip('bubblewrap namespaces and --size are unavailable on this host')
     return
@@ -1388,6 +1388,38 @@ test('the real model runner seeds tmpfs mounts and collects outputs after model 
     assert.equal(readFileSync(join(output, 'artifact/evidence/result.txt'), 'utf8'), 'retained output\n')
     assert.match(readFileSync(join(output, 'status.txt'), 'utf8'), /^status: pending$/m)
     assert.match(readFileSync(join(output, 'changed-paths.json'), 'utf8'), /evidence\/result\.txt/)
+    const rootPatchOutput = join(cleanupRoot, 'dsh-spec-code-review', 'review-model-context-parity')
+    const finalText = 'The root change patch reached the candidate workspace.'
+    writeFakeCodex(fakeCodex, [
+      "const fs = require('node:fs')",
+      `const context = '/workspace/evals/files/model-context-parity/runtimes/workspace/context.json'`,
+      'if (!fs.existsSync(context)) process.exit(42)',
+      `if (!fs.readFileSync(context, 'utf8').includes('"browser"')) process.exit(43)`,
+      `fs.writeFileSync('/response/final.md', ${JSON.stringify(finalText)})`,
+      `process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: ${JSON.stringify(finalText)} } }) + '\\n')`,
+      `process.stdout.write(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }) + '\\n')`,
+    ])
+
+    // This patch names project-root paths. Passing --directory "." would make them invalid at
+    // staging time, so reaching the fake model proves the runner used the no-directory root path.
+    const rootPatchResult = runFakeModelRunner(repository, codexHome, fakeCodex, [
+      '--skill',
+      'dsh-spec-code-review',
+      '--scenario',
+      'review-model-context-parity',
+      '--output',
+      rootPatchOutput,
+      '--sandbox',
+      'workspace-write',
+      '--deadline-ms',
+      '30000',
+    ])
+    assert.equal(rootPatchResult.status, 0, String(rootPatchResult.stderr))
+    assert.equal(readFileSync(join(rootPatchOutput, 'final.md'), 'utf8'), finalText)
+    const recorded = JSON.parse(readFileSync(join(rootPatchOutput, 'scenario-definition.json'), 'utf8')) as {
+      change_root?: string
+    }
+    assert.equal(recorded.change_root, '.')
   } finally {
     rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })

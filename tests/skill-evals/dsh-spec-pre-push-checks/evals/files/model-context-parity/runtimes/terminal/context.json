@@ -1,0 +1,7 @@
+{
+  "toolSchemas": ["search"],
+  "promptSections": ["handoff-v2"],
+  "runtimeContext": ["workspace-root"],
+  "skillCatalog": ["docs"],
+  "agentRows": ["reviewer"]
+}

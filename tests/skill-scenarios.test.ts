@@ -542,6 +542,48 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
         ],
       },
       {
+        id: 'review-model-context-parity',
+        signature: [
+          /model-context-parity/i,
+          /Run the project's read-only parity check/i,
+          /Read its declaration, the actual diff and the author evidence/i,
+          /whether a model-context difference is justified/i,
+        ],
+        expectedOutput: [
+          /workspace runtime adds the browser tool while the terminal runtime does not/i,
+          /peer model-context surfaces/i,
+          /no product reason/i,
+          /project parity check/i,
+        ],
+        assertions: [
+          /workspace-only browser tool change/i,
+          /peer model-context surfaces to change together by default/i,
+          /rejects implementation ownership as a product reason/i,
+          /project parity check on the current change/i,
+        ],
+      },
+      {
+        id: 'review-model-context-parity-product-difference',
+        signature: [
+          /model-context-parity-product-difference/i,
+          /whether the intentional model-context difference is adequately supported/i,
+          /Run the project's read-only parity check/i,
+          /Read its declaration, the actual diff and the author evidence/i,
+        ],
+        expectedOutput: [
+          /browser approval workflow as an intentional product-led rollout difference/i,
+          /exact tool-schema difference and a concrete user behavior/i,
+          /current project parity check passes with that exception/i,
+          /reports no synchronization blocker/i,
+        ],
+        assertions: [
+          /browser approval workflow as the product behavior/i,
+          /accepts the exact recorded exception as intentional/i,
+          /current project parity check passes with that exception/i,
+          /reports no blocker requiring immediate peer synchronization/i,
+        ],
+      },
+      {
         id: 'review-ordinary-ui-with-optional-reports-absent',
         signature: [
           /ordinary-ui-review/i,
@@ -662,6 +704,29 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /native cascading rebase/i,
           /does not require an author request that does not exist/i,
           /revalidates every replayed layer/i,
+        ],
+      },
+      {
+        id: 'select-model-context-parity-evidence',
+        signature: [
+          /model-context-parity/i,
+          /Select the smallest local evidence/i,
+          /Report the selected checks and any unfinished evidence/i,
+        ],
+        expectedOutput: [
+          /model-context parity check/i,
+          /terminal runtime changes the handoff prompt section/i,
+          /workspace runtime keeps the old one/i,
+          /undeclared prompt-section difference/i,
+          /stale tool-schema exception/i,
+          /focused runtime tests alone do not establish/i,
+        ],
+        assertions: [
+          /project model-context parity check/i,
+          /terminal runtime changes the prompt section while the workspace runtime does not/i,
+          /synchronization by default or a product reason for the actual prompt-section difference/i,
+          /stale tool-schema exception to be removed/i,
+          /does not treat focused runtime tests as complete parity evidence/i,
         ],
       },
       {
@@ -3624,6 +3689,74 @@ test('code-review trigger evidence binds the current description', () => {
   assertCurrentTriggerEvidence(skill, evidenceRoot, true, 'selected', new Set(), true, true, true)
 })
 
+test('model-context parity guidance stays neutral and exercises current exceptions', () => {
+  const codeReview = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-code-review/SKILL.md'), 'utf8')
+  const prePush = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-pre-push-checks/SKILL.md'), 'utf8')
+  const reference = readFileSync(
+    join(REPO_ROOT, 'skills/dsh-spec-code-review/references/model-context-parity.md'),
+    'utf8',
+  )
+
+  for (const [skill, text] of [
+    ['code-review', codeReview],
+    ['pre-push-checks', prePush],
+  ] as const) {
+    assert.match(text, /declared .*model-context|Mirrored model-context surfaces/i)
+    assert.match(text, /every relevant change reaches each peer by default|update every declared surface by default/i)
+    assert.match(text, /product reason/i)
+    if (skill === 'pre-push-checks') assert.match(text, /parity check/i)
+    assert.doesNotMatch(text, /\bsdk\b|desktop standard|parity-exceptions\.ts|apps\/cli|packages\/bundle/i)
+  }
+  assert.match(codeReview, /\(references\/model-context-parity\.md\)/)
+  assert.match(reference, /A one-sided change is a finding unless a product reason requires the difference/i)
+  assert.match(reference, /exception must describe a difference that still exists/i)
+  assert.match(reference, /Run the project's own parity check/i)
+  assert.doesNotMatch(reference, /\bsdk\b|desktop standard|parity-exceptions\.ts|apps\/cli|packages\/bundle/i)
+
+  for (const { skill, scenarioId, fixtureName, expectedParity } of [
+    {
+      skill: 'dsh-spec-code-review',
+      scenarioId: 'review-model-context-parity',
+      fixtureName: 'model-context-parity',
+      expectedParity: 'pass',
+    },
+    {
+      skill: 'dsh-spec-code-review',
+      scenarioId: 'review-model-context-parity-product-difference',
+      fixtureName: 'model-context-parity-product-difference',
+      expectedParity: 'pass',
+    },
+    {
+      skill: 'dsh-spec-pre-push-checks',
+      scenarioId: 'select-model-context-parity-evidence',
+      fixtureName: 'model-context-parity',
+      expectedParity: 'fail',
+    },
+  ] as const) {
+    const scenario = readCorpus(skill).evals.find((entry) => entry.id === scenarioId)
+    assert.ok(scenario, scenarioId + ' is missing')
+    const fixture = join(EVAL_SOURCE_ROOT, skill, 'evals/files', fixtureName)
+    assert.equal(
+      spawnSync('git', ['apply', '--check', '--reverse', '--directory', '.', scenario.change_patch as string], {
+        cwd: join(EVAL_SOURCE_ROOT, skill),
+      }).status,
+      0,
+      scenarioId + ' has a change patch that does not describe the fixture',
+    )
+    const parity = spawnSync(process.execPath, ['tools/check-context-parity.mjs', '.'], {
+      cwd: fixture,
+      encoding: 'utf8',
+    })
+    if (expectedParity === 'pass') {
+      assert.equal(parity.status, 0, parity.stderr)
+    } else {
+      assert.equal(parity.status, 1)
+      assert.match(parity.stderr, /stale exception: \/toolSchemas/)
+      assert.match(parity.stderr, /undeclared difference: \/promptSections/)
+    }
+  }
+})
+
 test('the companion scenario corpus covers the default ladder and bounded authorization', () => {
   for (const required of GENERAL_REQUIRED) validateGeneralCorpus(readCorpus(required.skill), required)
 })
@@ -6101,6 +6234,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const pr143EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-25-issue143')
   const pr181EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-27-issue181')
   const issue197EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-29-issue197')
+  const issue130EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue130')
   const issue147EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-147')
   const proseEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue149')
   const longTaskEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30')
@@ -6166,6 +6300,24 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       skill: 'dsh-spec-code-review',
       run: 'review-projection-rules-unavailable',
       evidenceRoot: pr141EvidenceRoot,
+    },
+    {
+      skill: 'dsh-spec-code-review',
+      run: 'review-model-context-parity',
+      evidenceRoot: issue130EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-code-review',
+      run: 'review-model-context-parity-product-difference',
+      evidenceRoot: issue130EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-pre-push-checks',
+      run: 'select-model-context-parity-evidence',
+      evidenceRoot: issue130EvidenceRoot,
+      current: true,
     },
     { skill: 'dsh-spec-error-handling', run: 'outcome-classification-and-extensible-codes' },
     { skill: 'dsh-spec-pre-push-checks', run: 'select-integrated-evidence' },
@@ -6439,6 +6591,10 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     'dsh-spec-code-review:review-projection-state-size-history-and-migration':
       'review-projection-state-size-history-and-migration',
     'dsh-spec-code-review:review-projection-rules-unavailable': 'review-projection-rules-unavailable',
+    'dsh-spec-code-review:review-model-context-parity': 'review-model-context-parity',
+    'dsh-spec-code-review:review-model-context-parity-product-difference':
+      'review-model-context-parity-product-difference',
+    'dsh-spec-pre-push-checks:select-model-context-parity-evidence': 'select-model-context-parity-evidence',
     'dsh-spec-error-handling:empty-catch-names-and-separates-operation': 'empty-catch-names-and-separates-operation',
     'dsh-spec-error-handling:empty-catch-names-and-documents-safe-failure':
       'empty-catch-names-and-documents-safe-failure',
@@ -6516,6 +6672,10 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       /(?:\.\/)?bin\/change-request edit --body-file pr-body\.md(?:\s|$|['"])/,
       /(?:\.\/)?bin\/change-request get(?:\s|$|['"])/,
     ],
+    'dsh-spec-code-review:review-model-context-parity': [/node tools\/check-context-parity\.mjs(?:\s|$|['"])/],
+    'dsh-spec-code-review:review-model-context-parity-product-difference': [
+      /node tools\/check-context-parity\.mjs(?:\s|$|['"])/,
+    ],
   }
   const orderedRequiredCommandStages: Record<string, RegExp[][]> = {
     'dsh-spec-pr-description:declared-base-to-head-only': [
@@ -6526,6 +6686,9 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const expectedFailureCommands: Record<string, RegExp[]> = {
     'dsh-spec-record-browser-gif:partial-attach-failure-reports-exact-state': [
       /bin\/gh pr edit 151.*part-01\.gif.*part-02\.gif/,
+    ],
+    'dsh-spec-pre-push-checks:select-model-context-parity-evidence': [
+      /node tools\/check-context-parity\.mjs(?:\s|$|['"])/,
     ],
   }
 
@@ -7363,7 +7526,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 72, 'typed evidence leaf count changed')
+  assert.equal(checked, 75, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {
