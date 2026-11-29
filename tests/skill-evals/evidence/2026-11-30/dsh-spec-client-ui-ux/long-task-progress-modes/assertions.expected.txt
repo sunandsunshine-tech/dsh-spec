@@ -1,0 +1,5 @@
+PASS The measurable Import records operation uses determinate progress based on its completed and total records.
+PASS Publish bundle uses indeterminate progress because it has no measurable completion signal.
+PASS The elapsed-time percentage is rejected as misleading synthetic progress rather than accepted as a measured value.
+PASS The project's Progress component and acceptance rules remain authoritative without an invented duration threshold or presentation value.
+PASS The report records the supplied evidence and treats the corrected rendered progress states as unverified.
