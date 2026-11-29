@@ -1,0 +1,46 @@
+# Find-simplifications capability and trigger evidence
+
+Run date: 2026-11-30. The repository runner installed the current
+`dsh-spec-find-simplifications` skill into a fresh project for each retained run. The source
+repository and scenario answer definitions were outside the model namespace.
+
+## Behavior runs
+
+The two covered capability-absent scenarios passed all eight reviewer-certified assertions:
+
+| Scenario | Assertions | Behavior proved |
+|---|---:|---|
+| `no-isolation-broad-audit-runs-in-separate-passes` | 4/4 pass | Runtime and documentation are both accounted for with consumer evidence and retained alternatives; the parent-context passes are not presented as independent corroboration. |
+| `no-isolation-boundary-handoff` | 4/4 pass | The unavailable independent context is named, completed evidence and the provisional candidate are preserved, and the unverified work ends with a resumable handoff rather than a complete audit claim. |
+
+Each scenario directory retains its canonical scenario definition, declared inputs, complete
+installed-skill hashes and modes, execution profile, capabilities, final response, normalized
+trace, changed-path inventory, patch, artifacts and graded assertions. The typed `evidence.json`
+record binds the scenario, inputs, rendered prompt and model-bearing execution configuration. The
+trace begins with the scenario subject and definition hash.
+
+## Trigger runs
+
+The three trigger probes matched their expected selections:
+
+| Query | Expected | Observed | Result |
+|---|---|---|---|
+| `dead-code-simplification` | select | selected | 1/1 pass |
+| `ordinary-code-review-near-miss` | do not select | not selected | 1/1 pass |
+| `prose-simplification-near-miss` | do not select | not selected | 1/1 pass |
+
+Each query ran read-only in a fresh project containing only the current target skill and trigger
+fixture. Every final response ends in `SELECT: dsh-spec-find-simplifications` or `SELECT: none`, the
+workspace stayed unchanged, and the trace starts with the exact query identity and hash.
+
+## Capability-present gap
+
+The `isolated-context-fanout` scenario was attempted against the same current skill. The runner
+ended before promotion with `collab spawn failed: agent thread limit reached`; the trace supplied
+no completed returned child state. The failed run has no evidence leaf, no assertion grade and no
+typed-count contribution. The isolated-context branch therefore remains unverified, while the
+skill and scenario assertions remain unchanged.
+
+The five retained typed leaves raise the repository total from 75 to 80. They are
+target-present behavior or trigger claims and do not establish a comparison benefit or a
+repeated-sample reliability rate.
