@@ -14,6 +14,8 @@ import { REPO_ROOT } from './fixtures.ts'
 /** One invocation's outcome. */
 export interface CliResult {
   status: number
+  /** The terminating signal when the child did not exit normally. */
+  signal: NodeJS.Signals | null
   stdout: string
   stderr: string
   /** Everything the command printed, for an assertion message. */
@@ -45,7 +47,13 @@ function run(
   options: { env?: Record<string, string | undefined> } = {},
 ): CliResult {
   if (!existsSync(entry)) {
-    return { status: -1, stdout: '', stderr: `missing entry point ${entry}`, output: `MISSING ENTRY POINT: ${entry}` }
+    return {
+      status: -1,
+      signal: null,
+      stdout: '',
+      stderr: `missing entry point ${entry}`,
+      output: `MISSING ENTRY POINT: ${entry}`,
+    }
   }
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const [name, value] of Object.entries(options.env ?? {})) {
@@ -59,5 +67,5 @@ function run(
   })
   const stdout = result.stdout ?? ''
   const stderr = result.stderr ?? ''
-  return { status: result.status ?? -1, stdout, stderr, output: `${stdout}${stderr}` }
+  return { status: result.status ?? -1, signal: result.signal, stdout, stderr, output: `${stdout}${stderr}` }
 }

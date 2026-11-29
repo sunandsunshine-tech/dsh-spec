@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Generated from package/dsh-spec-skill-forge/forge.ts by `pnpm run skill:build`; edit the source and rebuild. Bundled third-party code is covered by the skill-root THIRD_PARTY_NOTICES.
 import { createRequire } from "node:module";
-import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { createHash } from "node:crypto";
+import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 // \0rolldown/runtime.js
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 var __require = /* #__PURE__ */ (() => createRequire(import.meta.url))();
@@ -6591,23 +6592,28 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 })))();
 const DEFAULT_FORGE = ".agents/dsh-spec-skill-forge";
 const RESERVED = /* @__PURE__ */ new Set(["record"]);
+const STAGE = "stage";
+const BACKUP = "backup";
 const USAGE = `usage: forge.mjs <command> [options]
 
-Forge a skill in one work directory, keep its declared review drafts and publish a plain copy.
+Forge a skill in one work directory, keep its declared review drafts, publish through a bounded
+transaction, and recover interrupted publication without touching the work directory.
 
 commands:
   draft   <name> [--from <skill-dir>]  create the work directory, optionally seeded from a skill
   pair    <name> [--companion <suffix>]...
                                       report the declared review drafts (read-only)
-  publish <name> --into <skill-dir> [--companion <suffix>]...
-                                      copy the work directory to the landing directory and remove the work directory
+  publish <name> --into <landing-dir> [--companion <suffix>]...
+                                      stage the complete work directory, install it, then remove the work directory
+  recover <name> --into <landing-dir>
+                                      resolve the landing transaction; never inspect or change the work directory
 
 options:
   --forge <dir>   forge directory (default: ${DEFAULT_FORGE})
   --from <dir>    skill directory copied into a new work directory (draft only)
-  --into <dir>    landing directory (publish only)
+  --into <dir>    landing directory (publish and recover)
   --companion <suffix>
-                  a declared review-draft suffix (repeatable; for example .zh.md or .i18n.yaml)
+                  a declared review-draft suffix (repeatable; publish only)
   --dry-run       print the actions and change nothing
   --json          print a JSON summary instead of lines
   --help, -h      print this and exit 0
@@ -6616,9 +6622,13 @@ The work directory is ${DEFAULT_FORGE}/<name>; it is the authority. A review dra
 
 pair reports each draft/source pair and fails on a draft without a source. It writes nothing and does not decide whether a pair is current; the project's pairing gate owns companion consistency.
 
-publish removes the declared drafts before copying; remove any review-draft-only content from the work-draft sources before publishing. Pass the same --companion set as pair; a file whose suffix is not declared is ordinary work-directory content. An existing landing directory is replaced; the acceptance and the VCS are the authorization and rollback. The gate is a separate read-only check; publish does not run it. Publishing requires SKILL.md; the work directory's SKILL.md name and the landing directory name must match the skill name. record is reserved for the record directory.
+publish leaves the work directory complete until a staged candidate has replaced the landing directory and verified there. It creates .dsh-spec-forge-<name>.txn beside the landing directory as its atomic lock, keeps only stage/ and backup/ inside, and leaves the transaction for recover after a failure. Declared drafts are excluded from the staged copy. Remove review-draft-only content from work-draft sources before publishing. A residual transaction makes a new publish fail closed; use the printed recover command. The gate is a separate read-only check; publish does not run it.
 
-exit: 0 every action succeeded · 1 an action or precondition failed · 2 usage error
+recover accepts no --companion. It resolves only the transaction state beside --into and never stats, reads, writes, renames or removes the work directory. --forge is display context only. A recovery result reports completion: "unconfirmed" because recovery cannot prove that publication is complete.
+
+Before running recover, confirm that the publisher process which created the transaction has exited. recover has no PID lease and does not take over a transaction from a live publisher.
+
+exit: 0 the requested recovery completed · 1 an action or precondition failed · 2 usage error
 
 With --json, the summary is printed after the run; usage and precondition failures print an error to stderr.`;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -6642,8 +6652,7 @@ function walkFiles(root, accept) {
 			else if (entry.isFile() && accept(entry.name)) files.push(name);
 		}
 	};
-	if (!isDirectory(root)) return files;
-	walk(root, "");
+	if (entryKind(root) === "directory") walk(root, "");
 	return files.sort();
 }
 /** Every declared review draft, with the source its name points at. */
@@ -6694,7 +6703,17 @@ const usageError = (message) => {
 	throw new UsageError(message);
 };
 const relativeToCwd = (path) => relative(process.cwd(), path) || ".";
-/** The kind of the path itself: a symlink is a symlink, not its target. */
+function fileSystemError(error, operation, path) {
+	const detail = error instanceof Error ? error.message : String(error);
+	return new ForgeError(`${operation} ${relativeToCwd(path)}: ${detail}`);
+}
+function isMissing(error) {
+	return hasErrorCode(error, "ENOENT");
+}
+function hasErrorCode(error, code) {
+	return typeof error === "object" && error !== null && "code" in error && error.code === code;
+}
+/** The kind of the path itself: a symlink is a symlink, not its target. Only ENOENT is absence. */
 function entryKind(path) {
 	try {
 		const stats = lstatSync(path);
@@ -6702,18 +6721,175 @@ function entryKind(path) {
 		if (stats.isDirectory()) return "directory";
 		if (stats.isFile()) return "file";
 		return "other";
-	} catch {
-		return "missing";
+	} catch (error) {
+		if (isMissing(error)) return "missing";
+		throw fileSystemError(error, "cannot inspect", path);
 	}
 }
-function isDirectory(path) {
-	return entryKind(path) === "directory";
+/**
+* Resolve one absolute path whose final entries may not exist yet. Existing ancestors are resolved
+* through realpath, so symlinked ancestors are aliases of the same canonical future path.
+*/
+function canonicalFuturePath(input, label, rejectFinalSymlink) {
+	const absolute = resolve(input);
+	let existing = absolute;
+	const missing = [];
+	while (true) {
+		if (entryKind(existing) !== "missing") break;
+		const parent = dirname(existing);
+		if (parent === existing) throw new ForgeError(`cannot resolve ${label}: no existing ancestor`);
+		missing.unshift(basename(existing));
+		existing = parent;
+	}
+	if (missing.length === 0 && entryKind(existing) === "symlink" && rejectFinalSymlink) throw new ForgeError(`${label} must not be a symbolic link: ${relativeToCwd(absolute)}`);
+	let realExisting;
+	try {
+		realExisting = realpathSync(existing);
+	} catch (error) {
+		throw fileSystemError(error, `cannot resolve ${label}`, existing);
+	}
+	if (missing.length > 0 && entryKind(realExisting) !== "directory") throw new ForgeError(`${label} has a non-directory ancestor: ${relativeToCwd(existing)}`);
+	return missing.length === 0 ? realExisting : join(realExisting, ...missing);
 }
-function removeTree(path) {
-	rmSync(path, {
-		recursive: true,
-		force: true
-	});
+function isInside(parent, child) {
+	const path = relative(parent, child);
+	return path === "" || path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+function pathsOverlap(left, right) {
+	return isInside(left, right) || isInside(right, left);
+}
+function transactionName(name) {
+	return `.dsh-spec-forge-${name}.txn`;
+}
+function resolvePublishPaths(options) {
+	if (options.into === void 0) throw new ForgeError("publish needs --into <skill-dir>");
+	const workInput = join(options.forge, options.name);
+	const landingInput = resolve(options.into);
+	const transactionInput = join(dirname(landingInput), transactionName(options.name));
+	return {
+		work: canonicalFuturePath(workInput, "work directory", true),
+		landingParent: canonicalFuturePath(dirname(landingInput), "landing parent", false),
+		landing: canonicalFuturePath(landingInput, "landing directory", true),
+		transaction: canonicalFuturePath(transactionInput, "transaction directory", true)
+	};
+}
+function assertPublishTopology(options, paths) {
+	const expectedTransaction = transactionName(options.name);
+	if (basename(paths.landing) !== options.name) throw new ForgeError(`the landing directory is not ${options.name}: its name is ${basename(paths.landing)}`);
+	if (basename(paths.transaction) !== expectedTransaction) throw new ForgeError(`the transaction directory must be named ${expectedTransaction}`);
+	if (dirname(paths.landing) !== paths.landingParent || dirname(paths.transaction) !== paths.landingParent) throw new ForgeError("the landing and transaction directories must share the canonical landing parent");
+	const pathsToCompare = [
+		{
+			label: "work directory",
+			path: paths.work
+		},
+		{
+			label: "landing directory",
+			path: paths.landing
+		},
+		{
+			label: "transaction directory",
+			path: paths.transaction
+		}
+	];
+	for (let left = 0; left < pathsToCompare.length; left += 1) for (let right = left + 1; right < pathsToCompare.length; right += 1) {
+		const leftPath = pathsToCompare[left];
+		const rightPath = pathsToCompare[right];
+		if (leftPath === void 0 || rightPath === void 0) continue;
+		if (pathsOverlap(leftPath.path, rightPath.path)) throw new ForgeError(`${leftPath.label} and ${rightPath.label} must be distinct and non-nested`);
+	}
+	const canonicalForge = dirname(paths.work);
+	if (isInside(canonicalForge, paths.landing) || isInside(paths.landing, canonicalForge)) throw new ForgeError(`the landing directory must be outside the forge and work directories: ${relativeToCwd(paths.landing)}`);
+}
+function refreshPublishPaths(plan) {
+	const fresh = resolvePublishPaths(plan.options);
+	assertPublishTopology(plan.options, fresh);
+	if (fresh.work !== plan.paths.work || fresh.landingParent !== plan.paths.landingParent || fresh.landing !== plan.paths.landing || fresh.transaction !== plan.paths.transaction) throw new ForgeError("a canonical publish path changed after creation; stop and inspect the paths");
+	return fresh;
+}
+function requireWorkDirectory(paths) {
+	if (entryKind(paths.work) !== "directory") throw new ForgeError(`work directory not found: ${relativeToCwd(paths.work)}; run draft first`);
+}
+function requireInitialLanding(plan, paths) {
+	if (entryKind(paths.landing) === plan.initialLanding) return;
+	throw new ForgeError(`landing path changed while publishing: ${relativeToCwd(paths.landing)}`);
+}
+function requireTransactionAbsent(paths) {
+	const kind = entryKind(paths.transaction);
+	if (kind === "missing") return;
+	if (kind === "symlink") throw new ForgeError(`transaction path is a symbolic link: ${relativeToCwd(paths.transaction)}`);
+	throw new ForgeError(`transaction path already exists: ${relativeToCwd(paths.transaction)}`);
+}
+function readTransactionLayout(transaction) {
+	if (entryKind(transaction) !== "directory") throw new ForgeError(`transaction is not a real directory: ${relativeToCwd(transaction)}`);
+	let entries;
+	try {
+		entries = readdirSync(transaction, { withFileTypes: true });
+	} catch (error) {
+		throw fileSystemError(error, "cannot read transaction", transaction);
+	}
+	for (const entry of entries) if (entry.name !== STAGE && entry.name !== BACKUP) throw new ForgeError(`unknown transaction entry: ${relativeToCwd(join(transaction, entry.name))}`);
+	const present = (name) => {
+		const path = join(transaction, name);
+		const kind = entryKind(path);
+		if (kind === "missing") return false;
+		if (kind === "symlink") throw new ForgeError(`transaction entry is a symbolic link: ${relativeToCwd(path)}`);
+		if (kind !== "directory") throw new ForgeError(`transaction entry is not a real directory: ${relativeToCwd(path)}`);
+		return true;
+	};
+	return {
+		stage: present(STAGE),
+		backup: present(BACKUP)
+	};
+}
+/** A deterministic content record for the staged candidate and its installed copy. */
+function treeManifest(root) {
+	const manifest = [];
+	const walk = (directory, prefix) => {
+		for (const entry of readdirSync(directory, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
+			const path = join(directory, entry.name);
+			const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+			const kind = entryKind(path);
+			if (kind === "directory") {
+				manifest.push({
+					path: name,
+					kind,
+					content: ""
+				});
+				walk(path, name);
+			} else if (kind === "file") {
+				const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
+				manifest.push({
+					path: name,
+					kind,
+					content: digest
+				});
+			} else if (kind === "symlink") manifest.push({
+				path: name,
+				kind,
+				content: readlinkSync(path)
+			});
+			else if (kind === "other") manifest.push({
+				path: name,
+				kind,
+				content: String(lstatSync(path).mode)
+			});
+		}
+	};
+	walk(root, "");
+	return manifest;
+}
+function sameManifest(left, right) {
+	return JSON.stringify(left) === JSON.stringify(right);
+}
+function assertInstalled(plan, manifest, backupExpected) {
+	const fresh = refreshPublishPaths(plan);
+	const layout = readTransactionLayout(fresh.transaction);
+	if (layout.stage) throw new ForgeError("stage still exists after installation");
+	if (layout.backup !== backupExpected) throw new ForgeError("transaction backup state is unexpected");
+	if (entryKind(fresh.landing) !== "directory") throw new ForgeError(`installed landing is not a real directory: ${relativeToCwd(fresh.landing)}`);
+	if (!sameManifest(treeManifest(fresh.landing), manifest)) throw new ForgeError(`installed landing does not match the staged candidate: ${relativeToCwd(fresh.landing)}`);
+	return fresh;
 }
 /** The frontmatter values of a SKILL.md, or undefined when it has no parseable mapping. */
 function frontmatterValues(root) {
@@ -6737,13 +6913,25 @@ function frontmatterString(root, key) {
 	const value = frontmatterValues(root)?.[key];
 	return typeof value === "string" ? value : void 0;
 }
-function isInside(parent, child) {
-	const path = relative(parent, child);
-	return path === "" || !path.startsWith("..") && !path.startsWith(sep);
-}
 /** The name a skill directory declares in its SKILL.md frontmatter, if any. */
 function readSkillName(root) {
 	return frontmatterString(root, "name")?.trim();
+}
+function shellArgument(value) {
+	if (/^[A-Za-z0-9_./:@-]+$/.test(value)) return value;
+	return `'${value.replaceAll("'", "'\\''")}'`;
+}
+function recoverCommand(options) {
+	return [
+		"node",
+		shellArgument(process.argv[1] === void 0 ? "forge.mjs" : relativeToCwd(process.argv[1])),
+		"recover",
+		shellArgument(options.name),
+		"--into",
+		shellArgument(relativeToCwd(resolve(options.into))),
+		"--forge",
+		shellArgument(relativeToCwd(options.forge))
+	].join(" ");
 }
 function parse(argv) {
 	if (argv.length === 0) usageError("missing command");
@@ -6752,11 +6940,11 @@ function parse(argv) {
 		return;
 	}
 	const commandText = argv[0];
-	const command = commandText === "draft" || commandText === "pair" || commandText === "publish" ? commandText : usageError(`unknown command: ${commandText}`);
+	const command = commandText === "draft" || commandText === "pair" || commandText === "publish" || commandText === "recover" ? commandText : usageError(`unknown command: ${commandText}`);
 	let forge = resolve(process.cwd(), DEFAULT_FORGE);
 	let from;
 	let into;
-	let companions = [];
+	const companions = [];
 	let dryRun = false;
 	let json = false;
 	const positionals = [];
@@ -6813,8 +7001,9 @@ function parse(argv) {
 	if (RESERVED.has(name)) usageError(`reserved skill name: ${name}`);
 	if (command === "draft" && (into !== void 0 || companions.length > 0)) usageError("draft takes --from, not --into or --companion");
 	if (command === "pair" && (from !== void 0 || into !== void 0)) usageError("pair takes --companion, not --from or --into");
-	if (command === "publish" && from !== void 0) usageError("publish takes --into, not --from");
-	if (command === "publish" && into === void 0) usageError("publish needs --into <skill-dir>");
+	if ((command === "publish" || command === "recover") && from !== void 0) usageError(`${command} takes --into, not --from`);
+	if (command === "recover" && companions.length > 0) usageError("recover does not take --companion; it uses the staged transaction");
+	if ((command === "publish" || command === "recover") && into === void 0) usageError(`${command} needs --into <skill-dir>`);
 	return {
 		command,
 		name,
@@ -6894,42 +7083,296 @@ function planPair(options) {
 	return actions;
 }
 function planPublish(options) {
-	const work = join(options.forge, options.name);
-	const target = resolve(options.into);
-	if (entryKind(work) !== "directory") throw new ForgeError(`work directory not found: ${relativeToCwd(work)}; run draft first`);
-	if (entryKind(join(work, "SKILL.md")) !== "file") throw new ForgeError(`the work directory has no SKILL.md: ${relativeToCwd(work)}`);
-	const draftName = readSkillName(work);
+	const paths = resolvePublishPaths(options);
+	assertPublishTopology(options, paths);
+	requireWorkDirectory(paths);
+	if (entryKind(join(paths.work, "SKILL.md")) !== "file") throw new ForgeError(`the work directory has no SKILL.md: ${relativeToCwd(paths.work)}`);
+	const draftName = readSkillName(paths.work);
 	if (draftName !== options.name) throw new ForgeError(`the work directory declares ${draftName ?? "no name"}, expected ${options.name}`);
-	if (basename(target) !== options.name) throw new ForgeError(`the landing directory is not ${options.name}: its name is ${basename(target)}`);
-	if (isInside(options.forge, target) || isInside(target, options.forge) || isInside(work, target) || isInside(target, work)) throw new ForgeError(`the landing directory must be outside the forge and work directories: ${relativeToCwd(target)}`);
-	const declared = declaredCompanions(work, options.companions);
-	const orphans = orphanCompanions(work, options.companions);
+	const landingKind = entryKind(paths.landing);
+	if (landingKind !== "missing" && landingKind !== "directory") throw new ForgeError(`the landing path is not a real directory: ${relativeToCwd(paths.landing)}`);
+	if (entryKind(paths.transaction) !== "missing") throw new ForgeError(`an interrupted publication exists at ${relativeToCwd(paths.transaction)}; confirm that any publisher using it has exited, then run: ${recoverCommand(options)}`);
+	const declared = declaredCompanions(paths.work, options.companions);
+	const orphans = orphanCompanions(paths.work, options.companions);
 	if (orphans.length) throw new ForgeError(`declared review drafts without a source: ${orphans.join(", ")}`);
-	const actions = [{
-		label: "prepare",
-		detail: relativeToCwd(dirname(target)),
-		run: () => mkdirSync(dirname(target), { recursive: true })
-	}];
-	actions.push({
-		label: "pairs",
-		detail: "declared review drafts in the work directory",
-		run: () => {
-			for (const pair of declared) rmSync(join(work, pair.draft), { force: true });
+	const plan = {
+		options,
+		paths,
+		initialLanding: landingKind
+	};
+	const excluded = new Set(declared.map((pair) => pair.draft));
+	let manifest;
+	return [
+		{
+			label: "prepare",
+			detail: relativeToCwd(paths.landingParent),
+			run: () => {
+				refreshPublishPaths(plan);
+				requireWorkDirectory(paths);
+				requireInitialLanding(plan, paths);
+				requireTransactionAbsent(paths);
+				mkdirSync(paths.landingParent, { recursive: true });
+				const fresh = refreshPublishPaths(plan);
+				requireWorkDirectory(fresh);
+				requireInitialLanding(plan, fresh);
+				requireTransactionAbsent(fresh);
+			}
+		},
+		{
+			label: "lock",
+			detail: relativeToCwd(paths.transaction),
+			run: () => {
+				refreshPublishPaths(plan);
+				requireTransactionAbsent(paths);
+				try {
+					mkdirSync(paths.transaction);
+				} catch (error) {
+					if (isMissing(error)) throw fileSystemError(error, "cannot create transaction", paths.transaction);
+					if (hasErrorCode(error, "EEXIST")) throw new ForgeError(`transaction path was claimed by another publisher: ${relativeToCwd(paths.transaction)}; confirm that the publisher using it has exited, then run: ${recoverCommand(options)}`);
+					throw new ForgeError(`cannot create transaction at ${relativeToCwd(paths.transaction)}: ${error instanceof Error ? error.message : String(error)}; run: ${recoverCommand(options)}`);
+				}
+				const fresh = refreshPublishPaths(plan);
+				if (entryKind(fresh.transaction) !== "directory") throw new ForgeError(`transaction is not a real directory after creation: ${relativeToCwd(fresh.transaction)}`);
+				requireInitialLanding(plan, fresh);
+			}
+		},
+		{
+			label: "stage",
+			detail: `${relativeToCwd(paths.work)} → ${relativeToCwd(join(paths.transaction, STAGE))}`,
+			run: () => {
+				let fresh = refreshPublishPaths(plan);
+				requireWorkDirectory(fresh);
+				const empty = readTransactionLayout(fresh.transaction);
+				if (empty.stage || empty.backup) throw new ForgeError("transaction is not empty before staging");
+				const stagePath = join(fresh.transaction, STAGE);
+				if (canonicalFuturePath(stagePath, "transaction stage", true) !== stagePath) throw new ForgeError("transaction stage does not have the expected canonical path");
+				mkdirSync(stagePath);
+				fresh = refreshPublishPaths(plan);
+				const created = readTransactionLayout(fresh.transaction);
+				if (!created.stage || created.backup) throw new ForgeError("transaction stage was not created as the only transaction entry");
+				const canonicalStage = canonicalFuturePath(stagePath, "transaction stage", true);
+				if (canonicalStage !== stagePath) throw new ForgeError("transaction stage changed canonical identity after creation");
+				cpSync(fresh.work, canonicalStage, {
+					recursive: true,
+					verbatimSymlinks: true,
+					filter: (source) => {
+						const sourcePath = relative(fresh.work, source).split(sep).join("/");
+						return sourcePath === "" || !excluded.has(sourcePath);
+					}
+				});
+				manifest = treeManifest(canonicalStage);
+			}
+		},
+		{
+			label: "backup",
+			detail: plan.initialLanding === "directory" ? `${relativeToCwd(paths.landing)} → ${relativeToCwd(join(paths.transaction, BACKUP))}` : "landing directory absent; no backup needed",
+			run: () => {
+				const fresh = refreshPublishPaths(plan);
+				const layout = readTransactionLayout(fresh.transaction);
+				if (!layout.stage || layout.backup) throw new ForgeError("transaction is not ready for the landing backup");
+				requireInitialLanding(plan, fresh);
+				if (plan.initialLanding === "missing") return;
+				const backupPath = join(fresh.transaction, BACKUP);
+				const canonicalBackup = canonicalFuturePath(backupPath, "transaction backup", true);
+				if (canonicalBackup !== backupPath) throw new ForgeError("transaction backup does not have the expected canonical path");
+				renameSync(fresh.landing, canonicalBackup);
+			}
+		},
+		{
+			label: "install",
+			detail: `rename ${relativeToCwd(join(paths.transaction, STAGE))} → ${relativeToCwd(paths.landing)}`,
+			run: () => {
+				const fresh = refreshPublishPaths(plan);
+				const layout = readTransactionLayout(fresh.transaction);
+				const expectedBackup = plan.initialLanding === "directory";
+				if (!layout.stage || layout.backup !== expectedBackup) throw new ForgeError("transaction is not ready to install the staged landing");
+				if (entryKind(fresh.landing) !== "missing") throw new ForgeError(`landing directory is not absent at install: ${relativeToCwd(fresh.landing)}`);
+				const stagePath = join(fresh.transaction, STAGE);
+				const canonicalStage = canonicalFuturePath(stagePath, "transaction stage", true);
+				if (canonicalStage !== stagePath || entryKind(canonicalStage) !== "directory") throw new ForgeError("transaction stage changed before installation");
+				renameSync(canonicalStage, fresh.landing);
+			}
+		},
+		{
+			label: "verify",
+			detail: relativeToCwd(paths.landing),
+			run: () => {
+				if (manifest === void 0) throw new ForgeError("staged candidate has no verification manifest");
+				assertInstalled(plan, manifest, plan.initialLanding === "directory");
+			}
+		},
+		{
+			label: "remove",
+			detail: `${relativeToCwd(paths.work)} (work directory)`,
+			run: () => {
+				if (manifest === void 0) throw new ForgeError("staged candidate has no verification manifest");
+				const fresh = assertInstalled(plan, manifest, plan.initialLanding === "directory");
+				if (entryKind(fresh.work) !== "directory") throw new ForgeError(`work directory changed before removal: ${relativeToCwd(fresh.work)}`);
+				rmSync(fresh.work, {
+					recursive: true,
+					force: false
+				});
+				if (entryKind(fresh.work) !== "missing") throw new ForgeError(`work directory still exists after removal: ${relativeToCwd(fresh.work)}`);
+			}
+		},
+		{
+			label: "cleanup-backup",
+			detail: relativeToCwd(join(paths.transaction, BACKUP)),
+			run: () => {
+				if (manifest === void 0) throw new ForgeError("staged candidate has no verification manifest");
+				const fresh = assertInstalled(plan, manifest, plan.initialLanding === "directory");
+				const backupPath = join(fresh.transaction, BACKUP);
+				if (plan.initialLanding === "missing") {
+					if (entryKind(backupPath) !== "missing") throw new ForgeError("unexpected transaction backup");
+					return;
+				}
+				if (entryKind(backupPath) !== "directory") throw new ForgeError(`transaction backup is not a real directory: ${relativeToCwd(backupPath)}`);
+				rmSync(backupPath, {
+					recursive: true,
+					force: false
+				});
+			}
+		},
+		{
+			label: "cleanup-transaction",
+			detail: relativeToCwd(paths.transaction),
+			run: () => {
+				if (manifest === void 0) throw new ForgeError("staged candidate has no verification manifest");
+				const fresh = assertInstalled(plan, manifest, false);
+				const layout = readTransactionLayout(fresh.transaction);
+				if (layout.stage || layout.backup) throw new ForgeError("transaction still has content before removal");
+				rmSync(fresh.transaction, {
+					recursive: true,
+					force: false
+				});
+				const after = refreshPublishPaths(plan);
+				if (entryKind(after.transaction) !== "missing") throw new ForgeError(`transaction still exists after removal: ${relativeToCwd(after.transaction)}`);
+			}
 		}
-	});
-	actions.push({
-		label: "copy",
-		detail: `${relativeToCwd(work)} → ${relativeToCwd(target)}`,
-		run: () => {
-			removeTree(target);
-			cpSync(work, target, { recursive: true });
+	];
+}
+function resolveRecoveryPaths(options) {
+	if (options.into === void 0) throw new ForgeError("recover needs --into <skill-dir>");
+	const landingInput = resolve(options.into);
+	const transactionInput = join(dirname(landingInput), transactionName(options.name));
+	return {
+		landingParent: canonicalFuturePath(dirname(landingInput), "landing parent", false),
+		landing: canonicalFuturePath(landingInput, "landing directory", true),
+		transaction: canonicalFuturePath(transactionInput, "transaction directory", true)
+	};
+}
+function assertRecoveryTopology(options, paths) {
+	if (basename(paths.landing) !== options.name) throw new ForgeError(`the landing directory is not ${options.name}: its name is ${basename(paths.landing)}`);
+	if (basename(paths.transaction) !== transactionName(options.name)) throw new ForgeError(`the transaction directory must be named ${transactionName(options.name)}`);
+	if (dirname(paths.landing) !== paths.landingParent || dirname(paths.transaction) !== paths.landingParent) throw new ForgeError("the landing and transaction directories must share the canonical landing parent");
+	if (pathsOverlap(paths.landing, paths.transaction)) throw new ForgeError("the landing and transaction directories must be distinct and non-nested");
+}
+function refreshRecoveryPaths(plan) {
+	const fresh = resolveRecoveryPaths(plan.options);
+	assertRecoveryTopology(plan.options, fresh);
+	if (fresh.landingParent !== plan.paths.landingParent || fresh.landing !== plan.paths.landing || fresh.transaction !== plan.paths.transaction) throw new ForgeError("a canonical recovery path changed after inspection; stop and inspect the paths");
+	return fresh;
+}
+function classifyRecovery(paths) {
+	const transactionKind = entryKind(paths.transaction);
+	if (transactionKind === "missing") return void 0;
+	if (transactionKind !== "directory") throw new ForgeError(`transaction is not a real directory: ${relativeToCwd(paths.transaction)}`);
+	const layout = readTransactionLayout(paths.transaction);
+	const landingKind = entryKind(paths.landing);
+	if (landingKind === "symlink") throw new ForgeError(`landing directory is a symbolic link: ${relativeToCwd(paths.landing)}`);
+	return {
+		layout,
+		landing: landingKind === "directory" ? "directory" : landingKind === "missing" ? "missing" : "other"
+	};
+}
+function selectRecoveryOutcome(state) {
+	const { stage, backup } = state.layout;
+	if (!stage && !backup) {
+		if (state.landing === "directory") return {
+			stage: "publish-outcome-unconfirmed",
+			detail: "empty transaction beside a real landing; publication completion is unconfirmed"
+		};
+		if (state.landing === "missing") return {
+			stage: "aborted",
+			detail: "empty transaction; no landing was installed"
+		};
+		return;
+	}
+	if (stage && !backup) {
+		if (state.landing === "directory" || state.landing === "missing") return {
+			stage: "aborted",
+			detail: "staged candidate was not installed; remove the transaction"
+		};
+		return;
+	}
+	if (!stage && backup) {
+		if (state.landing === "directory") return {
+			stage: "committed-work-retained",
+			detail: "new landing is installed; remove the backup and leave the work directory retained"
+		};
+		return;
+	}
+	if (state.landing === "missing") return {
+		stage: "rolled-back",
+		detail: "the old landing is backed up and the new landing is absent; restore the old landing"
+	};
+}
+function planRecovery(options) {
+	const paths = resolveRecoveryPaths(options);
+	assertRecoveryTopology(options, paths);
+	const state = classifyRecovery(paths);
+	if (state === void 0) throw new ForgeError(`no interrupted publication at ${relativeToCwd(paths.transaction)}`);
+	const selected = selectRecoveryOutcome(state);
+	if (selected === void 0) throw new ForgeError(`invalid recovery state at ${relativeToCwd(paths.transaction)}: stage=${state.layout.stage}, backup=${state.layout.backup}, landing=${state.landing}`);
+	return {
+		options,
+		paths,
+		stage: selected.stage,
+		detail: selected.detail
+	};
+}
+function nextRecoveryAction(plan, state) {
+	const { stage, backup } = state.layout;
+	if (plan.stage === "aborted") {
+		if (!backup && (state.landing === "directory" || state.landing === "missing")) return { kind: "remove-transaction" };
+		return;
+	}
+	if (plan.stage === "publish-outcome-unconfirmed") {
+		if (!stage && !backup && state.landing === "directory") return { kind: "remove-transaction" };
+		return;
+	}
+	if (plan.stage === "committed-work-retained") {
+		if (!stage && backup && state.landing === "directory") return { kind: "remove-backup" };
+		if (!stage && !backup && state.landing === "directory") return { kind: "remove-transaction" };
+		return;
+	}
+	if (stage && backup && state.landing === "missing") return { kind: "rename-backup" };
+	if (stage && !backup && state.landing === "directory") return { kind: "remove-transaction" };
+	if (!stage && !backup && state.landing === "directory") return { kind: "remove-transaction" };
+}
+function runRecovery(plan) {
+	for (let iteration = 0; iteration < 64; iteration += 1) {
+		const paths = refreshRecoveryPaths(plan);
+		const state = classifyRecovery(paths);
+		if (state === void 0) return;
+		const action = nextRecoveryAction(plan, state);
+		if (action === void 0) throw new ForgeError(`recovery state became incompatible at ${relativeToCwd(paths.transaction)}: stage=${state.layout.stage}, backup=${state.layout.backup}, landing=${state.landing}`);
+		try {
+			if (action.kind === "rename-backup") renameSync(join(paths.transaction, BACKUP), paths.landing);
+			else if (action.kind === "remove-backup") rmSync(join(paths.transaction, BACKUP), {
+				recursive: true,
+				force: false
+			});
+			else rmSync(paths.transaction, {
+				recursive: true,
+				force: false
+			});
+		} catch (error) {
+			if (isMissing(error)) continue;
+			throw error;
 		}
-	}, {
-		label: "remove",
-		detail: `${relativeToCwd(work)} (work directory)`,
-		run: () => removeTree(work)
-	});
-	return actions;
+	}
+	throw new ForgeError("recovery did not reach a terminal state after 64 state transitions");
 }
 function execute(actions, dryRun) {
 	const results = [];
@@ -6961,7 +7404,7 @@ function execute(actions, dryRun) {
 	}
 	return results;
 }
-function report(results, options) {
+function report(results, options, exitCode) {
 	if (options.json) console.log(JSON.stringify({
 		command: options.command,
 		dryRun: options.dryRun,
@@ -6972,7 +7415,39 @@ function report(results, options) {
 		const failed = results.filter((result) => !result.ok).length;
 		console.log(`${results.length} action(s), ${failed} failed${options.dryRun ? " (dry run)" : ""}`);
 	}
-	process.exitCode = results.every((result) => result.ok) ? 0 : 1;
+	process.exitCode = exitCode;
+}
+function runRecoveryCli(plan) {
+	const base = {
+		action: "recover",
+		stage: plan.stage,
+		workUntouched: true,
+		completion: "unconfirmed"
+	};
+	if (plan.options.dryRun) {
+		report([{
+			...base,
+			ok: true,
+			would: true,
+			detail: plan.detail
+		}], plan.options, 0);
+		return;
+	}
+	try {
+		runRecovery(plan);
+		const ok = plan.stage === "aborted" || plan.stage === "rolled-back";
+		report([{
+			...base,
+			ok,
+			detail: plan.detail
+		}], plan.options, ok ? 0 : 1);
+	} catch (error) {
+		report([{
+			...base,
+			ok: false,
+			detail: error instanceof Error ? error.message : String(error)
+		}], plan.options, 1);
+	}
 }
 function main() {
 	let options;
@@ -6989,7 +7464,12 @@ function main() {
 	}
 	if (options === void 0) return;
 	try {
-		report(execute(options.command === "draft" ? planDraft(options) : options.command === "pair" ? planPair(options) : planPublish(options), options.dryRun), options);
+		if (options.command === "recover") {
+			runRecoveryCli(planRecovery(options));
+			return;
+		}
+		const results = execute(options.command === "draft" ? planDraft(options) : options.command === "pair" ? planPair(options) : planPublish(options), options.dryRun);
+		report(results, options, results.every((result) => result.ok) ? 0 : 1);
 	} catch (error) {
 		if (error instanceof ForgeError) {
 			console.error(`forge.mjs: ${error.message}`);

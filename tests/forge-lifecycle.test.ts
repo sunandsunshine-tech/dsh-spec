@@ -1,9 +1,9 @@
 /**
- * The skill's work-directory, declared-review-draft and simple-copy publish lifecycle.
+ * The skill's work-directory, declared-review-draft and transactional publish lifecycle.
  *
- * publish is a plain overwrite: copy the work directory, excluding the declared review drafts,
- * then remove the work directory. The gate and review are separate read-only checks; publish
- * does not run them and keeps no backup. The VCS is the rollback.
+ * publish stages the complete work directory while excluding declared review drafts, replaces the
+ * landing directory through a bounded transaction, verifies the installed tree, and only then
+ * removes the work directory. The recovery matrix has its own suite.
  */
 
 import assert from 'node:assert/strict'

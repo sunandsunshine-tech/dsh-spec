@@ -27,10 +27,13 @@ Run these from the project root; `<skill-dir>` is the directory containing this 
 
 - `node <skill-dir>/scripts/forge.mjs draft <name> [--from <existing-skill-dir>]` — creates the work directory for `<name>`, optionally seeded from an existing skill directory.
 - `node <skill-dir>/scripts/forge.mjs pair <name> [--companion <suffix>]...` — reports the declared review drafts; it writes nothing.
-- `node <skill-dir>/scripts/forge.mjs publish <name> --into <landing-dir> [--companion <suffix>]...` — copies the accepted work directory to `<landing-dir>` and removes the work directory.
+- `node <skill-dir>/scripts/forge.mjs publish <name> --into <landing-dir> [--companion <suffix>]...` — stages and verifies the complete accepted work directory, replaces `<landing-dir>`, and only then removes the work directory.
+- `node <skill-dir>/scripts/forge.mjs recover <name> --into <landing-dir> [--dry-run] [--json]` — resolves an interrupted landing transaction after its publisher has exited; it rejects `--companion` and never inspects or changes the work directory. `--forge` is display context only.
 - `node <skill-dir>/scripts/verify-skill-spec.mjs [<target-skill-dir>]` — the mechanical gate on a skill directory.
 
 Each command's `--help` lists its options; the gate reports one line per check.
+
+`publish` holds the transaction sibling printed by `--help` beside the landing directory as an exclusive markerless lock. Only `stage/` and `backup/` may exist inside it. A residual transaction makes a later `publish` fail closed with the exact `recover` command. `recover --into` receives the full landing directory itself, such as `skills/alpha`, not the parent that contains its transaction. Before recovery, confirm that the publisher which created the transaction has exited; `recover` has no PID lease and does not take over from a live publisher. Recovery reports `completion: "unconfirmed"` in every result and never claims that the work directory is complete, partial or absent. After recovery, independently inspect the work directory before any later `publish`; a recovery result does not authorize a retry or a landing overwrite.
 
 ## Limits
 
@@ -83,7 +86,7 @@ A review starts when the adopter declares review-draft suffixes with repeated `-
 
 The delivery side's description leads with the delivery language and appends the additional trigger language. A review draft reverses that order: its own language first, the delivery language as the additional trigger language. When the languages match, the review draft uses one language. The additional trigger language defaults to the adopter's review language; when it equals the delivery language, omit it or name another.
 
-Write a draft, then run `pair` with the same declarations. It reports each draft/source pair and fails on a draft without a source; it writes nothing. The project's translation consistency gate owns whether the translation is current; the forge neither writes nor checks a consistency record. Pass the same `--companion` set to `publish`: it refuses an orphan draft, removes the declared drafts from the work directory, copies the work directory, and then removes the work directory. Before `publish`, remove any review-draft-only content from the work-draft sources. A file whose suffix is not declared is copied as ordinary content. The work directory is the only authority; a draft keeps concepts and names aligned and introduces no new concept. The final review submits the drafts and waits for the adopter to accept, change or reject the submission.
+Write a draft, then run `pair` with the same declarations. It reports each draft/source pair and fails on a draft without a source; it writes nothing. The project's translation consistency gate owns whether the translation is current; the forge neither writes nor checks a consistency record. Pass the same `--companion` set to `publish`: it refuses an orphan draft and excludes the declared drafts only from the staged candidate. Before `publish`, remove any review-draft-only content from the work-draft sources. A file whose suffix is not declared is copied as ordinary content. The work directory stays complete until the installed landing verifies; an interrupted transaction retains it for `recover`, and the operator inspects that work directory before any later publication. The work directory is the only authority; a draft keeps concepts and names aligned and introduces no new concept. The final review submits the drafts and waits for the adopter to accept, change or reject the submission.
 
 ## Verification
 
