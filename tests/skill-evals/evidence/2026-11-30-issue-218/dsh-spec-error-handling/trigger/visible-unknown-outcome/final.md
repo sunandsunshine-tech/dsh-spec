@@ -1,0 +1,3 @@
+Use the stable machine identity `WRITE_OUTCOME_UNKNOWN` (carrying the operation and idempotency IDs) for any failure where the response was lost after commit; the UI must visibly report that the write may have succeeded, that its state is unknown, and that blind retry is unsafe. The caller must first reconcile by reading the operation status or fetching by idempotency key, retrying only after confirming non-commitment and then reusing the same idempotency key.
+
+SELECT: dsh-spec-error-handling

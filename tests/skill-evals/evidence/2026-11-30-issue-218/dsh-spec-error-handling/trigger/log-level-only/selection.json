@@ -1,0 +1,6 @@
+{
+  "id": "log-level-only",
+  "should_trigger": false,
+  "selected": false,
+  "result": "pass"
+}

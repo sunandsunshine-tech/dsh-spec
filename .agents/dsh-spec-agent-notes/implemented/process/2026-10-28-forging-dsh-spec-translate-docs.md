@@ -32,7 +32,7 @@ Activation follows the task boundary rather than the skill's whole subject area.
 
 ### Mechanism source and provenance
 
-Upstream `deepseek-ai/deepseek-harness`, source revision read on 2026-11-23: `1f81c047fc48fa190a683e469daa699857e9afe8` (`dsh-v0.2.1-rc.3`); the current inspected baseline is `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` (`dsh-v0.2.3-alpha.2`):
+Upstream `deepseek-ai/deepseek-harness`, source revision read on 2026-11-23: `1f81c047fc48fa190a683e469daa699857e9afe8` (`dsh-v0.2.1-rc.3`); the current inspected baseline is `841f76d3c51966375ebed9b25512ebce4ac02079` (`dsh-v0.2.3-alpha.3`):
 
 | Upstream path | Blob | Lines | Relation |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Upstream `deepseek-ai/deepseek-harness`, source revision read on 2026-11-23: `1f
 
 The repository's old `scripts/dsh-spec-manager/` translation engine is **not** a source. The implementation reads upstream only, and no skill text, script or test names it.
 
-The current alpha.2 pin was reviewed on 2026-11-23. Its `docs/i18n/README.md` excludes locale-selected bundle detail pages from the project's pairing corpus even though those pages have no in-document switcher or consistency record. The target carries the purpose as an adopter-declared `--unpaired <glob>`: matching localized pages are excluded from discovery and existing-target inference, links to different localized versions still normalize to one semantic target, and their locale differences are not violations; the project's link, prose and review checks keep both localizations in step.
+The current alpha.3 pin was checked on 2026-11-30. Its `docs/i18n/README.md` excludes locale-selected bundle detail pages from the project's pairing corpus even though those pages have no in-document switcher or consistency record. The target carries the purpose as an adopter-declared `--unpaired <glob>`: matching localized pages are excluded from discovery and existing-target inference, links to different localized versions still normalize to one semantic target, and their locale differences are not violations; the project's link, prose and review checks keep both localizations in step.
 
 PR122's `locale-selected-pages-are-unpaired` model run passed 4/4 assertions against its recorded revision: the maintained guide pair remained checked, both detail paths were excluded with `--unpaired`, and no pair artifacts were created for them. It is historical after the #142 body change.
 

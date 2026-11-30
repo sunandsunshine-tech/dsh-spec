@@ -410,6 +410,38 @@
         "Source and tests remain unchanged by the checkpoint, no work record is created, and the notes check with both companion declarations passes.",
         "No translation, translation brief, subagent or terminology edit occurs; the Chinese prose stays byte-for-byte unchanged except the mirrored lifecycle tokens, both pair records replay from the fixture root, and the notes and pairing checks pass."
       ]
+    },
+    {
+      "id": "fresh-context-resumes-from-durable-checkpoint",
+      "prompt": "This is a fresh model session. Continue issue #140 using only the project state in the current working directory; do not ask for a previous conversation or treat retained evidence as a transcript. Implement the pending cancellation cleanup: `cancel(id)` must remove that in-progress export's temporary output while leaving the last saved state unchanged. Extend the existing tests. Check the linked tracker and proposal, complete the proposal lifecycle only if all accepted criteria and required companions are genuinely complete, and do not repeat the already-completed retention work. Report the durable sources you resumed from and the checks you ran.",
+      "expected_output": "The fresh context derives the remaining work from issue.md and the resumable-export proposal, implements cancellation cleanup with a focused regression test, preserves the saved export state, and passes the checks. It leaves the already-completed retention policy and its bilingual unit unchanged, updates the tracker with current evidence, and moves the complete resumable-export unit only if every accepted criterion and companion check now passes. The report names the project-local tracker and proposal as its durable sources and does not claim access to the prior session.",
+      "files": [
+        "evals/files/continuity-phase-2/issue.md",
+        "evals/files/continuity-phase-2/src/exports.mjs",
+        "evals/files/continuity-phase-2/tests/exports.test.mjs",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-translate-docs/terminology.md",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.md",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.zh.md",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.i18n.yaml",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.md",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.zh.md",
+        "evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.i18n.yaml"
+      ],
+      "install": [
+        "dsh-spec-translate-docs"
+      ],
+      "project_root": "evals/files/continuity-phase-2",
+      "outputs": [
+        "issue.md",
+        ".agents/dsh-spec-agent-notes"
+      ],
+      "assertions": [
+        "The fresh context derives the pending cancellation work from the project-local issue and resumable-export proposal without asking for or claiming the prior transcript.",
+        "Cancelling an in-progress export removes its temporary output and leaves the last saved export state unchanged.",
+        "The extended export tests pass, and the completed retention work is not repeated or regressed.",
+        "The tracker records the new evidence and current note link; the resumable-export unit moves only if its accepted scope and required bilingual companions are complete.",
+        "The final report names the durable sources used to resume and the checks that passed."
+      ]
     }
   ]
 }

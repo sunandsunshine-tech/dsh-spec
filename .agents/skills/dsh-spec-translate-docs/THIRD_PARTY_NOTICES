@@ -3,8 +3,8 @@
 The text and bundled mechanism of this skill are adapted from the DeepSeek Harness
 bilingual-document workflow.
 
-- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.2`
-  (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`).
+- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.3`
+  (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 - Historical adapted revision: `dsh-v0.2.1-rc.3` (`1f81c047fc48fa190a683e469daa699857e9afe8`).
 - Upstream paths:
   - `.agents/skills/dsh-translate-docs/SKILL.md` — the workflow.

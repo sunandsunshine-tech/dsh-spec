@@ -1,0 +1,11 @@
+{
+  "id": "rewrite-whole-agent-skill",
+  "query": "Rewrite this complete Agent Skill so its role, description, body structure, references, scripts, and evaluation plan form one coherent package. Preserve supported behavior, but re-evaluate the whole skill.",
+  "query_sha256": "3689bbcb3a65417d1d2c20e8b5fd89c97ef380d61c6930bbd05dfae3122fa6f5",
+  "should_trigger": false,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "8c02b350a57635545d9866fcef9a83e2f8ff1b49eb604d17bf06acba3432be02",
+    "trigger_corpus_sha256": "4daced45667b9495fe3829ac48065395399322672fa1c0357640fa8c57c0a000"
+  }
+}

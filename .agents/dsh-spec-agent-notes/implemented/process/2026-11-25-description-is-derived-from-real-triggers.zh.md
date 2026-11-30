@@ -42,7 +42,7 @@ Status: implemented
 - 目录选择基于真实的角色和边界；正文加载后仍可获取执行细节。
 - 来源任务族要么得到支持，要么被明确排除，因此通用化技能不会继承上游无法兑现的主张。
 - 锻造技能入口和触发语料要求 description 变更接受选择结果评估。当前矩阵为正例 7/7、近失例 7/7（14/14），并且一次包含五项断言的行为运行保留在 `tests/skill-evals/evidence/2026-11-25-pr154/dsh-spec-skill-forge/`。
-- 成对的 `dsh-spec-agent-experience` 语料包含五个正例和四个近失例（9/9）。同一个 `reshape-skill-instructions` 请求在该技能中为正例、在锻造技能中为近失例，而 `rewrite-whole-agent-skill` 的结果相反。
+- 成对的 `dsh-spec-agent-experience` 语料包含六个正例和五个近失例（11/11）。其中分析助手请求不使用任何已列举的提示词产物名，而销售招聘 JD 仍是普通写作近失例。同一个 `reshape-skill-instructions` 请求在该技能中为正例、在锻造技能中为近失例，而 `rewrite-whole-agent-skill` 的结果相反。
 - 仓库的目录预算仍是上限。锻造技能的 description 为 462 个 BMP 字符，为后续修正留有空间，而不是鼓励堆砌清单。
 - `dsh-spec-skill-forge` 只检查规范机制和预算。语义质量依据来源、正文以及正例／近失例判断。
 - 代价和限制：小型触发集可能过拟合一种措辞；复合技能可能拥有宽泛但真实的角色；通过选定示例并不能证明通用路由准确。

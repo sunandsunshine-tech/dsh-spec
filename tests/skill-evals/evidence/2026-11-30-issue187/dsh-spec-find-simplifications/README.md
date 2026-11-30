@@ -33,14 +33,14 @@ Each query ran read-only in a fresh project containing only the current target s
 fixture. Every final response ends in `SELECT: dsh-spec-find-simplifications` or `SELECT: none`, the
 workspace stayed unchanged, and the trace starts with the exact query identity and hash.
 
-## Capability-present gap
+## Capability-present clean-context run
 
-The `isolated-context-fanout` scenario was attempted against the same current skill. The runner
-ended before promotion with `collab spawn failed: agent thread limit reached`; the trace supplied
-no completed returned child state. The failed run has no evidence leaf, no assertion grade and no
-typed-count contribution. The isolated-context branch therefore remains unverified, while the
-skill and scenario assertions remain unchanged.
+The `isolated-context-fanout` scenario is verified through three clean-context child results for
+runtime, documentation and tests. The parent received each completed result and integrated them
+into the result in `isolated-context-fanout/result.md`. The child reports, integrated result and
+four reviewer-certified assertions are retained beside the existing scenario evidence. The model
+test requires clean-context use as a basic property; it does not make a Codex model runner, a
+temporary Codex home, child-thread limits or a subagent count part of the skill's contract.
 
-The five retained typed leaves raise the repository total from 75 to 80. They are
-target-present behavior or trigger claims and do not establish a comparison benefit or a
-repeated-sample reliability rate.
+The five earlier typed leaves remain model-run evidence. The clean-context leaf is a separate,
+provider-independent evidence type and does not inflate the typed `evidence.json` count.

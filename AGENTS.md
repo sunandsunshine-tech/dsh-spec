@@ -8,7 +8,7 @@ This repository holds `skills/` — a set of Agent Skills carrying a development
 skills/   the deliverable: one directory per skill, with its entry, references and any bundled script/
 package/  skill script sources, one directory per skill, with its vite.config.ts; bundled into the work directory's scripts/
 docs/     the maintained bilingual adopter guides for installation and skill selection
-scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts
+scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, release-audit.ts
 tests/    the functional suite for those checks and the workspace tooling — pnpm test
 .agents/dsh-spec-agents-md/  agent-facing detail this file links: the forging requirements and the goal brief
 submodules/dsh/    the extraction baseline — .gitmodules
@@ -49,6 +49,9 @@ node scripts/verify-dco.ts --base=<ref> --head=<sha> [--pr-title=<text>]
 
 node scripts/submit-vendored.ts --dry-run
   # prints the dependency-submission payload and posts nothing
+
+pnpm run audit:release -- --input <audit.json>
+  # validates one release audit against the exact Git identities and prints the ordered decision
 
 pnpm run notices:sync
   # regenerates the vendored-packages table in THIRD_PARTY_NOTICES.md from the shipped bundles

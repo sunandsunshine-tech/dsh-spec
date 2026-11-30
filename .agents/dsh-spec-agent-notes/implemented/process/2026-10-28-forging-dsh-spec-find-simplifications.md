@@ -18,7 +18,7 @@ The package ships `dsh-spec-find-simplifications` as an adaptation of the upstre
 
 ## Source and revision
 
-Upstream source was extracted from `submodules/dsh` at `dsh-v0.2.2-alpha.2` (`f3803c96974ad4a94195fb97e5c637e9c2a3afe3`); the repository's current pinned baseline is `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`).
+Upstream source was extracted from `submodules/dsh` at `dsh-v0.2.2-alpha.2` (`f3803c96974ad4a94195fb97e5c637e9c2a3afe3`); the repository's current pinned baseline is `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 
 - `.agents/skills/dsh-find-simplifications/SKILL.md` — the procedure.
 - `.agents/skills/dsh-find-simplifications/references/historical-patterns.md` — the calibration reference.
@@ -155,7 +155,7 @@ Every row of § Constraint dispositions carries an anchor here. `Mechanical` is 
 | A17 | The publish state is pushed and the untouched shared files are recorded. | Mechanical | The landing commit is pushed with no pull request opened, `submodules/dsh` stays at its pinned commit, and `skills/` and `.agents/skills/` carry the published skill and its mirror only. |
 | A18 | The adaptation improves an agent's overall simplification-finding quality in a general software project. | Unverified | No field trial, installed-skill evaluation or network-installed harness run measures the complete finding quality. A20's capability-routing runs do not establish this broader effect. |
 | A19 | Capability-dependent broad-work scenarios are represented for both capability profiles with declared input fixtures, staged from development storage into temporary skill copies. | Mechanical | `tests/skill-evals/dsh-spec-find-simplifications/evals/evals.json` carries no-isolation completion, no-isolation handoff and isolated-context cases with files under `evals/files/vendor/project/`; `tests/skill-scenarios.test.ts` validates staging, input containment and the shipped tree's lack of `evals/`. |
-| A20 | Capability-routing behavior in the capability-present and capability-absent profiles | Judged | Three simplification-survey scenarios on 2026-11-18 produced the expected sequential survey, explicit boundary handoff and isolated fan-out evidence. The isolated-context scenario used three clean contexts; those are execution instances, not additional scenarios. These runs verify routing and separation behavior, not A18's overall finding quality. [The capability record](2026-11-17-delegation-is-a-capability-choice-not-a-skill-dependency.md) owns the per-scenario results. |
+| A20 | Capability-routing behavior in the capability-present and capability-absent profiles | Judged | The current capability-absent scenarios retain their model evidence. On 2026-11-30, three clean-context children separately surveyed runtime, documentation and tests for `isolated-context-fanout`; the parent received and integrated every returned result against the four unchanged assertions. The model test states clean-context subagent use as the basic requirement without naming a runner or fixing child count, depth or tool. [The evidence record](../../../../tests/skill-evals/evidence/2026-11-30-issue187/dsh-spec-find-simplifications/README.md) retains the reports and result. These runs verify routing and separation behavior, not A18's overall finding quality. |
 
 ## Alternatives considered
 

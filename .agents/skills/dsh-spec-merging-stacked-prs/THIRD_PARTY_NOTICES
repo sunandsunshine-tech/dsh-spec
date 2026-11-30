@@ -2,7 +2,7 @@
 
 The text of this skill is adapted from the DeepSeek Harness skill `merging-stacked-prs`.
 
-- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`).
+- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 - Upstream paths:
   - `.agents/skills/dsh-merging-stacked-prs/SKILL.md` — the stack mechanism and command surface.
   - `.agents/notes/implemented/process/2026-11-19-prefer-rebase-with-rerere.md` — the authoritative rebase default and rerere settings.

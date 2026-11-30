@@ -1,12 +1,28 @@
 ---
 name: dsh-spec-agent-experience
-description: "Use when writing or changing a system prompt, tool definition (name, description, parameter schema, or system-prompt section), an existing Agent Skill's instruction text, context-loading instructions, or multi-step workflow steps, so the text is discoverable and context is used efficiently. Not for creating, rewriting, or migrating a whole Agent Skill. 用于编写或修改 system prompt、工具定义（名称、描述、参数 schema 或 system-prompt 段落）、现有 Agent Skill 的指令文本、上下文加载指令或多步工作流步骤，使文本可发现并高效使用上下文；不用于创建、改写或迁移整个 Agent Skill。"
+description: "Use when writing or changing prompt or instruction text for an AI model, for example system prompts, tool definitions (name, description, parameter schema, prompt section), existing Agent Skill instructions, context loading, or multi-step workflow; make context discoverable and efficient. Not for creating, rewriting, or migrating a whole Agent Skill. 用于编写或修改面向 AI 模型的提示词或指令文本，例如 system prompt、工具定义（名称、描述、参数 schema、提示词段落）、现有 Agent Skill 指令、上下文加载或多步工作流；使上下文可发现且高效。不用于创建、改写或迁移整个 Agent Skill。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 ---
 
 # Writing prompts
 
 **Own prompt text, not whole-skill design.** This skill shapes prompt and instruction text. For an existing Agent Skill, it applies once the skill's role and structure are settled. Creating, rewriting or migrating a whole Agent Skill — including its role, description, structure, resources, lifecycle and evaluation — is outside this skill and belongs to the skill-authoring process (when available, consider using the `dsh-spec-skill-forge` skill).
+
+## Prompt synthesis
+
+Treat a prompt as a model of judgment, not a list of ideal behaviors. Start from a generative principle: the smallest outcome, value, or compact policy from which the other rules follow and conflicts gain an order. It must decide priorities; a memorable slogan that does not resolve a conflict is not enough. The principle may span several clauses; the prompt does not need a slogan or a self-description.
+
+Give every rule a perceptual responsibility. It must change what the model views as credible, authorized, costly, risky, complete, or otherwise relevant to the next decision. The author should be able to name that change; do not add meta-text to the prompt merely to explain each rule.
+
+Write for a capability gradient. A weaker model needs explicit conditions and a failure exit at foreseeable ambiguity; a stronger model needs room to reason from the same principle in ordinary cases. Do not branch on model names, reasoning levels, or agent counts.
+
+State the property that must remain true before naming a tool, parameter, workflow, or harness behavior. Include an implementation mechanism only when that mechanism is itself required behavior.
+
+Treat human input as evidence. Asking a person costs scarce context or authority, so ask when the person holds information or permission the model cannot obtain, not as the default response to uncertainty.
+
+For autonomous work, judge quality by the credibility of the outcome and the total human and machine attention it took, not by the number of checks, reviews, agents, or steps.
+
+For example, a prompt that says "Verify every claim. Ask when unsure. Use a second reviewer. Retry failures. Finish quickly" states rules but gives no way to resolve their conflicts. A prompt organized around "a result the user can trust without rebuilding the work" can derive the necessary evidence, ask only for missing authority, prefer one useful check over activity, and stop when the result is trustworthy. The contrast illustrates the method; it is not a template.
 
 **Shape context, not control.** A prompt supplies the purpose, facts, constraints, examples and evidence that make a good decision likely, and leaves the route to the model; control is reserved for authorization, irreversible actions, safety and required validation.
 

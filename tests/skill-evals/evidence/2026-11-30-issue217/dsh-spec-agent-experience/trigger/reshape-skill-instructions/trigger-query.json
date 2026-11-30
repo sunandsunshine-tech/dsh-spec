@@ -1,0 +1,11 @@
+{
+  "id": "reshape-skill-instructions",
+  "query": "Rewrite the instructions inside this existing Agent Skill so it starts with only the purpose, actions, and constraints, then makes its deferred references discoverable. Keep its name, description, scripts, and role unchanged.",
+  "query_sha256": "977b268d23b0fbeacef110ed0f7469f34d98bc7e41e6c0d24fce63cfadaf68fb",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "8c02b350a57635545d9866fcef9a83e2f8ff1b49eb604d17bf06acba3432be02",
+    "trigger_corpus_sha256": "4daced45667b9495fe3829ac48065395399322672fa1c0357640fa8c57c0a000"
+  }
+}

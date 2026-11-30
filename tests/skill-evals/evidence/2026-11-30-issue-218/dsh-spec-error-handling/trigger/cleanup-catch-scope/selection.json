@@ -1,0 +1,6 @@
+{
+  "id": "cleanup-catch-scope",
+  "should_trigger": true,
+  "selected": true,
+  "result": "pass"
+}

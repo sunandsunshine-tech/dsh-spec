@@ -1,0 +1,1 @@
+Created [agent-instructions.md](/workspace/agent-instructions.md). It defines bounded retrieval, sufficient surrounding context, explicit omission reporting, exact continuation requests, and a completion checklist that prevents repeated broad searches. Formatting was validated with `git diff --check`; no trailing whitespace remains.

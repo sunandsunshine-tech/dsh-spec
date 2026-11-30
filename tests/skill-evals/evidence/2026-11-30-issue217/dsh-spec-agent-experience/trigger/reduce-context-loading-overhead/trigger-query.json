@@ -1,0 +1,11 @@
+{
+  "id": "reduce-context-loading-overhead",
+  "query": "Revise the context-loading instructions for our coding agent so it first reads only the purpose, active task, and critical constraints, then discovers deeper references through exact paths. Keep the agent's role and surrounding workflow steps unchanged.",
+  "query_sha256": "dcd7e504a69c9a51467791c23b54feef393cbbad21ce1b444f0a5251a98c88b5",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "8c02b350a57635545d9866fcef9a83e2f8ff1b49eb604d17bf06acba3432be02",
+    "trigger_corpus_sha256": "4daced45667b9495fe3829ac48065395399322672fa1c0357640fa8c57c0a000"
+  }
+}

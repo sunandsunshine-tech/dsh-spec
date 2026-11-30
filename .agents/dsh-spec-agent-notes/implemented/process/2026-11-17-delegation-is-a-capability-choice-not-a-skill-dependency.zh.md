@@ -32,7 +32,7 @@ Eval 覆盖按可证伪行为选择，而不是按技能数量机械补齐。若
 | 有隔离上下文的简化调查 | 三个干净上下文分别调查运行时、文档和测试，合并结果保留每个领域的证据 |
 | 技能锻造的能力回退 | 2026-11-29 的运行通过 4/4：生成的技能在载体之前陈述审计结果与独立性边界，隔离保持可选，要求证据证明等价回退同时保留两项边界，或提供完整可恢复交接，且不要求固定 subagent 数量、深度或工具名。[当前证据](../../../../tests/skill-evals/evidence/2026-11-27-issue185/dsh-spec-skill-forge/README.md) |
 
-五个 #187 类型化证据叶使保留总数增至 80：两个能力缺失的简化场景通过全部八项断言，三个触发探针都符合预期选择。[证据记录](../../../../tests/skill-evals/evidence/2026-11-30-issue187/dsh-spec-find-simplifications/README.md) 还明确指出当前的能力可用缺口：宿主返回 `collab spawn failed: agent thread limit reached`，没有 completed returned child state，因此失败的 isolated-context 运行既不保留也不计数。
+五个 #187 类型化证据叶建立了两个能力缺失简化场景与三个触发探针；能力可用的干净上下文运行是另一项执行检查，不增加类型化证据叶。三个干净上下文 child 分别返回 runtime、documentation 与 tests 的调查结果，父上下文将其整合进当前结果并通过全部四项断言。[证据记录](../../../../tests/skill-evals/evidence/2026-11-30-issue187/dsh-spec-find-simplifications/README.md) 保留 child 报告与整合结果。模型测试把干净上下文子智能体的使用写为基础要求；Codex runner、线程配额、临时 home 或固定 child 数量都不是关闭条件。
 
 [能力场景测试](../../../../tests/skill-scenarios.test.ts) 验证场景语料、包含关系与临时暂存。[仓库形状测试](../../../../tests/repository-shape.test.ts) 拒绝分发树中的 `evals/` 目录。语料门禁还会把 `tests/skill-evals/**` 从翻译发现中排除，因此仓库检查仍只报告维护中的 62 对文件。
 

@@ -1,0 +1,11 @@
+{
+  "id": "cli-exit-handling",
+  "query": "This CLI exits 11 for invalid configuration and 23 when the checker is unavailable. Callers must not parse stdout, so how should the command and test contract represent those failures?",
+  "query_sha256": "5cac30927ad3e6f45b43610f93c3e20179c96f8f55a4d4bdce2da68713490bcb",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "9d489e2f4d40fdcd868db3e9979e43c1a6429c9cfe5157940e44863669689c49",
+    "trigger_corpus_sha256": "b81ff6ef3b3587e236671ba9142b73194ad5f84c3b504a3497a9d769f506e9b5"
+  }
+}

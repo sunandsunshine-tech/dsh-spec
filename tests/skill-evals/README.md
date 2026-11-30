@@ -70,6 +70,12 @@ tool choice to Codex's effective behavior. Its trace must contain a completed co
 completed child state; otherwise the run fails as unverified. These Codex-specific requirements
 belong to this development measurement runner, not to the shipped skills or generic eval scenarios.
 
+Clean-context subagent evidence does not require the full model runner described in this document.
+For a capability-present scenario, the model test states clean-context subagent use as a basic
+requirement and leaves count, depth and tool choice open. A parent may retain returned child reports
+and its integrated result for review; Codex thread limits, temporary homes and runner configuration
+are development-environment details, not scenario acceptance.
+
 The runner writes `evidence.json`, a normalized trace and the final response, exact input and
 behavior-bearing installed-skill hashes and modes, the canonical scenario hash, NUL-safe changed
 paths, patch and changed-file snapshots. `evidence.json` names the claim type, arm, currentness

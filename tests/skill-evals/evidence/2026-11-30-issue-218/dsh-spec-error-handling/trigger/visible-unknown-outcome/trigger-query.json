@@ -1,0 +1,11 @@
+{
+  "id": "visible-unknown-outcome",
+  "query": "A write request can fail after the server commits, the UI reports success, and the caller retries blindly. Without inspecting any files, define one failure contract covering the unknown state, visible report, machine identity, and safe next action.",
+  "query_sha256": "fdbe39587cc09754db82836f6544a5a53c249958119c62383b75e18575335934",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "9d489e2f4d40fdcd868db3e9979e43c1a6429c9cfe5157940e44863669689c49",
+    "trigger_corpus_sha256": "b81ff6ef3b3587e236671ba9142b73194ad5f84c3b504a3497a9d769f506e9b5"
+  }
+}

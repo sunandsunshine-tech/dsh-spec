@@ -1,0 +1,4 @@
+role: smaller-subset baseline
+status: fail
+run_exit_code: 0
+assertions: 5/6

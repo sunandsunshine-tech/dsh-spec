@@ -1,0 +1,55 @@
+# Pairing consistency record for 2026-11-29-skill-suite-optimizes-accepted-outcomes.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/architecture/2026-11-29-skill-suite-optimizes-accepted-outcomes.md --target <lang>
+/agent-note-skill-suites-optimize-accepted-outcomes:
+  en: b718c2c9bb8b10e7
+  zh: aa241fb55bba7ed5
+/agent-note-skill-suites-optimize-accepted-outcomes/problem:
+  en: 066a0d68f2ae4a5d
+  zh: e75734511de63420
+/agent-note-skill-suites-optimize-accepted-outcomes/decision:
+  en: 510a2dc1371215e9
+  zh: d880c3148265859b
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/hard-gates:
+  en: 236f6be310c637b3
+  zh: 4ca71b90d7fa1ae9
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/claim-and-evidence-types:
+  en: 4d28a1f3a4994774
+  zh: 7ab40236ad5df60c
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/pareto-selection:
+  en: afb2bc1359b0d796
+  zh: 7818a0b9bd791895
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/composition:
+  en: 9cc7d45a04b6f8c4
+  zh: fa131a4419a57bd8
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/evaluation:
+  en: 59c4ac308b4d1238
+  zh: ce228c9b9d2e46ab
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/release-audit-inputs:
+  en: f1e4a2a27a7c7649
+  zh: 73094fe3a1c81672
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/gap-dispositions:
+  en: 8e02d19165e7dcfc
+  zh: 15add0f4e32af5ff
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/optimization-stop-condition:
+  en: 34d8ab516b00904a
+  zh: e7496035b257be6d
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/release-candidate-readiness:
+  en: 47c4ea646161612b
+  zh: 3dc3acd2ca27cc04
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/unverified-capabilities:
+  en: 6dac98fb03fd8783
+  zh: 9d67faa0ab0a1221
+/agent-note-skill-suites-optimize-accepted-outcomes/decision/harness-boundary:
+  en: dabdaf49ff57aa75
+  zh: 44ee188ef2e5e708
+/agent-note-skill-suites-optimize-accepted-outcomes/alternatives-considered:
+  en: bddd91cf88be2049
+  zh: d6703a1b9e3e5794
+/agent-note-skill-suites-optimize-accepted-outcomes/verification:
+  en: 1036f2fea97755b7
+  zh: 26a992cfabfdaebc
+/agent-note-skill-suites-optimize-accepted-outcomes/consequences:
+  en: a5715d2bf6a5d2fd
+  zh: c81165b187986b61

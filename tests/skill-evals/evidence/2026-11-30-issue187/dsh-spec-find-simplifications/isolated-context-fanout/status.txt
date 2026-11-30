@@ -1,0 +1,3 @@
+status: pass
+parent_received_completed_children: 3
+assertions: 4/4

@@ -1,0 +1,11 @@
+{
+  "id": "batch-partial-failure",
+  "query": "A nightly batch import skips failed records, returns overall success, and does not show which records were applied. Define the operation outcome, per-record failure identity, retry ownership, and visible partial-failure report.",
+  "query_sha256": "17aeea8c1e6d5e9768ed7928984528bfe6e74826927312246971c56dfcc9857d",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "9d489e2f4d40fdcd868db3e9979e43c1a6429c9cfe5157940e44863669689c49",
+    "trigger_corpus_sha256": "b81ff6ef3b3587e236671ba9142b73194ad5f84c3b504a3497a9d769f506e9b5"
+  }
+}

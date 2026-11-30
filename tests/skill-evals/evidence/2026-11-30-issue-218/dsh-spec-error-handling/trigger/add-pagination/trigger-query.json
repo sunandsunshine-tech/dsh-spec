@@ -1,0 +1,11 @@
+{
+  "id": "add-pagination",
+  "query": "Add cursor pagination to `trigger-fixtures/add-pagination/src/server.ts` and update its OpenAPI description.",
+  "query_sha256": "227df01818e8b8c9bbdff37b1a803f346d9c03c6291e3f35d0c33e5b246670c2",
+  "should_trigger": false,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "9d489e2f4d40fdcd868db3e9979e43c1a6429c9cfe5157940e44863669689c49",
+    "trigger_corpus_sha256": "b81ff6ef3b3587e236671ba9142b73194ad5f84c3b504a3497a9d769f506e9b5"
+  }
+}
