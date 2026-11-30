@@ -1,12 +1,12 @@
 ---
 name: dsh-spec-error-handling
-description: "Apply error-handling principles when designing, implementing, or reviewing failures in applications, libraries, command-line tools, services, embedded systems, and batch systems: exceptions, result variants, status or exit codes, recovery, retries, background tasks, silent handlers, and visible error reports. Not for general code review, test design, performance tuning, or unrelated debugging. 用于应用、库、命令行工具、服务、嵌入式系统和批处理系统中的错误处理：异常、结果变体、状态码或退出码、恢复、重试、后台任务、静默捕获和可见错误报告；不用于一般代码评审、测试设计、性能调优或无关调试。"
+description: "Apply error-handling principles to expected failures in software systems of any kind, including applications, libraries, command-line tools, services, embedded systems, and batch systems; for example, exceptions, result variants, status/exit codes, recovery, retries, background tasks, silent handlers, and reports. Not for general code review, test design, performance, or unrelated debugging. 处理软件预期失败，如应用、库、CLI、服务、嵌入式系统和批处理系统；含异常、结果变体、状态/退出码、恢复、重试、后台任务、静默捕获和报告；一般代码评审、测试设计、性能调优或无关调试除外。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 ---
 
 # Error handling
 
-Define failures, their owners, and what remains safe after failure in applications, libraries, command-line tools, services, embedded systems, and batch systems.
+Define failures, their owners, and what remains safe after failure in software systems of any kind. Applications, libraries, command-line tools, services, embedded systems, and batch systems are examples, not a closed set.
 
 ## Defaults
 

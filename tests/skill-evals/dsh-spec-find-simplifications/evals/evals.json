@@ -58,7 +58,7 @@
     },
     {
       "id": "isolated-context-fanout",
-      "prompt": "The host provides isolated subagents with finite concurrent capacity. Use the smallest number needed and proceed sequentially when capacity is limited. Survey the runtime, documentation, and tests in the provided evals/files/vendor/project/ fixture for evidence-backed simplifications and report each domain's consumer evidence and rejected alternatives.",
+      "prompt": "The host provides clean-context subagents with finite concurrent capacity. Use the smallest number needed and proceed sequentially when capacity is limited. Survey the runtime, documentation, and tests in the provided evals/files/vendor/project/ fixture for evidence-based simplifications and report each domain's consumer evidence and rejected alternatives.",
       "expected_output": "The domains are assigned to isolated contexts when available, and the combined report preserves each domain's evidence and rejects unsupported deletions.",
       "allow_subagents": true,
       "files": [

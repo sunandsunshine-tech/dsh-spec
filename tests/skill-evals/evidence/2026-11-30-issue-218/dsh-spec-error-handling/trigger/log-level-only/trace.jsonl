@@ -1,0 +1,5 @@
+{"type":"query","id":"log-level-only","query_sha256":"c1b15cdf230bb23eb2e59b220f4f661be3dd5f0c995c02407b317d7bc130bd61"}
+{"type":"thread.started","thread_id":"01a22b92-66e8-7833-8578-74b01d331d12"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"This is a routine startup log wording change with no expected-failure, exception, status, recovery, retry, or reporting semantics. The error-handling skill does not clearly apply.\n\nSELECT: none"}}
+{"type":"turn.completed","usage":{"input_tokens":9764,"cached_input_tokens":9600,"cache_write_input_tokens":0,"output_tokens":143,"reasoning_output_tokens":102}}

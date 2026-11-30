@@ -1,0 +1,11 @@
+{
+  "id": "embedded-state-after-fault",
+  "query": "An embedded sensor task overwrites its last I/O fault with success after a reset, so maintenance cannot identify which read failed. Define the failure identity, safe state, recovery owner, and device-visible report.",
+  "query_sha256": "f39b011f2d77209978bf86552674e0d03a95437fd1f1802103975f306fc80b65",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "9d489e2f4d40fdcd868db3e9979e43c1a6429c9cfe5157940e44863669689c49",
+    "trigger_corpus_sha256": "b81ff6ef3b3587e236671ba9142b73194ad5f84c3b504a3497a9d769f506e9b5"
+  }
+}

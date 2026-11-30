@@ -28,6 +28,11 @@
       "should_trigger": true
     },
     {
+      "id": "rewrite-analysis-assistant-instructions",
+      "query": "重写分析助手的业务指令，让它围绕最终必须保护的结果组织判断，并在证据、速度和人工确认发生冲突时说明优先级。",
+      "should_trigger": true
+    },
+    {
       "id": "create-whole-agent-skill",
       "query": "Turn this incident runbook into a new Agent Skill. Choose the skill's role, description, structure, scripts, references, eval plan, and lifecycle, then forge the complete package.",
       "should_trigger": false
@@ -45,6 +50,11 @@
     {
       "id": "review-code-only",
       "query": "Review `src/cache.ts` only for correctness, concurrency, and test coverage. Report bugs in the implementation; do not inspect or change prompts, tool descriptions, or agent instructions.",
+      "should_trigger": false
+    },
+    {
+      "id": "write-sales-job-description",
+      "query": "为销售团队写一份招聘 JD，说明岗位职责、任职经验、汇报关系和薪资范围。",
       "should_trigger": false
     }
   ]

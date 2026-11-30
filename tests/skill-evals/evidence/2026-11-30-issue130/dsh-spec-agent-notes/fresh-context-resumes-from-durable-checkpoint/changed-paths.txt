@@ -1,0 +1,8 @@
+.agents/dsh-spec-agent-notes/implemented/feature/2026-11-20-resumable-export.i18n.yaml
+.agents/dsh-spec-agent-notes/implemented/feature/2026-11-20-resumable-export.md
+.agents/dsh-spec-agent-notes/implemented/feature/2026-11-20-resumable-export.zh.md
+.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.md
+.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.zh.md
+issue.md
+src/exports.mjs
+tests/exports.test.mjs

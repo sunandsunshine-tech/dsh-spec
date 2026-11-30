@@ -1,0 +1,6 @@
+{
+  "id": "embedded-state-after-fault",
+  "should_trigger": true,
+  "selected": true,
+  "result": "pass"
+}

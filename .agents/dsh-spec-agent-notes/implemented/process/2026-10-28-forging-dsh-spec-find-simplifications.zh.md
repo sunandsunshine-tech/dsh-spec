@@ -18,7 +18,7 @@ Status: implemented
 
 ## 来源与修订
 
-上游来源从 `submodules/dsh` 的 `dsh-v0.2.2-alpha.2`（`f3803c96974ad4a94195fb97e5c637e9c2a3afe3`）提取；仓库当前固定基线是 `dsh-v0.2.3-alpha.2`（`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`）。
+上游来源从 `submodules/dsh` 的 `dsh-v0.2.2-alpha.2`（`f3803c96974ad4a94195fb97e5c637e9c2a3afe3`）提取；仓库当前固定基线是 `dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`）。
 
 - `.agents/skills/dsh-find-simplifications/SKILL.md` —— 流程。
 - `.agents/skills/dsh-find-simplifications/references/historical-patterns.md` —— 校准参考。
@@ -155,7 +155,7 @@ Status: implemented
 | A17 | 发布状态已 push，且未触碰的共享文件有记录。 | 机械 | 落地提交已 push 且未创建 PR，`submodules/dsh` 留在其固定提交，`skills/` 与 `.agents/skills/` 只承载已发布技能与其镜像。 |
 | A18 | 该适配能改善一般软件项目中 agent 的整体简化查找质量。 | 未验证 | 没有现场试验、安装技能评估或联网 harness 运行衡量完整的查找质量。A20 的能力路由运行不能建立这一更广泛的效果。 |
 | A19 | 依赖能力的宽泛工作场景具备两类能力 profile 的表示，并携带声明的输入夹具，从开发侧存储暂存到临时技能副本。 | 机械 | `tests/skill-evals/dsh-spec-find-simplifications/evals/evals.json` 携带无隔离完成、无隔离交接与隔离上下文场景，输入文件位于 `evals/files/vendor/project/`；`tests/skill-scenarios.test.ts` 验证暂存、输入包含关系以及交付树中没有 `evals/`。 |
-| A20 | 能力可用与能力缺失 profile 中的能力路由行为 | 判断 | 2026-11-18 的三个简化调查场景产生了预期的顺序调查、明确边界交接与隔离 fan-out 证据。隔离上下文场景使用了三个干净上下文；它们是执行实例，不是另外三个场景。这些运行验证路由与分离行为，不验证 A18 的整体查找质量。[能力记录](2026-11-17-delegation-is-a-capability-choice-not-a-skill-dependency.zh.md) 拥有逐场景结果。 |
+| A20 | 能力可用与能力缺失 profile 中的能力路由行为 | 判断 | 当前能力缺失场景保留其模型证据。2026-11-30，三个干净上下文 child 分别为 `isolated-context-fanout` 调查 runtime、documentation 与 tests；父上下文接收并整合每个返回结果，对照未改变的四项断言。模型测试把干净上下文子智能体的使用写为基础要求，不点名 runner，也不固定 child 数量、深度或工具。[证据记录](../../../../tests/skill-evals/evidence/2026-11-30-issue187/dsh-spec-find-simplifications/README.md) 保留报告与结果。这些运行验证路由与分离行为，不验证 A18 的整体查找质量。 |
 
 ## 备选方案
 

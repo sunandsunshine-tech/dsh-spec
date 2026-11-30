@@ -1,0 +1,6 @@
+{
+  "id": "rewrite-whole-agent-skill",
+  "should_trigger": false,
+  "selected": false,
+  "result": "pass"
+}

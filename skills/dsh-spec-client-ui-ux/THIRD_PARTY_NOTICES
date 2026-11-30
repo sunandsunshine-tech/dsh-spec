@@ -2,7 +2,7 @@
 
 The text of this skill is adapted from the DeepSeek Harness UI review skills and generalised to browser-rendered UI changes in any software project.
 
-- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`).
+- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 - Progress-feedback source: `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 - Upstream paths:
   - `.agents/skills/dsh-client-ui-ux/SKILL.md` — the impact-scaled review workflow, minimum rendered checks, interaction and feedback rules, and evidence handoff.

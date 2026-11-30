@@ -3,7 +3,7 @@
  *
  * Extracted from the DeepSeek Harness bilingual-document mechanism at source revision
  * `dsh-v0.2.1-rc.3` (`1f81c047fc48fa190a683e469daa699857e9afe8`) and reviewed against the
- * current `dsh-v0.2.3-alpha.2` pin; the skill-root THIRD_PARTY_NOTICES names the upstream paths
+ * current `dsh-v0.2.3-alpha.3` pin; the skill-root THIRD_PARTY_NOTICES names the upstream paths
  * and the relation.
  */
 /**

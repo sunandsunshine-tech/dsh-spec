@@ -1,0 +1,5 @@
+{"type":"query","id":"rewrite-system-prompt-for-discovery","query_sha256":"54aebc994966024c57549aa746835891498be0fb6ca0df145e7c7976359a96c4"}
+{"type":"thread.started","thread_id":"01a22b8f-a9a9-7821-a9e5-455120582ead"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The request is to write system-prompt instructions for an AI support bot, including purpose, critical constraints, and efficient policy discovery without overloading context, which directly matches the skill’s scope.\n\nSELECT: dsh-spec-agent-experience"}}
+{"type":"turn.completed","usage":{"input_tokens":9710,"cached_input_tokens":8832,"cache_write_input_tokens":0,"output_tokens":196,"reasoning_output_tokens":147}}

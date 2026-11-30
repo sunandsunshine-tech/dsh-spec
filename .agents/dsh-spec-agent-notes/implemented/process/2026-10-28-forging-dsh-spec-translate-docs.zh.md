@@ -32,7 +32,7 @@ Status: implemented
 
 ### 机制来源与出处
 
-上游 `deepseek-ai/deepseek-harness`，来源修订读取于 2026-11-23：`1f81c047fc48fa190a683e469daa699857e9afe8`（`dsh-v0.2.1-rc.3`）；当前检查的基线是 `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`（`dsh-v0.2.3-alpha.2`）：
+上游 `deepseek-ai/deepseek-harness`，来源修订读取于 2026-11-23：`1f81c047fc48fa190a683e469daa699857e9afe8`（`dsh-v0.2.1-rc.3`）；当前检查的基线是 `841f76d3c51966375ebed9b25512ebce4ac02079`（`dsh-v0.2.3-alpha.3`）：
 
 | 上游路径 | Blob | 行数 | 关系 |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Status: implemented
 
 本仓库旧的 `scripts/dsh-spec-manager/` 翻译引擎**不是**来源。实现只读取上游，且技能文本、脚本或测试都不点名它。
 
-当前 alpha.2 pin 于 2026-11-23 完成检查。其中的 `docs/i18n/README.md` 把按 locale 选择的 bundle 详情页排除在项目的配对语料之外，即使这些页面没有文内切换器或一致性记录。目标以采用者声明的 `--unpaired <glob>` 承载该目的：匹配的本地化页面不参与发现与既有目标推断；指向不同本地化版本的链接仍归一化为同一语义目标，其 locale 差异不算违规；项目自己的链接、行文与评审检查仍保持两侧同步。
+当前 alpha.3 pin 于 2026-11-30 完成检查。其中的 `docs/i18n/README.md` 把按 locale 选择的 bundle 详情页排除在项目的配对语料之外，即使这些页面没有文内切换器或一致性记录。目标以采用者声明的 `--unpaired <glob>` 承载该目的：匹配的本地化页面不参与发现与既有目标推断；指向不同本地化版本的链接仍归一化为同一语义目标，其 locale 差异不算违规；项目自己的链接、行文与评审检查仍保持两侧同步。
 
 PR122 的 `locale-selected-pages-are-unpaired` 模型运行针对其记录的修订通过了 4/4 项断言：维护中的指南配对仍被检查，两个详情路径通过 `--unpaired` 排除，且不会为它们创建配对产物。在 #142 的正文变更之后，这次运行已成为历史证据。
 

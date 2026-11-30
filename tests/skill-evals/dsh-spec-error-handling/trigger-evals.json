@@ -38,6 +38,11 @@
       "should_trigger": true
     },
     {
+      "id": "write-confirmation-unknown",
+      "query": "A write can complete even when its confirmation is lost; we need to distinguish what actually happened, which effects are guaranteed, who should continue the work, and what the caller must be told.",
+      "should_trigger": true
+    },
+    {
       "id": "readme-prose-only",
       "query": "Review `trigger-fixtures/readme-prose-only/README.md` for a heading typo and incorrect capitalization.",
       "should_trigger": false,

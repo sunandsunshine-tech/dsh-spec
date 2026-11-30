@@ -1,0 +1,5 @@
+{"type":"query","id":"build-performance","query_sha256":"4c2c7de363fda4e79a723b97b43265f06f1431868cd8275b377282a7ebc54398"}
+{"type":"thread.started","thread_id":"01a22b92-3e7e-7910-998b-f09946324bde"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The request concerns TypeScript build performance and incremental configuration, while `dsh-spec-error-handling` applies to expected failures such as exceptions, retries, and status reporting, not build profiling or performance optimization.\n\nSELECT: none"}}
+{"type":"turn.completed","usage":{"input_tokens":9762,"cached_input_tokens":9600,"cache_write_input_tokens":0,"output_tokens":249,"reasoning_output_tokens":202}}

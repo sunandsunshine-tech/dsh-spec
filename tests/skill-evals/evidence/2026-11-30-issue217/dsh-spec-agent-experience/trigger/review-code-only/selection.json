@@ -1,0 +1,6 @@
+{
+  "id": "review-code-only",
+  "should_trigger": false,
+  "selected": false,
+  "result": "pass"
+}

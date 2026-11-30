@@ -102,7 +102,7 @@ Status: implemented
 - 用法：`node <skill-dir>/scripts/change-scope.mjs --base <ref> [--head <ref>]`；它在项目的 Git checkout 内运行，并向 stdout 打印一份 JSON 报告。
 - 输出：`formatVersion`（1）、`repositoryRoot`、`input`（`base`、`head`）、`resolved`（`baseSha`、`headSha`、`mergeBaseSha`）与 `paths`（`committed`、`staged`、`unstaged`、`untracked`），每个路径列表都排序并去重；已提交路径相对于已解析的 merge base。
 - 行为：它从不 fetch，从不猜测 base；无法解析的 ref、有歧义的 ref、没有 merge base 的 base 与 head、以及位于 Git worktree 之外的目录，各自在 stderr 上以一条消息失败；报告退出 0，失败退出 1，用法错误（缺少或未知选项）退出 2；`--help` 打印用法并退出 0。
-- 实现基础与适配：报告渲染从仓库已有的上游脚本逐字移植承载而来；CLI 表面被适配，因为 `using-scripts` 页面要求有文档的 `--help` 与有文档且彼此不同的退出码。该移植的文件头记录其取自的上游 commit（`ddefc45fbc7f8e46dd73185e68295696d1297887`）；固定基线 `dsh-v0.2.3-alpha.2`（`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`）携带相同的文件内容，所以来源文件头与 notices 同时点名这两个事实。报告字段未变；两份副本只在命令行接口上不同，且该适配有测试。
+- 实现基础与适配：报告渲染从仓库已有的上游脚本逐字移植承载而来；CLI 表面被适配，因为 `using-scripts` 页面要求有文档的 `--help` 与有文档且彼此不同的退出码。该移植的文件头记录其取自的上游 commit（`ddefc45fbc7f8e46dd73185e68295696d1297887`）；固定基线 `dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`）携带相同的文件内容，所以来源文件头与 notices 同时点名这两个事实。报告字段未变；两份副本只在命令行接口上不同，且该适配有测试。
 - 归属：归属在加载文字之外陈述。frontmatter 的 `license` 字段点名技能根的 `THIRD_PARTY_NOTICES`，其中携带上游与本仓库的 MIT notices、适配技能文字的上游路径与固定基线，以及 `change-scope` 的起源（移植的 taken-at commit，以及固定基线上相同的内容）。包源码文件头也陈述来源；bundle 的注释保留不参与。
 - 测试：`tests/change-scope.test.ts` 定位已落地的 bundle，存在工作草稿时优先使用它，正如套件定位 forge 的 bundle（`tests/skill-spec.test.ts` 以该方式解析门禁）。
 

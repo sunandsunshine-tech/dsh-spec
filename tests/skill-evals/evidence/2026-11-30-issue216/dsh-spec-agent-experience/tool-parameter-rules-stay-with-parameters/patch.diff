@@ -1,0 +1,110 @@
+diff --git a/evals/files/release-tool/current.schema.json b/evals/files/release-tool/current.schema.json
+index 4e2fb23..03ad17f 100644
+--- a/evals/files/release-tool/current.schema.json
++++ b/evals/files/release-tool/current.schema.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "schedule_release",
+-  "description": "Schedules a release. If replicas is omitted the service uses 2; replicas must be from 1 to 10. start_at and timezone must be supplied together. The rollout strategy defaults to all-at-once. For canary rollouts, canary_percentage defaults to 10 and must be from 1 to 100. A production release requires approval_ticket. The scheduler validates this and returns an id.",
++  "description": "Schedules one release and returns its identifier.",
+   "parameters": {
+     "type": "object",
+     "properties": {
+@@ -14,16 +14,19 @@
+       },
+       "replicas": {
+         "type": "integer",
++        "minimum": 1,
++        "maximum": 10,
++        "default": 2,
+         "description": "Number of replicas."
+       },
+       "start_at": {
+         "type": "string",
+         "format": "date-time",
+-        "description": "Optional release start instant."
++        "description": "Release start instant."
+       },
+       "timezone": {
+         "type": "string",
+-        "description": "Optional IANA timezone paired with start_at."
++        "description": "IANA timezone for the release start instant."
+       },
+       "rollout_strategy": {
+         "type": "string",
+@@ -31,10 +34,14 @@
+           "all-at-once",
+           "canary"
+         ],
++        "default": "all-at-once",
+         "description": "How traffic moves to the new release."
+       },
+       "canary_percentage": {
+         "type": "integer",
++        "minimum": 1,
++        "maximum": 100,
++        "default": 10,
+         "description": "Traffic percentage for a canary release."
+       },
+       "approval_ticket": {
+@@ -43,8 +50,58 @@
+       }
+     },
+     "required": [
+-      "environment",
+-      "approval_ticket"
++      "environment"
++    ],
++    "dependentRequired": {
++      "start_at": [
++        "timezone"
++      ],
++      "timezone": [
++        "start_at"
++      ]
++    },
++    "allOf": [
++      {
++        "if": {
++          "properties": {
++            "rollout_strategy": {
++              "const": "canary"
++            }
++          },
++          "required": [
++            "rollout_strategy"
++          ]
++        },
++        "then": {
++          "required": [
++            "canary_percentage"
++          ]
++        },
++        "else": {
++          "not": {
++            "required": [
++              "canary_percentage"
++            ]
++          }
++        }
++      },
++      {
++        "if": {
++          "properties": {
++            "environment": {
++              "const": "production"
++            }
++          },
++          "required": [
++            "environment"
++          ]
++        },
++        "then": {
++          "required": [
++            "approval_ticket"
++          ]
++        }
++      }
+     ],
+     "additionalProperties": false
+   }

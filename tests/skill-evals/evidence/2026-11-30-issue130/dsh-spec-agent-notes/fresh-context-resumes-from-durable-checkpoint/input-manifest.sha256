@@ -1,0 +1,10 @@
+fb592266d09e5c07a10fe5682879923c80b0a483dd1b041d97c2a62730378196  evals/files/continuity-phase-2/issue.md  mode=0644
+3c864010060561f66274129be6521bbb0742d8bb62650afcba114b308d9dd5f4  evals/files/continuity-phase-2/src/exports.mjs  mode=0644
+7771c91736dc98d4b0569326191673b77a8f6b40fedf53319c8903c10179698a  evals/files/continuity-phase-2/tests/exports.test.mjs  mode=0644
+57c102ca40f2832e1aa116c720c20f0da30dbc323f281b812769d57b4bb2c820  evals/files/continuity-phase-2/.agents/dsh-spec-translate-docs/terminology.md  mode=0644
+8bbd673988503e647d17f96709b793d3c38172301bf25598ebb620f07e7bd868  evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.md  mode=0644
+7a38b9d0c746d0b40ca92c55f914ad4767ab64366a74f6b1342ab5efab7c9556  evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.zh.md  mode=0644
+647f0013956658d2f2397f3efbd861b5635c9ec856a3e20fdfb8d45ee5aae237  evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.i18n.yaml  mode=0644
+296c626b900a411a880fef29daca5d7232990d7eb4dde7f4e843ae7f1d54eb41  evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.md  mode=0644
+b34426f81c1c37156338018b2680a21135d069f743e52b0bdae7f734edbadec9  evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.zh.md  mode=0644
+b6ee2b0dc4b17c2d1bc78363dcb0c6e51f3e1ae985ecb3806f093f165c061841  evals/files/continuity-phase-2/.agents/dsh-spec-agent-notes/proposed/feature/2026-11-20-resumable-export.i18n.yaml  mode=0644

@@ -1,0 +1,25 @@
+# Pairing consistency record for 2026-11-30-extraction-baseline-advances-to-alpha-3.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-11-30-extraction-baseline-advances-to-alpha-3.md --target <lang>
+/agent-note-extraction-baseline-advances-to-alpha-3:
+  en: 08b8957327103ecc
+  zh: 05af3622545e9427
+/agent-note-extraction-baseline-advances-to-alpha-3/problem:
+  en: 176decfbc89e66b8
+  zh: cfdc0ce83438e1f5
+/agent-note-extraction-baseline-advances-to-alpha-3/decision:
+  en: 4041a0ef2df54f9e
+  zh: 604252fa6e981ce7
+/agent-note-extraction-baseline-advances-to-alpha-3/decision/extraction-delta:
+  en: b7930ab72a9118c4
+  zh: 37e8d898ac2ab0a6
+/agent-note-extraction-baseline-advances-to-alpha-3/alternatives-considered:
+  en: 4e672c61345fd057
+  zh: 71f187fda7b46150
+/agent-note-extraction-baseline-advances-to-alpha-3/consequences:
+  en: c76805cb3dd22816
+  zh: b593622b1f0d3a55
+/agent-note-extraction-baseline-advances-to-alpha-3/verification:
+  en: 4737f596eeb19d65
+  zh: ea913f07d5ce12fd

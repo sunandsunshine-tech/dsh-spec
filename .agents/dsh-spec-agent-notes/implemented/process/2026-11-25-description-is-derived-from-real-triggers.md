@@ -42,7 +42,7 @@ Tracking: #160 (design: #132).
 - Catalog selection is based on a truthful role and boundary; execution detail remains available after the body loads.
 - Source task families are either supported or explicitly excluded, so a generalized skill does not inherit an upstream claim it cannot satisfy.
 - The Forge entry and trigger corpus make description changes evaluate selection. The current matrix is 7/7 positives and 7/7 near misses (14/14), and the five-assertion behavior run is retained in `tests/skill-evals/evidence/2026-11-25-pr154/dsh-spec-skill-forge/`.
-- The paired `dsh-spec-agent-experience` corpus contains five positives and four near misses (9/9). The same `reshape-skill-instructions` request is positive there and negative for the Forge, while `rewrite-whole-agent-skill` has the inverse result.
+- The paired `dsh-spec-agent-experience` corpus contains six positives and five near misses (11/11). Its analysis-assistant request uses no named prompt artifact, while the sales job description remains an ordinary writing near miss. The same `reshape-skill-instructions` request is positive there and negative for the Forge, while `rewrite-whole-agent-skill` has the inverse result.
 - The repository's catalog budget remains a ceiling. The Forge description is 462 BMP characters, leaving room for later corrections rather than encouraging an inventory.
 - `dsh-spec-skill-forge` checks only specification mechanics and budget. Semantic quality is judged from the source, the body and positive/near-miss examples.
 - Costs and limits: small trigger sets can overfit one phrasing, a composite skill can have a broad but honest role, and passing selected examples does not prove universal routing accuracy.

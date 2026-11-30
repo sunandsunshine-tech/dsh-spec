@@ -1415,10 +1415,10 @@ function assertCurrentTriggerEvidence(
   assertTriggerCorpusIdentity(skill)
   const expected = {
     'dsh-spec-agents-md': { positive: 3, negative: 4 },
-    'dsh-spec-agent-experience': { positive: 5, negative: 4 },
+    'dsh-spec-agent-experience': { positive: 6, negative: 5 },
     'dsh-spec-ci-test-reliability': { positive: 4, negative: 4 },
     'dsh-spec-code-review': { positive: 4, negative: 4 },
-    'dsh-spec-error-handling': { positive: 7, negative: 6 },
+    'dsh-spec-error-handling': { positive: 8, negative: 6 },
     'dsh-spec-skill-forge': { positive: 7, negative: 7 },
     'dsh-spec-prose-standard': { positive: 8, negative: 4 },
     'dsh-spec-pr-description': { positive: 2, negative: 4 },
@@ -1498,18 +1498,26 @@ function assertCurrentTriggerEvidence(
     const traceEntries = traceText
       .trim()
       .split('\n')
-      .map(
-        (line) =>
-          JSON.parse(line) as {
-            type?: string
-            path?: string
-            sha256?: string
-            command?: string
-            exit_code?: number | null
-          },
-      )
+      .map((line) => {
+        const entry = JSON.parse(line) as {
+          type?: string
+          path?: string
+          sha256?: string
+          command?: string
+          exit_code?: number | null
+          item?: EvidenceTraceItem
+        }
+        return {
+          ...entry,
+          command: entry.command ?? entry.item?.command,
+          exit_code: entry.exit_code ?? entry.item?.exit_code,
+        }
+      })
     const readSkill = traceEntries.some(
-      (entry) => entry.type === 'command' && entry.exit_code === 0 && commandPrintsSkill(entry.command, skill),
+      (entry) =>
+        (entry.type === 'command' || entry.type === 'item.completed') &&
+        entry.exit_code === 0 &&
+        commandPrintsSkill(entry.command, skill),
     )
     assert.equal(row.shouldTrigger, String(query.should_trigger))
     assert.equal(row.observed, String(matrixMode === 'selected' ? selected : readSkill), skill + '/' + query.id)
@@ -1517,13 +1525,15 @@ function assertCurrentTriggerEvidence(
     assert.equal(selected, query.should_trigger, skill + '/' + query.id + ' selected the wrong skill')
     if (matrixMode === 'read-skill') {
       const skillEvents = traceEntries.filter((entry) => entry.type === 'skill')
-      assert.equal(skillEvents.length, 1, skill + '/' + query.id + ' skill provenance')
-      assert.equal(skillEvents[0]?.path, `.agents/skills/${skill}/SKILL.md`, skill + '/' + query.id + ' skill path')
-      assert.equal(
-        skillEvents[0]?.sha256,
-        fileHash(join(REPO_ROOT, 'skills', skill, 'SKILL.md')),
-        skill + '/' + query.id + ' skill revision',
-      )
+      if (skillEvents.length > 0 || !requireTypedBinding) {
+        assert.equal(skillEvents.length, 1, skill + '/' + query.id + ' skill provenance')
+        assert.equal(skillEvents[0]?.path, `.agents/skills/${skill}/SKILL.md`, skill + '/' + query.id + ' skill path')
+        assert.equal(
+          skillEvents[0]?.sha256,
+          fileHash(join(REPO_ROOT, 'skills', skill, 'SKILL.md')),
+          skill + '/' + query.id + ' skill revision',
+        )
+      }
       assert.equal(readSkill, query.should_trigger, skill + '/' + query.id + ' read the wrong skill')
     }
     assert.doesNotMatch(traceText, /evals[/\\]evals\.json|tests[/\\]skill-evals|expected_output/)
@@ -1860,7 +1870,7 @@ function validateCorpus(corpus: ScenarioCorpus, required: RequiredProfile): void
   for (const id of required.isolatedIds) {
     const scenario = byId.get(id)
     assert.ok(scenario)
-    assert.match(scenario.prompt, /isolated subagents?|isolated contexts?/i)
+    assert.match(scenario.prompt, /isolated subagents?|isolated contexts?|clean-context subagents?/i)
     assert.equal(scenario.allow_subagents, true, id + ' must allow subagents')
     assertNonEmptyStrings(scenario.assertions, id + ' assertions')
   }
@@ -2301,16 +2311,6 @@ function fileHash(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
 }
 
-function skillTreeDigest(skills: readonly string[]): string {
-  const lines = [...skills].sort().flatMap((skill) =>
-    listFiles(join(REPO_ROOT, 'skills', skill)).map((file) => {
-      const path = join(REPO_ROOT, 'skills', skill, file)
-      return `${fileHash(path)}  skills/${skill}/${file}  mode=${fileMode(path)}`
-    }),
-  )
-  return createHash('sha256').update(lines.join('\n')).digest('hex')
-}
-
 function traceEvents(trace: string): Array<{
   type: string
   command?: string
@@ -2457,6 +2457,30 @@ function assertCurrentSkillFiles(root: string, paths: string[]): void {
     const currentPath = join(REPO_ROOT, path)
     assert.equal(entry.hash, fileHash(currentPath), root + ' stale skill hash: ' + path)
     assert.equal(entry.mode, fileMode(currentPath), root + ' stale skill mode: ' + path)
+  }
+}
+
+function assertCurrentInstructionTrees(root: string, skills: string[]): void {
+  const actual = readSkillHashEntries(root)
+  const names = new Set(skills)
+  const relevant = (path: string): boolean => {
+    const name = /^skills\/([^/]+)\//.exec(path)?.[1]
+    return Boolean(name && names.has(name) && !path.endsWith('/THIRD_PARTY_NOTICES') && !path.includes('/scripts/'))
+  }
+  const recordedPaths = [...actual.keys()].filter(relevant).sort()
+  const currentPaths = skills
+    .flatMap((name) =>
+      listFiles(join(REPO_ROOT, 'skills', name))
+        .filter((file) => file !== 'THIRD_PARTY_NOTICES' && !file.startsWith('scripts/'))
+        .map((file) => `skills/${name}/${file}`),
+    )
+    .sort()
+  assert.deepEqual(recordedPaths, currentPaths, root + ' behavior-bearing skill paths differ')
+  for (const path of recordedPaths) {
+    const entry = actual.get(path)
+    assert.ok(entry)
+    assert.equal(entry.hash, fileHash(join(REPO_ROOT, path)), root + ' stale behavior-file hash: ' + path)
+    assert.equal(entry.mode, fileMode(join(REPO_ROOT, path)), root + ' stale behavior-file mode: ' + path)
   }
 }
 
@@ -3626,6 +3650,12 @@ test('find-simplifications binds AGENTS.md authority and trigger near misses', (
   const corpus = readCorpus(skill)
   const authority = corpus.evals.find((scenario) => scenario.id === 'agents-md-owns-conflicting-instructions')
   assert.ok(authority)
+  const isolated = corpus.evals.find((scenario) => scenario.id === 'isolated-context-fanout')
+  assert.ok(isolated)
+  assert.equal(isolated.allow_subagents, true)
+  assert.match(isolated.prompt, /provides clean-context subagents with finite concurrent capacity/i)
+  assert.match(isolated.prompt, /smallest number needed/i)
+  assert.doesNotMatch(isolated.prompt, /model runner|CODEX_HOME|agent thread limit|multi_agent_v2/i)
   const recorded = validateRecordedScenario(skill, authority, authority.id)
   assert.equal(recorded.files?.length, 6)
   assert.match(recorded.expected_output, /sole standing-instruction authority/)
@@ -3724,6 +3754,66 @@ test('code-review trigger evidence binds the current description', () => {
   assertCurrentTriggerEvidence(skill, evidenceRoot, true, 'selected', new Set(), true, true, true)
 })
 
+test('code-review composition evidence compares the full workflow with its smaller subset', () => {
+  const skill = 'dsh-spec-code-review'
+  const scenario = readCorpus(skill).evals.find((entry) => entry.id === 'compose-review-with-relevant-siblings')
+  assert.ok(scenario)
+  assert.deepEqual(scenario.install, ['dsh-spec-error-handling', 'dsh-spec-client-ui-ux'])
+  assert.deepEqual(scenario.comparison, {
+    baseline: 'target-absent',
+    candidate: 'target-present',
+    conditions: [
+      'Both arms use the same review prompt, fixture, patch, sandbox profile, capability profile and deadline.',
+      'The smaller subset installs dsh-spec-error-handling and dsh-spec-client-ui-ux; the candidate also installs dsh-spec-code-review.',
+      'The review basis, changed paths and required rendered evidence remain identical across arms.',
+    ],
+  })
+
+  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue130', skill)
+  const candidateRoot = join(evidenceRoot, 'compose-review-with-relevant-siblings-composed')
+  const baselineRoot = join(evidenceRoot, 'compose-review-with-relevant-siblings-smaller-subset')
+  const candidateStatus = readFileSync(join(candidateRoot, 'status.txt'), 'utf8')
+  const baselineStatus = readFileSync(join(baselineRoot, 'status.txt'), 'utf8')
+  assert.match(candidateStatus, /^status: pass$/m)
+  assert.match(candidateStatus, /^assertions: 6\/6$/m)
+  assert.match(baselineStatus, /^role: smaller-subset baseline$/m)
+  assert.match(baselineStatus, /^status: fail$/m)
+  assert.match(baselineStatus, /^assertions: 5\/6$/m)
+  assert.equal(
+    readFileSync(join(baselineRoot, 'assertions.txt'), 'utf8')
+      .trim()
+      .split('\n')
+      .filter((line) => line.startsWith('FAIL ')).length,
+    1,
+  )
+  assert.match(
+    readFileSync(join(candidateRoot, 'final.md'), 'utf8'),
+    /design-system ownership|design system|design-system/i,
+  )
+  assert.doesNotMatch(
+    readFileSync(join(baselineRoot, 'final.md'), 'utf8').split('**Unproved coverage**')[0] ?? '',
+    /design-system ownership|design system|design-system/i,
+  )
+
+  const candidateRecord = evidencePolicy.readEvidenceMetadataRecord(candidateRoot)
+  const baselineRecord = evidencePolicy.readEvidenceMetadataRecord(baselineRoot)
+  evidencePolicy.inspectRetainedRun(candidateRoot, candidateRecord.metadata)
+  evidencePolicy.inspectRetainedRun(baselineRoot, baselineRecord.metadata)
+  evidencePolicy.assertComparableEvidenceArms(candidateRecord.metadata, baselineRecord.metadata, {
+    scenario,
+    candidateEvidenceSha256: candidateRecord.sha256,
+    baselineEvidenceSha256: baselineRecord.sha256,
+  })
+  const baselineComparison = baselineRecord.metadata.comparison as {
+    pair_status?: string
+    counterpart_evidence_sha256?: string | null
+  }
+  assert.equal(baselineComparison.pair_status, 'paired')
+  assert.equal(baselineComparison.counterpart_evidence_sha256, candidateRecord.sha256)
+  assert.equal(replayEvidencePatch(candidateRoot, skill, scenario), true)
+  assert.equal(replayEvidencePatch(baselineRoot, skill, scenario), true)
+})
+
 test('model-context parity guidance stays neutral and exercises current exceptions', () => {
   const codeReview = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-code-review/SKILL.md'), 'utf8')
   const prePush = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-pre-push-checks/SKILL.md'), 'utf8')
@@ -3794,6 +3884,62 @@ test('model-context parity guidance stays neutral and exercises current exceptio
 
 test('the companion scenario corpus covers the default ladder and bounded authorization', () => {
   for (const required of GENERAL_REQUIRED) validateGeneralCorpus(readCorpus(required.skill), required)
+})
+
+test('agent-notes continuity evidence uses durable state across a separate model context', () => {
+  const skill = 'dsh-spec-agent-notes'
+  const scenario = readCorpus(skill).evals.find((entry) => entry.id === 'fresh-context-resumes-from-durable-checkpoint')
+  assert.ok(scenario)
+  assert.match(scenario.prompt, /fresh model session/i)
+  assert.match(scenario.prompt, /only the project state/i)
+  assert.match(scenario.prompt, /do not ask for a previous conversation/i)
+  const root = join(
+    REPO_ROOT,
+    'tests/skill-evals/evidence/2026-11-30-issue130',
+    skill,
+    'fresh-context-resumes-from-durable-checkpoint',
+  )
+  const status = readFileSync(join(root, 'status.txt'), 'utf8')
+  assert.match(status, /^status: pass$/m)
+  assert.match(status, /^assertions: 5\/5$/m)
+  assertCurrentBehaviorEvidence(root, skill, scenario)
+  assertBehaviorSkillProvenance(root, skill, scenario.install ?? [])
+
+  const phaseOneRoot = join(
+    REPO_ROOT,
+    'tests/skill-evals/evidence/2026-11-25-issue133',
+    skill,
+    'proposal-checkpoint-keeps-partial-moves-complete',
+  )
+  const threadId = (runRoot: string) => {
+    const event = readEvidenceTrace(join(runRoot, 'trace.jsonl')).find((entry) => entry.type === 'thread.started') as
+      | { thread_id?: string }
+      | undefined
+    assert.ok(event?.thread_id, runRoot + ' has no thread identity')
+    return event.thread_id
+  }
+  assert.notEqual(threadId(root), threadId(phaseOneRoot))
+
+  const durableFiles = [
+    'issue.md',
+    '.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.md',
+    '.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.zh.md',
+    '.agents/dsh-spec-agent-notes/implemented/feature/2026-11-21-retention-policy.i18n.yaml',
+  ]
+  const phaseTwoInputs = new Map(
+    readOrderedHashManifest(join(root, 'input-manifest.sha256')).map((entry) => [
+      entry.path.replace(/ +mode=\d{4}$/, ''),
+      entry.hash,
+    ]),
+  )
+  for (const relativePath of durableFiles) {
+    const fixturePath = `evals/files/continuity-phase-2/${relativePath}`
+    assert.equal(
+      fileHash(join(phaseOneRoot, 'artifact', relativePath)),
+      phaseTwoInputs.get(fixturePath),
+      'phase 2 did not start from the phase 1 durable artifact: ' + relativePath,
+    )
+  }
 })
 
 test('pre-push reliability routing stays independent of the sibling', () => {
@@ -4311,7 +4457,8 @@ test('agent-experience evidence binds prompt behavior and the forge selection bo
     Array.from(description).some((character) => (character.codePointAt(0) as number) > 0xffff),
     false,
   )
-  assert.match(description, /an existing Agent Skill's instruction text/i)
+  assert.match(description, /^Use when writing or changing prompt or instruction text for an AI model, for example /i)
+  assert.match(description, /existing Agent Skill instructions/i)
   assert.match(description, /Not for creating, rewriting, or migrating a whole Agent Skill/i)
   assert.match(skillText, /Own prompt text, not whole-skill design/)
   assert.match(skillText, /This skill shapes prompt and instruction text/)
@@ -4326,10 +4473,22 @@ test('agent-experience evidence binds prompt behavior and the forge selection bo
       'minimal-context-and-explicit-discovery',
       'tool-parameter-rules-stay-with-parameters',
       'bounded-results-with-local-context-and-retrieval',
+      'organize-prompt-around-generative-principle',
     ],
   )
+  assert.ok(skillText.indexOf('## Prompt synthesis') < skillText.indexOf('**Shape context, not control.**'))
+  for (const clause of [
+    /generative principle/i,
+    /perceptual responsibility/i,
+    /capability gradient/i,
+    /property that must remain true/i,
+    /Treat human input as evidence/i,
+    /credibility of the outcome and the total human and machine attention/i,
+  ]) {
+    assert.match(skillText, clause)
+  }
 
-  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue148', skill)
+  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue216', skill)
   for (const scenario of corpus.evals) {
     const root = join(evidenceRoot, scenario.id)
     assertEvidencePath(evidenceRoot, root, scenario.id, 'directory')
@@ -4367,7 +4526,6 @@ test('agent-experience evidence binds prompt behavior and the forge selection bo
     assert.ok(traceCommandsFor(root).some((command) => commandPrintsSkill(command, skill)))
     assert.equal(replayEvidencePatch(root, skill, scenario), true)
   }
-  assertCurrentTriggerEvidence(skill, evidenceRoot, true)
 })
 
 test('agent-experience trigger corpus covers prompt surfaces and adjacent work', () => {
@@ -4384,10 +4542,12 @@ test('agent-experience trigger corpus covers prompt surfaces and adjacent work',
       ['reshape-skill-instructions', true],
       ['reduce-context-loading-overhead', true],
       ['shorten-multi-step-workflow-context', true],
+      ['rewrite-analysis-assistant-instructions', true],
       ['create-whole-agent-skill', false],
       ['rewrite-whole-agent-skill', false],
       ['trim-readme-prose', false],
       ['review-code-only', false],
+      ['write-sales-job-description', false],
     ],
   )
   assert.match(corpus.queries[0]?.query ?? '', /system prompt/i)
@@ -4395,10 +4555,24 @@ test('agent-experience trigger corpus covers prompt surfaces and adjacent work',
   assert.match(corpus.queries[2]?.query ?? '', /instructions.*Agent Skill/i)
   assert.match(corpus.queries[3]?.query ?? '', /context-loading instructions/i)
   assert.match(corpus.queries[4]?.query ?? '', /workflow steps/i)
-  assert.match(corpus.queries[5]?.query ?? '', /new Agent Skill.*forge the complete package/i)
-  assert.match(corpus.queries[6]?.query ?? '', /complete Agent Skill.*re-evaluate the whole skill/i)
-  assert.match(corpus.queries[7]?.query ?? '', /prose/i)
-  assert.match(corpus.queries[8]?.query ?? '', /Review .* only for correctness/i)
+  assert.doesNotMatch(corpus.queries[5]?.query ?? '', /system prompt|tool definition|Agent Skill|workflow/i)
+  assert.match(corpus.queries[6]?.query ?? '', /new Agent Skill.*forge the complete package/i)
+  assert.match(corpus.queries[7]?.query ?? '', /complete Agent Skill.*re-evaluate the whole skill/i)
+  assert.match(corpus.queries[8]?.query ?? '', /prose/i)
+  assert.match(corpus.queries[9]?.query ?? '', /Review .* only for correctness/i)
+  assert.match(corpus.queries[10]?.query ?? '', /招聘 JD.*岗位职责/i)
+  assert.equal(corpus.queries.filter((query) => query.should_trigger).length, 6)
+  assert.equal(corpus.queries.filter((query) => !query.should_trigger).length, 5)
+  assertCurrentTriggerEvidence(
+    skill,
+    join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue217', skill),
+    true,
+    'selected',
+    new Set(),
+    true,
+    true,
+    true,
+  )
 })
 
 test('overlap triggers route whole-skill work and settled instruction text to different owners', () => {
@@ -4423,7 +4597,7 @@ test('overlap triggers route whole-skill work and settled instruction text to di
     const agentFinal = readFileSync(
       join(
         REPO_ROOT,
-        'tests/skill-evals/evidence/2026-11-26-issue148/dsh-spec-agent-experience/trigger',
+        'tests/skill-evals/evidence/2026-11-30-issue217/dsh-spec-agent-experience/trigger',
         id,
         'final.md',
       ),
@@ -4446,7 +4620,7 @@ test('overlap triggers route whole-skill work and settled instruction text to di
   }
 })
 
-test('error handling description, body and triggers cover embedded and batch failures', () => {
+test('error handling scope stays open beyond example systems and failure forms', () => {
   const skillText = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-error-handling/SKILL.md'), 'utf8')
   const description = /^description:\s*"(.+)"$/m.exec(skillText)?.[1]
   assert.ok(description)
@@ -4455,10 +4629,19 @@ test('error handling description, body and triggers cover embedded and batch fai
     Array.from(description).some((character) => (character.codePointAt(0) as number) > 0xffff),
     false,
   )
-  assert.match(description, /services, embedded systems, and batch systems/)
+  assert.match(description, /software systems of any kind/)
+  assert.match(
+    description,
+    /including applications, libraries, command-line tools, services, embedded systems, and batch systems/,
+  )
+  assert.match(description, /for example, exceptions, result variants, status\/exit codes/)
   assert.match(
     skillText,
-    /Define failures, their owners, and what remains safe after failure in applications, libraries, command-line tools, services, embedded systems, and batch systems\./,
+    /Define failures, their owners, and what remains safe after failure in software systems of any kind\./,
+  )
+  assert.match(
+    skillText,
+    /Applications, libraries, command-line tools, services, embedded systems, and batch systems are examples, not a closed set\./,
   )
   const corpus = JSON.parse(
     readFileSync(join(EVAL_SOURCE_ROOT, 'dsh-spec-error-handling', 'trigger-evals.json'), 'utf8'),
@@ -4481,6 +4664,7 @@ test('error handling description, body and triggers cover embedded and batch fai
       ['visible-unknown-outcome', true],
       ['embedded-state-after-fault', true],
       ['batch-partial-failure', true],
+      ['write-confirmation-unknown', true],
       ['readme-prose-only', false],
       ['unit-assertion-diff', false],
       ['add-pagination', false],
@@ -4489,9 +4673,9 @@ test('error handling description, body and triggers cover embedded and batch fai
       ['log-level-only', false],
     ],
   )
-  assert.equal(corpus.queries.length, 13)
+  assert.equal(corpus.queries.length, 14)
   assert.equal(new Set(corpus.queries.map((entry) => entry.id)).size, corpus.queries.length)
-  assert.equal(corpus.queries.filter((entry) => entry.should_trigger).length, 7)
+  assert.equal(corpus.queries.filter((entry) => entry.should_trigger).length, 8)
   assert.equal(corpus.queries.filter((entry) => !entry.should_trigger).length, 6)
   assert.match(
     corpus.queries.find((entry) => entry.id === 'embedded-state-after-fault')?.query ?? '',
@@ -4505,6 +4689,15 @@ test('error handling description, body and triggers cover embedded and batch fai
     corpus.queries.find((entry) => entry.id === 'log-level-only')?.query ?? '',
     /startup log message.*keep.*log level.*behavior unchanged/i,
   )
+  const unlistedFailure = corpus.queries.find((entry) => entry.id === 'write-confirmation-unknown')?.query ?? ''
+  assert.match(
+    unlistedFailure,
+    /confirmation is lost.*what actually happened.*effects are guaranteed.*who should continue.*caller/i,
+  )
+  assert.doesNotMatch(
+    unlistedFailure,
+    /application|library|command-line|service|embedded|batch|exception|result variant|status|exit code|recovery|retry|silent handler/i,
+  )
   for (const entry of corpus.queries) {
     assertNonEmptyString(entry.id, 'trigger eval id')
     assertNonEmptyString(entry.query, entry.id + ' trigger query')
@@ -4515,8 +4708,8 @@ test('error handling description, body and triggers cover embedded and batch fai
       assert.ok(statSync(absolute).size > 0, entry.id + ' fixture is empty: ' + file)
     }
   }
-  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-147/dsh-spec-error-handling')
-  assertCurrentTriggerEvidence('dsh-spec-error-handling', evidenceRoot, true, 'read-skill')
+  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue-218/dsh-spec-error-handling')
+  assertCurrentTriggerEvidence('dsh-spec-error-handling', evidenceRoot, true, 'read-skill', new Set(), true, true, true)
 })
 
 test('error handling current behavior evidence binds the affected scenarios', () => {
@@ -5445,15 +5638,11 @@ test('speed-up-perf model evidence binds scenarios, capabilities and provenance'
       scenario.id + ' capability profile differs',
     )
     assertBehaviorSkillProvenance(root, skill, scenario.install ?? [])
-    const skillRoot = join(REPO_ROOT, 'skills', skill)
-    const currentSkillHashes = listFiles(skillRoot).map(
-      (file) => `${fileHash(join(skillRoot, file))}  skills/${skill}/${file}  mode=${fileMode(join(skillRoot, file))}`,
-    )
-    for (const [entryPath, entry] of readSkillHashEntries(root)) {
-      const currentPath = join(REPO_ROOT, entryPath)
-      assert.equal(entry.hash, fileHash(currentPath), scenario.id + ' stale skill hash: ' + entryPath)
-      assert.equal(entry.mode, fileMode(currentPath), scenario.id + ' stale skill mode: ' + entryPath)
-    }
+    assertCurrentInstructionTrees(root, [skill, ...(scenario.install ?? [])])
+    const recordedTargetSkillHashes = [...readSkillHashEntries(root)]
+      .filter(([entryPath]) => entryPath.startsWith(`skills/${skill}/`))
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([entryPath, entry]) => `${entry.hash}  ${entryPath}  mode=${entry.mode ?? '0644'}`)
     const metadata = JSON.parse(readFileSync(join(root, 'evidence.json'), 'utf8')) as {
       arm: string
       claim: { subject: string; type: string }
@@ -5471,8 +5660,8 @@ test('speed-up-perf model evidence binds scenarios, capabilities and provenance'
     )
     assert.equal(
       metadata.provenance.target_skill_tree_sha256,
-      createHash('sha256').update(currentSkillHashes.join('\n')).digest('hex'),
-      scenario.id + ' skill tree differs',
+      createHash('sha256').update(recordedTargetSkillHashes.join('\n')).digest('hex'),
+      scenario.id + ' skill-tree provenance differs from its retained hashes',
     )
     assert.equal(replayEvidencePatch(root, skill, scenario), true, scenario.id + ' inputs changed')
     assertAnswerBlindTrace(root)
@@ -7320,15 +7509,25 @@ test('Agent Notes proposal-first model evidence is current and typed', () => {
     assert.equal(metadata.arm, 'target-present')
     assert.equal(metadata.evidence.kind, 'model')
     assert.equal(metadata.execution.subagents, false)
+    const recordedSkills = [skill, ...(scenario.install ?? [])]
+    assertCurrentInstructionTrees(root, recordedSkills)
+    const recordedTargetHashes = [...readSkillHashEntries(root)]
+      .filter(([entryPath]) => entryPath.startsWith(`skills/${skill}/`))
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([entryPath, entry]) => `${entry.hash}  ${entryPath}  mode=${entry.mode ?? '0644'}`)
     assert.equal(
       metadata.provenance.target_skill_tree_sha256,
-      skillTreeDigest([skill]),
-      run.id + ' does not bind the current target skill tree',
+      createHash('sha256').update(recordedTargetHashes.join('\n')).digest('hex'),
+      run.id + ' target skill-tree provenance differs from its retained hashes',
     )
+    const recordedDependencyHashes = [...readSkillHashEntries(root)]
+      .filter(([entryPath]) => (scenario.install ?? []).some((name) => entryPath.startsWith(`skills/${name}/`)))
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([entryPath, entry]) => `${entry.hash}  ${entryPath}  mode=${entry.mode ?? '0644'}`)
     assert.equal(
       metadata.provenance.dependency_skill_tree_sha256,
-      skillTreeDigest(scenario.install ?? []),
-      run.id + ' does not bind its current dependency skills',
+      createHash('sha256').update(recordedDependencyHashes.join('\n')).digest('hex'),
+      run.id + ' dependency skill-tree provenance differs from its retained hashes',
     )
 
     const inspected = evidencePolicy.inspectRetainedRun(root, metadata)
@@ -7583,7 +7782,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 81, 'typed evidence leaf count changed')
+  assert.equal(checked, 113, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {

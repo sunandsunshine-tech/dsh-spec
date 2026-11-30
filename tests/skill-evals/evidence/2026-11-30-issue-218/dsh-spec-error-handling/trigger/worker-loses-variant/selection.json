@@ -1,0 +1,6 @@
+{
+  "id": "worker-loses-variant",
+  "should_trigger": true,
+  "selected": true,
+  "result": "pass"
+}

@@ -4,7 +4,7 @@ This repository is an extraction of [DeepSeek Harness](https://github.com/deepse
 
 ## DeepSeek Harness
 
-Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`).
+Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 
 This repository is an extraction of that project: it rewrites the harness's development pattern into a skill set. Where a source file is carried over from upstream, it states its origin, its upstream path and its provenance in its own header, next to its `SPDX-License-Identifier: MIT` line.
 

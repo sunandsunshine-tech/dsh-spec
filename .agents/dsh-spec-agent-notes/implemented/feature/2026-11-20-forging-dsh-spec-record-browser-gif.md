@@ -22,7 +22,7 @@ The skill carries one focused publication reference and the generated Node bundl
 
 Source repository: `deepseek-ai/deepseek-harness`.
 
-Historical adaptation source: `dsh-v0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`), read on 2026-11-20. Current review baseline: `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`), reviewed on 2026-11-23.
+Historical adaptation source: `dsh-v0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`), read on 2026-11-20. Current repository baseline: `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`), whose declared source paths were checked on 2026-11-30.
 
 Source files:
 

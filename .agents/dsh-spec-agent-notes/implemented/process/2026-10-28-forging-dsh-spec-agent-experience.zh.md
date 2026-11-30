@@ -14,7 +14,7 @@ Status: implemented
 
 包交付 `dsh-spec-agent-experience`，它是从上游 `agent-experience` 技能为提示词编写锻造的技能。技能目录 `skills/dsh-spec-agent-experience/` 包含：
 
-- `SKILL.md`：标题 `# Writing prompts`；六条上下文原则以提示词为对象（S3–S6 改写措辞，S7 与 S8 逐字保留）；`## Tool definitions` 及其五条规则逐字保留，一处印刷撇号规范化；描述按请求适配——英文在前，点名写作行为与提示词产物，保留上游触发面，把“designing skills”替换为现有 Agent Skill 的指令文本，明确排除整个技能的创建、改写与迁移，并追加中文触发语。
+- `SKILL.md`：标题 `# Writing prompts`；提示词综合方法；六条上下文原则以提示词为对象（S3–S6 改写措辞，S7 与 S8 逐字保留）；`## Tool definitions` 及其五条规则逐字保留，一处印刷撇号规范化；描述按请求适配——先陈述面向 AI 模型的通用编写能力，再给出提示词产物示例，保留上游触发面，把“designing skills”替换为现有 Agent Skill 的指令文本，明确排除整个技能的创建、改写与迁移，并追加中文触发语。
 - `THIRD_PARTY_NOTICES`：技能文本的来源声明——上游仓库、固定修订、上游路径、关系，以及上游与仓库的两份 MIT 通知——由 frontmatter 的 `license` 字段点名。
 - 没有脚本、没有参考文件，模型可见正文里没有来源行。
 
@@ -23,7 +23,7 @@ Status: implemented
 `.agents/skills/dsh-spec-agent-experience/` 的安装副本镜像该技能；上游命名的旧安装副本 `dsh-agent-experience` 已不存在；第一份记录冻结在归档中。来源只有英文，本记录带其中文对侧。
 
 - 交付：英文，评审语言与附加触发语为中文；声明后缀 `.zh.md` 与 `.i18n.yaml` 只在停下时写入并配对（R6、R7）。
-- 历史改编来源是 `submodules/dsh` 的 `dsh-v0.2.2-alpha.2`（`f3803c96974ad4a94195fb97e5c637e9c2a3afe3`）中 `packages/preset/agent-preset/skills/agent-experience/SKILL.md` 的上游 `agent-experience` `SKILL.md`。当前固定基线 `dsh-v0.2.3-alpha.2`（`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`）的 `.agents/skills/agent-experience/SKILL.md` 转发到 `packages/preset/agent-preset/skills/dsh-doc/references/tool-design.md`，十一条规则由该文件承载。技能根 `THIRD_PARTY_NOTICES` 为安装副本记录这两项来源事实（R8）。
+- 历史改编来源是 `submodules/dsh` 的 `dsh-v0.2.2-alpha.2`（`f3803c96974ad4a94195fb97e5c637e9c2a3afe3`）中 `packages/preset/agent-preset/skills/agent-experience/SKILL.md` 的上游 `agent-experience` `SKILL.md`。当前固定基线 `dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`）的 `.agents/skills/agent-experience/SKILL.md` 转发到 `packages/preset/agent-preset/skills/dsh-doc/references/tool-design.md`，十一条规则由该文件承载。技能根 `THIRD_PARTY_NOTICES` 为安装副本记录这两项来源事实（R8）。
 
 ### 意图
 
@@ -58,7 +58,7 @@ Status: implemented
 
 ### 设计
 
-一个 `SKILL.md`，没有 `references/` 也没有 `scripts/`。正文以标题 `# Writing prompts` 开头，在加载文本开头点名领域；上游正文没有标题，所以这是排版新增，不是规则。随后是一条边界 stance：本技能塑造提示词与指令文本；对现有 Agent Skill 而言，在角色与结构已定后适用；创建、改写或迁移整个 Agent Skill 属于技能编写流程；即使可选的同仓技能名不可用，这项要求仍完整成立。接着是六条上下文原则，以提示词为对象：S3、S4、S5 与 S6 只改措辞（目的、被推迟的资源、被约束的动作与被请求的结果都以提示词为主语陈述）；S7、S8 与五条工具定义规则逐字保留，只有上游 “operation’s” 中的印刷撇号规范化为 ASCII。`## Tool definitions` 保留其五条规则：工具定义是提示词的一种，而上游规则本就是关于这种提示词产物的。描述以写作行为与提示词产物开头，保留上游触发面——工具定义细节、上下文加载指令与多步工作流的步骤——把“designing skills”收窄为现有技能的指令文本，并排除整个技能的创建、改写与迁移；中文触发语追加在后。
+一个 `SKILL.md`，没有 `references/` 也没有 `scripts/`。正文以标题 `# Writing prompts` 开头，在加载文本开头点名领域；上游正文没有标题，所以这是排版新增，不是规则。随后是一条边界 stance：本技能塑造提示词与指令文本；对现有 Agent Skill 而言，在角色与结构已定后适用；创建、改写或迁移整个 Agent Skill 属于技能编写流程；即使可选的同仓技能名不可用，这项要求仍完整成立。`## Prompt synthesis` 随后要求生成性原则、每条规则的感知职责、面向能力梯度且不按模型分支的写法、先表达所需性质再选择机制、把人工输入视为昂贵证据，以及以可信结果而非活动量衡量质量；一组紧凑的正反例说明方法，但不成为模板。接着是六条上下文原则，以提示词为对象：S3、S4、S5 与 S6 只改措辞（目的、被推迟的资源、被约束的动作与被请求的结果都以提示词为主语陈述）；S7、S8 与五条工具定义规则逐字保留，只有上游 “operation’s” 中的印刷撇号规范化为 ASCII。`## Tool definitions` 保留其五条规则：工具定义是提示词的一种，而上游规则本就是关于这种提示词产物的。描述先点名面向 AI 模型的提示词或指令文本，再以现有产物为示例，保留上游触发面，把“designing skills”收窄为现有技能的指令文本，并排除整个技能的创建、改写与迁移；中文触发语追加在后。
 
 `SKILL.md` 旁，技能目录携带一个 `THIRD_PARTY_NOTICES` 文件：它给出上游仓库、固定修订、上游路径与关系，并复现上游与仓库的两份 MIT 通知；frontmatter 的 `license` 字段点名它。该文件不属于加载的指令，模型可见正文里也没有来源行，因此来源声明不改变技能。
 
@@ -94,7 +94,7 @@ Status: implemented
 | R3 | 不提供参考文件 | 正文只有一屏；参考文件没有可推迟的东西。渐进披露用于 agent 不是每次运行都需要的内容 | 当正文超出一屏时拆分内容 |
 | R4 | 正文以标题 `# Writing prompts` 开头 | 提示词是请求点名的对象；加载文本应在规则之前点名它；上游没有标题是排版事实，不是规则 | 删除标题 |
 | R5 | 描述明确排除整个 Agent Skill 的创建、改写与迁移；当技能的角色与结构保持不变时，现有技能的指令文本仍在范围内 | 描述仍写“a skill's instructions”时，整个技能请求选中了本技能；修正后的成对触发语料把整个技能工作路由到 `dsh-spec-skill-forge`，把已定指令文本编辑留在这里。议题 #171 拥有该决定及其证据 | 若后续触发证据显示已定指令编辑被拒绝，则删除该排除 |
-| R6 | 中文触发语追加在交付语言描述之后 | 仓库的技能描述追加评审语言；锻造技能的交付/评审语言规则；描述保持在 1024 字符限制内 | 若描述超限则裁剪 |
+| R6 | 中文触发语追加在交付语言描述之后 | 仓库的技能描述追加评审语言；锻造技能的交付/评审语言规则；描述保持在当前 500 字符的模型可见上限内 | 若描述超限则裁剪 |
 | R7 | 本记录自己的翻译与配对记录在落地时写入 | 请求把笔记配对推迟到最终评审；仓库的活跃笔记都有对侧文件，落地让本单元完整 | 若项目停止翻译笔记则删除对侧文件 |
 | R8 | 被携带文本的来源声明在技能边缘，而不在正文。frontmatter 的 `license` 字段点名技能根 `THIRD_PARTY_NOTICES`；该文件给出上游仓库、固定修订、上游路径与关系，并复现上游与仓库的两份 MIT 通知。模型可见正文里没有来源行 | 技能正文是 agent 加载的内容，正文里的行会改变技能。Agent Skills 规范的 `license` 可选字段是技能层面的位置，用于许可名或指向随附文件；而随附通知是唯一能随安装副本走的形态。仓库通知陈述这一位置，且仓库自己的锻造技能已为其打包代码携带技能根 `THIRD_PARTY_NOTICES` | 改变位置（例如仅许可字段，或正文行） |
 | R9 | 上游触发“designing skills”作为“an existing Agent Skill's instruction text”携带 | 整个技能设计是锻造技能的边界；本技能约束的是这种设计在角色与结构已定时留给 agent 的指令文本。上游触发面的其余部分（工具定义细节、上下文加载指令与多步工作流的步骤）保留 | 恢复“designing skills”或整个技能创建 |
@@ -127,6 +127,6 @@ Status: implemented
 
 - 包交付一个提示词编写技能，保留上游机制：六条上下文原则与五条工具定义规则，以提示词为对象，带提示词编写触发词与中文触发语。
 - 安装副本镜像该技能，第一份锻造记录连同其对侧文件被归档并封印。仓库级 `THIRD_PARTY_NOTICES.md` 陈述技能文本的位置规则。
-- 门禁建立规范符合性与机械保真检查。三个当前模型场景分别演练最小上下文与发现、工具参数规则，以及带检索的有界输出。九条查询的触发语料覆盖 system prompt、工具定义、现有技能指令、上下文加载指令与多步工作流，并以整个技能创建、整个技能改写、普通行文修剪与普通代码评审作为近失例。两条重叠请求也会以相反的预期结果在 `dsh-spec-skill-forge` 上运行。这些是按示例界定的观察，不是可靠性估计，且 token 度量仍取决于客户端。技能按设计保持贴近上游；请求要求的是适配，不是重写。
+- 门禁建立规范符合性与机械保真检查。四个当前模型场景分别演练最小上下文与发现、工具参数规则、带检索的有界输出，以及围绕生成性原则组织提示词。十一条查询的触发语料覆盖既有具名提示词表面，并加入一个不使用这些名称的分析助手业务指令；整个技能创建、整个技能改写、普通行文修剪、普通代码评审与销售招聘 JD 作为近失例。两条重叠请求也会以相反的预期结果在 `dsh-spec-skill-forge` 上运行。这些是按示例界定的观察，不是可靠性估计，且 token 度量仍取决于客户端。
 - 来源声明覆盖两项从上游改编的技能——`dsh-spec-agent-experience` 与 `dsh-spec-agent-notes`；锻造技能的文本是本仓库自己的作品，其通知覆盖打包代码。
 - 回滚：回退 `refactor/dsh-skills` 上的落地提交；它恢复旧移植、其安装副本、未归档的第一份记录与先前的仓库通知措辞。

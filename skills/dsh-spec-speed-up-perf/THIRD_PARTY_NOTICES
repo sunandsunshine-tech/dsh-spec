@@ -2,7 +2,7 @@
 
 The text of this skill is adapted from the DeepSeek Harness skill `dsh-speed-up-perf` and generalized as `dsh-spec-speed-up-perf` for a software project.
 
-- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`).
+- Upstream: <https://github.com/deepseek-ai/deepseek-harness>, pinned at `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`).
 - Upstream path: `.agents/skills/dsh-speed-up-perf/SKILL.md` — the user-path measurement, profiling, optimization and evidence workflow.
 - Relation: generalized port retaining the upstream semantic stem. The requirements to separate benchmark, gate, profiling and evidence decisions; measure a production path; rank measured candidates; handle cold-start, process memory, stable identity and authorized visible differences; change one causal factor; preserve behavior and resource ownership; use a negative control; and report bounded evidence are carried. DSH Session, transport, Web, benchmark, machine-calibration, fixed-budget, package-path and CI-lane referents are dissolved or re-bound to the adopting project's production entries and measurement facilities. The description is generalized and Chinese trigger terms are added. The skill ships no script and depends on no other skill.
 

@@ -1,0 +1,9 @@
+{
+  "auth": "host-proxy",
+  "browser": false,
+  "media": false,
+  "sandbox": "read-only",
+  "subagents": false,
+  "model_config_sha256": "dc95d63549998bea5b4a56000b18bcb350d14efa79ad242b4cd5f5fd48247ad2",
+  "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8"
+}

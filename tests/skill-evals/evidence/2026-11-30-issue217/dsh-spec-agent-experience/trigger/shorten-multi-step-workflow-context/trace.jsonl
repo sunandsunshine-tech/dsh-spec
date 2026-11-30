@@ -1,0 +1,5 @@
+{"type":"query","id":"shorten-multi-step-workflow-context","query_sha256":"d336f2cead292f4580ae0864a45da915053531bfea3c3951cdf2fd68dada9982"}
+{"type":"thread.started","thread_id":"01a22b90-0647-77a2-8f5e-2c75898fc6c3"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The request is about restructuring workflow instructions so context is scoped, rare details use named resources, and outputs remain bounded while preserving a path to more information. That clearly matches the context-discovery and efficient multi-step workflow scope of `dsh-spec-agent-experience`.\n\nSELECT: dsh-spec-agent-experience"}}
+{"type":"turn.completed","usage":{"input_tokens":9714,"cached_input_tokens":9472,"cache_write_input_tokens":0,"output_tokens":225,"reasoning_output_tokens":162}}
