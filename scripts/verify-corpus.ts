@@ -11,9 +11,11 @@
 // output         one line per gate on stdout; failures print the failing output
 // exit           0 every gate passed · 1 a gate failed · 2 usage error
 
-import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { CommandTimeoutError, runCommandSync } from './command.ts'
+
+const CORPUS_GATE_TIMEOUT_MS = 5_000
 
 const USAGE = `usage: verify-corpus.ts [--base-ref=<ref>] [--help]
 
@@ -87,9 +89,40 @@ function main(): void {
   ]
   let failed = false
 
+  function runGate(label: string, args: string[]): { status: number | null; stdout: string; stderr: string } {
+    try {
+      const result = runCommandSync({
+        boundary: `corpus-${label}`,
+        command: node,
+        args,
+        cwd: repoRoot,
+        timeoutMs: CORPUS_GATE_TIMEOUT_MS,
+        displayCommand: ['node', ...args].join(' '),
+      })
+      return { status: result.status, stdout: result.stdout.toString('utf8'), stderr: result.stderr.toString('utf8') }
+    } catch (error) {
+      if (error instanceof CommandTimeoutError) {
+        const causeCode =
+          error.cause instanceof Error && typeof (error.cause as Error & { code?: unknown }).code === 'string'
+            ? `${(error.cause as Error & { code: string }).code}: ${error.cause.message}\n`
+            : ''
+        return {
+          status: null,
+          stdout: error.stdout,
+          stderr: `${error.code}: ${error.message}\n${causeCode}${error.stderr}`,
+        }
+      }
+      const code =
+        error !== null && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+          ? `${error.code}: `
+          : ''
+      return { status: null, stdout: '', stderr: `${code}${error instanceof Error ? error.message : String(error)}\n` }
+    }
+  }
+
   /** Run one gate and record its outcome; its output is printed only when it fails. */
   function gate(label: string, args: string[]): void {
-    const result = spawnSync(node, args, { cwd: repoRoot, encoding: 'utf8' })
+    const result = runGate(label, args)
     if (result.status === 0) {
       process.stdout.write('ok   ' + label + '\n')
       return
@@ -120,28 +153,24 @@ function main(): void {
   }
   gate('sibling skill references', ['scripts/verify-sibling-references.ts'])
 
-  const notesCheck = spawnSync(
-    node,
-    [
-      'skills/dsh-spec-agent-notes/scripts/notes.mjs',
-      'check',
-      '--companion',
-      '.zh.md',
-      '--companion',
-      '.i18n.yaml',
-      '--json',
-    ],
-    { cwd: repoRoot, encoding: 'utf8' },
-  )
+  const notesCheck = runGate('notes tree', [
+    'skills/dsh-spec-agent-notes/scripts/notes.mjs',
+    'check',
+    '--companion',
+    '.zh.md',
+    '--companion',
+    '.i18n.yaml',
+    '--json',
+  ])
   let notesSummary: { notes?: number } | undefined
   try {
-    notesSummary = JSON.parse(notesCheck.stdout ?? '') as { notes?: number }
+    notesSummary = JSON.parse(notesCheck.stdout) as { notes?: number }
   } catch {
     notesSummary = undefined
   }
   if (notesCheck.status !== 0 || notesSummary === undefined || (notesSummary.notes ?? 0) === 0) {
     failed = true
-    process.stdout.write('FAIL notes tree\n' + (notesCheck.stdout ?? '') + (notesCheck.stderr ?? ''))
+    process.stdout.write('FAIL notes tree\n' + notesCheck.stdout + notesCheck.stderr)
   } else {
     process.stdout.write('ok   notes tree (' + notesSummary.notes + ' note(s))\n')
   }
@@ -152,17 +181,18 @@ function main(): void {
     ...(baseRef === '' ? [] : ['--base-ref', baseRef]),
   ])
 
-  const listed = spawnSync(node, ['skills/dsh-spec-translate-docs/scripts/translate-pair.mjs', 'list', ...skipped], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  })
-  const pairs = (listed.stdout ?? '')
+  const listed = runGate('translation list', [
+    'skills/dsh-spec-translate-docs/scripts/translate-pair.mjs',
+    'list',
+    ...skipped,
+  ])
+  const pairs = listed.stdout
     .trim()
     .split('\n')
     .filter((line) => /^(ok|out-of-sync|missing)\s/.test(line))
   if (listed.status !== 0 || pairs.length === 0) {
     failed = true
-    process.stdout.write('FAIL translation pairs\n' + (listed.stdout ?? '') + (listed.stderr ?? ''))
+    process.stdout.write('FAIL translation pairs\n' + listed.stdout + listed.stderr)
   } else {
     gate('translation pairs (' + pairs.length + ')', [
       'skills/dsh-spec-translate-docs/scripts/translate-pair.mjs',

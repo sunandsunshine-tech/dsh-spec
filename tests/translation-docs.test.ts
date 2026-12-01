@@ -9,17 +9,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { makeFixture, REPO_ROOT } from './helpers/fixtures.ts'
 import { skillBundlePath } from './helpers/bundles.ts'
 import type { Fixture } from './helpers/fixtures.ts'
+import { FUNCTIONAL_TEST_TIMEOUT_MS } from './helpers/cli.ts'
 import { bindTarget } from '../package/dsh-spec-translate-docs/signature.ts'
 import type { PairCorpus } from '../package/dsh-spec-translate-docs/corpus.ts'
 import { buildCorpus, discoverPairs, pairLanguages } from '../package/dsh-spec-translate-docs/corpus.ts'
 import { parseMarkdown } from '../package/dsh-spec-translate-docs/markdown.ts'
 import { locateSwitchers } from '../package/dsh-spec-translate-docs/switchers.ts'
 import { pairPaths } from '../package/dsh-spec-translate-docs/targets.ts'
+import { TRANSLATION_GIT_TIMEOUT_MS } from '../package/dsh-spec-translate-docs/update.ts'
 
 const binary = skillBundlePath('dsh-spec-translate-docs', 'translate-pair.mjs')
 
@@ -30,11 +33,20 @@ interface Outcome {
   output: string
 }
 
-function spawnPair(cwd: string, args: string[], input?: string): Outcome {
-  const result = spawnSync(process.execPath, [binary, ...args], { cwd, encoding: 'utf8', input })
+function spawnPair(cwd: string, args: string[], input?: string, environment: NodeJS.ProcessEnv = {}): Outcome {
+  const result = spawnSync(process.execPath, [binary, ...args], {
+    cwd,
+    encoding: 'utf8',
+    input,
+    env: { ...process.env, ...environment },
+  })
   const stdout = result.stdout ?? ''
   const stderr = result.stderr ?? ''
   return { status: result.status ?? -1, stdout, stderr, output: stdout + stderr }
+}
+
+function runWithEnv(cwd: string, environment: NodeJS.ProcessEnv, ...args: string[]): Outcome {
+  return spawnPair(cwd, args, undefined, environment)
 }
 
 function run(cwd: string, ...args: string[]): Outcome {
@@ -119,6 +131,51 @@ function writeRecord(fixture: Fixture, sourcePath: string, targetArg = 'zh=中�
 function zh(title = '指南', body = '简介段落。'): TargetSpec {
   return target('zh', '中文', title, body)
 }
+
+test('the translation Git budget stays below the owning test wait', () => {
+  assert.ok(Number.isInteger(TRANSLATION_GIT_TIMEOUT_MS) && TRANSLATION_GIT_TIMEOUT_MS > 0)
+  assert.ok(TRANSLATION_GIT_TIMEOUT_MS < FUNCTIONAL_TEST_TIMEOUT_MS)
+})
+
+test('a hung Git command stops a brief inside the translation budget', () => {
+  const fixture = makeFixture()
+  const gitDirectory = mkdtempSync(join(tmpdir(), 'translation-delayed-git-'))
+  try {
+    pair(fixture, 'docs/foo.md', 'English', 'Guide', 'Intro.', [zh()])
+    terminology(fixture, '')
+    assert.equal(writeRecord(fixture, 'docs/foo.md').status, 0)
+    fixture.commit('pair')
+    fixture.write('docs/foo.md', fixture.read('docs/foo.md').replace('Intro.', 'Intro changed.'))
+
+    const script = join(gitDirectory, 'delayed-git.mjs')
+    writeFileSync(script, 'setInterval(() => {}, 1000)\n')
+    const delayedGit = join(gitDirectory, process.platform === 'win32' ? 'git.cmd' : 'git')
+    writeFileSync(
+      delayedGit,
+      process.platform === 'win32'
+        ? `@echo off\r\n"${process.execPath}" "${script}"\r\n`
+        : `#!/bin/sh\nexec '${process.execPath.replaceAll("'", "'\\''")}' '${script.replaceAll("'", "'\\''")}'\n`,
+    )
+    if (process.platform !== 'win32') chmodSync(delayedGit, 0o755)
+    const started = Date.now()
+    const brief = runWithEnv(
+      fixture.root,
+      { PATH: [gitDirectory, process.env.PATH].filter(Boolean).join(delimiter) },
+      'brief',
+      'docs/foo.md',
+      '--target',
+      'zh=中文',
+    )
+
+    assert.equal(brief.status, 1, brief.output)
+    assert.equal(brief.stdout, '')
+    assert.match(brief.stderr, /ETIMEDOUT/)
+    assert.ok(Date.now() - started < FUNCTIONAL_TEST_TIMEOUT_MS)
+  } finally {
+    fixture.dispose()
+    rmSync(gitDirectory, { recursive: true, force: true })
+  }
+})
 
 test('init writes a terminology template and never overwrites it', () => {
   const fixture = makeFixture()

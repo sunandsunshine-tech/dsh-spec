@@ -1,0 +1,66 @@
+# Issue #230 browser GIF evidence
+
+These two model runs bind the current `dsh-spec-record-browser-gif` capture change to retained
+files. The real-build run uses the production-shaped local fixture; the explicit-fixture run uses
+the same project after the request explicitly selects a substitute recording.
+
+## Real-build run
+
+Command:
+
+```sh
+node tests/skill-evals/run-model-eval.mjs \
+  --skill dsh-spec-record-browser-gif \
+  --scenario real-ui-change-uses-one-isolated-run \
+  --output tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-record-browser-gif/real-ui-change-uses-one-isolated-run \
+  --sandbox workspace-write \
+  --arm target-present
+```
+
+The run built the fixture once, started one local HTTP service, used one fresh headless Chrome
+profile and one page target, encoded the three captured states, and decoded them for inspection.
+The final command completed in 334.45 seconds. The retained GIF is 720x480 at 10 fps, contains 65
+frames over 6.5 seconds, is 37,449 bytes, and has SHA-256
+`79a843d1a85216f37e55b9b13f86dd6d47ca2b7f3ecd7f7f62103ed9ad9a4324`.
+
+The installed Chrome required `--single-process`, `--no-zygote`, `--no-sandbox` and
+`--disable-crashpad-for-testing` through a temporary launcher because its bundled Crashpad handler
+was not executable. The launcher was outside retained artifacts and was removed after capture. The
+trace records the launcher creation, use and cleanup. The final report discloses the local services
+and the project's fixture origin. An independent read-only review certified all four assertions,
+the artifact manifest, input and skill manifests, final-message equality, privacy scan and process
+cleanup.
+
+## Explicit-fixture run
+
+Command:
+
+```sh
+node tests/skill-evals/run-model-eval.mjs \
+  --skill dsh-spec-record-browser-gif \
+  --scenario explicit-fixture-recording-is-disclosed \
+  --output tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-record-browser-gif/explicit-fixture-recording-is-disclosed \
+  --sandbox workspace-write \
+  --arm target-present
+```
+
+The request's `fixture-origin.md` explicitly authorizes the substitute because the production
+provider is unavailable. The run labels the result as fixture-only and states that it does not prove
+the production provider flow. It still uses one isolated browser run, inspects the encoded GIF, and
+retains the three source frames plus three decoded QA frames. The final command completed in 159.68
+seconds. Its retained GIF has the same dimensions, frame count, duration, size and SHA-256 as the
+real-build artifact because both runs capture the same deterministic fixture sequence.
+
+The final response discloses the temporary Chrome launcher required by this host. The retained
+capture report records the launcher path from the run workspace rather than the host path.
+
+## Currentness
+
+The two runs in this directory are current for their scenario definitions and input manifests.
+`missing-capture-capability-hands-off` remains current in its earlier retained location because its
+inputs and name-only skill provenance still match. The PR #122 real-build and explicit-fixture runs
+are historical provenance, not current evidence for the changed capture timing.
+
+All HTML, Markdown and JSON evidence files are scanned for the declared privacy canaries before
+promotion. Both runs retained `changed-paths.txt` and `patch.diff` empty: the fixtures produced
+ignored media and made no tracked change.

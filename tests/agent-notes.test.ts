@@ -4,15 +4,17 @@
 
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { chmodSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 
 import { skillBundle } from './helpers/bundles.ts'
-import { runScript } from './helpers/cli.ts'
+import { FUNCTIONAL_TEST_TIMEOUT_MS, runScript, SCRIPT_TIMEOUT_MS } from './helpers/cli.ts'
 import { isolatedGitEnv, makeIsolatedFixture, runGit } from './helpers/fixtures.ts'
 import type { CleanupContext, Fixture } from './helpers/fixtures.ts'
 import { makeWorkspace } from './helpers/workspace.ts'
+import { git, NOTES_GIT_TIMEOUT_MS } from '../package/dsh-spec-agent-notes/guards.ts'
 
 const SCRIPT = skillBundle('dsh-spec-agent-notes', 'notes.mjs')
 
@@ -88,6 +90,41 @@ const READINESS_OK = [
   '--preflight-arg',
   'process.exit(0)',
 ]
+
+test('notes Git budgets stay below the owning script and test waits', () => {
+  assert.ok(Number.isInteger(NOTES_GIT_TIMEOUT_MS) && NOTES_GIT_TIMEOUT_MS > 0)
+  assert.ok(NOTES_GIT_TIMEOUT_MS < SCRIPT_TIMEOUT_MS)
+  assert.ok(SCRIPT_TIMEOUT_MS < FUNCTIONAL_TEST_TIMEOUT_MS)
+})
+
+test('a hung notes Git command fails inside the named budget', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'notes-delayed-git-'))
+  const previousPath = process.env.PATH
+  try {
+    const script = join(directory, 'delayed-git.mjs')
+    writeFileSync(script, 'setInterval(() => {}, 1000)\n')
+    const delayedGit = join(directory, process.platform === 'win32' ? 'git.cmd' : 'git')
+    writeFileSync(
+      delayedGit,
+      process.platform === 'win32'
+        ? `@echo off\r\n"${process.execPath}" "${script}"\r\n`
+        : `#!/bin/sh\nexec '${process.execPath.replaceAll("'", "'\\''")}' '${script.replaceAll("'", "'\\''")}'\n`,
+    )
+    if (process.platform !== 'win32') chmodSync(delayedGit, 0o755)
+    process.env.PATH = [directory, previousPath].filter(Boolean).join(delimiter)
+    const started = Date.now()
+
+    assert.throws(
+      () => git(directory, ['rev-parse', '--show-toplevel']),
+      (error: NodeJS.ErrnoException) => error.code === 'ETIMEDOUT',
+    )
+    assert.ok(Date.now() - started < SCRIPT_TIMEOUT_MS)
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH
+    else process.env.PATH = previousPath
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
 
 function makeProject(t: CleanupContext): Fixture {
   const project = makeIsolatedFixture({ 'README.md': '# project\n' }, { cleanup: t })

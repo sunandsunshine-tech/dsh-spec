@@ -16,10 +16,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test, type TestContext } from 'node:test'
+import { waitForProcessGone } from './helpers/capture-browser-fixture.ts'
 import { REPO_ROOT } from './helpers/fixtures.ts'
 
 const FIXTURE = join(REPO_ROOT, 'tests/skill-evals/dsh-spec-record-browser-gif/evals/files/shared-gif-project')
 const FAKE_CHROME = join(REPO_ROOT, 'tests/helpers/fake-cdp-chrome.mjs')
+const CAPTURE_FIXTURE_BUILD_TIMEOUT_MS = 5_000
+const CAPTURE_FIXTURE_RUN_TIMEOUT_MS = 8_000
+const CAPTURE_FIXTURE_STOP_TIMEOUT_MS = 2_000
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`
@@ -34,23 +38,67 @@ function prepareFixture(t: TestContext): {
   childPidFile: string
 } {
   const root = mkdtempSync(join(tmpdir(), 'browser-gif-capture-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const profiles = join(root, 'profiles')
+  const chrome = join(root, 'fake-chrome')
+  const events = join(root, 'cdp-events.jsonl')
+  const browserPidFile = join(root, 'browser.pid')
+  const childPidFile = join(root, 'browser-child.pid')
+
+  function readPid(path: string): number | undefined {
+    if (!existsSync(path)) return undefined
+    const pid = Number(readFileSync(path, 'utf8'))
+    return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined
+  }
+
+  function terminateRecordedProcess(path: string): number | undefined {
+    const pid = readPid(path)
+    if (pid === undefined) return undefined
+    if (process.platform !== 'win32') {
+      try {
+        process.kill(-pid, 'SIGKILL')
+      } catch {
+        // The process may have exited between reading its PID and signalling its group.
+      }
+    }
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch {
+      // The process may have exited between reading its PID and signalling it.
+    }
+    return pid
+  }
+
+  t.after(async () => {
+    const childPid = terminateRecordedProcess(childPidFile)
+    const browserPid = terminateRecordedProcess(browserPidFile)
+    const childGone = await waitForProcessGone(childPid, CAPTURE_FIXTURE_STOP_TIMEOUT_MS)
+    const browserGone = await waitForProcessGone(browserPid, CAPTURE_FIXTURE_STOP_TIMEOUT_MS)
+    if (childGone && browserGone) {
+      rmSync(root, { recursive: true, force: true })
+    }
+    assert.equal(childGone, true, `browser descendant ${String(childPid)} still exists; retained ${root}`)
+    assert.equal(browserGone, true, `browser process ${String(browserPid)} still exists; retained ${root}`)
+  })
+
   cpSync(FIXTURE, root, { recursive: true })
-  const build = spawnSync(process.execPath, ['build.mjs'], { cwd: root, encoding: 'utf8' })
+  const build = spawnSync(process.execPath, ['build.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: CAPTURE_FIXTURE_BUILD_TIMEOUT_MS,
+  })
+  assert.equal(build.error, undefined, build.error?.message)
   assert.equal(build.status, 0, (build.stdout ?? '') + (build.stderr ?? ''))
 
-  const profiles = join(root, 'profiles')
   mkdirSync(profiles)
-  const chrome = join(root, 'fake-chrome')
   writeFileSync(chrome, `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(FAKE_CHROME)} "$@"\n`)
   chmodSync(chrome, 0o755)
   return {
     root,
     profiles,
     chrome,
-    events: join(root, 'cdp-events.jsonl'),
-    browserPidFile: join(root, 'browser.pid'),
-    childPidFile: join(root, 'browser-child.pid'),
+    events,
+    browserPidFile,
+    childPidFile,
   }
 }
 
@@ -82,7 +130,7 @@ function runCapture(
       ...environment,
     },
     encoding: 'utf8',
-    timeout: 8_000,
+    timeout: CAPTURE_FIXTURE_RUN_TIMEOUT_MS,
   })
   assert.equal(result.error, undefined, result.error?.message)
   return { result, elapsedMs: Date.now() - started }

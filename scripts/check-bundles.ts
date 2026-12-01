@@ -8,11 +8,13 @@
 // output         one line per mismatch, then a summary
 // exit           0 every bundle matches · 1 a bundle differs, is missing or is extra · 2 usage error
 
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runCommandSync } from './command.ts'
+
+export const BUNDLE_BUILD_TIMEOUT_MS = 120_000
 
 const USAGE = `usage: check-bundles.ts [--help]
 
@@ -86,14 +88,18 @@ function main(): void {
   const temp = mkdtempSync(join(tmpdir(), 'dsh-spec-bundles-'))
   let exitCode = 0
   try {
-    const build = spawnSync(process.execPath, [join(repoRoot, 'scripts/build-skills.ts')], {
+    const build = runCommandSync({
+      boundary: 'bundle-build',
+      command: process.execPath,
+      args: [join(repoRoot, 'scripts/build-skills.ts')],
       cwd: repoRoot,
       env: { ...process.env, SKILL_OUT_ROOT: temp },
-      encoding: 'utf8',
+      timeoutMs: BUNDLE_BUILD_TIMEOUT_MS,
+      displayCommand: 'node scripts/build-skills.ts',
     })
     if (build.status !== 0) {
-      process.stdout.write(build.stdout ?? '')
-      process.stderr.write(build.stderr ?? '')
+      process.stdout.write(build.stdout)
+      process.stderr.write(build.stderr)
       exitCode = build.status ?? 1
     } else {
       const result = compareBundles(repoRoot, temp)

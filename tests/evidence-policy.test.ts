@@ -1125,6 +1125,7 @@ test('retained root and directory inspection errors redact canary-bearing paths'
   }
   const canary = 'PRIVACY_CANARY_7f6c1d'
   const privateParent = mkdtempSync(join(tmpdir(), 'evidence-permission-paths-'))
+  t.after(() => rmSync(privateParent, { recursive: true, force: true }))
   const inaccessibleParent = join(privateParent, `${canary}-parent`)
   const unavailableRoot = join(inaccessibleParent, 'run')
   const unreadableRoot = join(privateParent, `${canary}-root`)

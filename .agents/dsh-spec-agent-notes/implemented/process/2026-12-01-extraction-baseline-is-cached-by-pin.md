@@ -46,7 +46,7 @@ The cache is built in a unique staging directory and published by rename only af
 
 The repository-shape provenance check reads Git objects from the cache instead of requiring a checked-out submodule. It also asserts that the root notice's tag and commit name the same pin as the gitlink. The functional suite remains offline; a missing cache produces an instruction to run the explicit sync command.
 
-`.gitmodules` marks the submodule `shallow = true` as a fallback for callers that bypass the cache and run the standard Git command directly. The checks workflow continues to fetch full superproject history for DCO and Agent Notes, disables recursive submodule checkout, and runs the baseline sync before the functional suite.
+`.gitmodules` marks the submodule `shallow = true` as a fallback for callers that bypass the cache and run the standard Git command directly. During the required-context transition, the `checks` workflow fetches full superproject history for Agent Notes and its compatibility DCO, while the `metadata` workflow does so for DCO; both disable recursive submodule checkout. The `checks` workflow runs baseline sync before the functional suite.
 
 Repository standing instructions and contributor guidance require the sync before `pnpm test`, allow checkout only for tasks that need the upstream tree, and omit recursive update from the normal workflow. Existing worktree-local submodule stores remain owned by Git's worktree-local submodule mechanism; [the baseline cache cleanup decision](2026-12-01-baseline-cleanup-removes-unborrowed-caches.md) explicitly leaves them outside its cache-only boundary.
 

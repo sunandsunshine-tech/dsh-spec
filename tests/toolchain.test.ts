@@ -87,12 +87,8 @@ test('the development gate checks the minimum and primary Node lines', () => {
   assert.ok(
     workflow.jobs.test.steps.some((step) => step.run === 'pnpm run check:static' && step.if === "matrix.node == '26'"),
   )
-  assert.match(
-    workflow.jobs.checks.name ?? '',
-    /\|\| 'checks-metadata-edit'/,
-    'metadata-only runs must not publish the required checks context',
-  )
-  assert.deepEqual(workflow.jobs.checks.needs, ['test', 'media'])
+  assert.equal(workflow.jobs.checks.name, 'checks')
+  assert.deepEqual(workflow.jobs.checks.needs, ['test', 'media', 'dco'])
 
   const vendored = parse(readFileSync(join(REPO_ROOT, '.github/workflows/vendored.yml'), 'utf8')) as {
     jobs: { submit: { 'timeout-minutes'?: number; steps: { with?: Record<string, string> }[] } }

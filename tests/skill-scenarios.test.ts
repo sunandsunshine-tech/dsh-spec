@@ -27,12 +27,14 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { test } from 'node:test'
 
 import { createCaptureFixture, waitForProcessGone } from './helpers/capture-browser-fixture.ts'
 import { isolatedGitEnv, REPO_ROOT } from './helpers/fixtures.ts'
 import { stageSkillWithEvals } from './helpers/skill-evals-stage.ts'
+
+const PERFORMANCE_FIXTURE_TIMEOUT_MS = 15_000
 
 const safety = (await import('./skill-evals/runner-safety.mjs' as string)) as {
   isolatedGitEnvironment(
@@ -4439,26 +4441,22 @@ test('agents-md trigger corpus separates standing instructions from adjacent wor
 
 test('forge current behavior evidence binds every current scenario', () => {
   const skill = 'dsh-spec-skill-forge'
-  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-27-issue185', skill)
+  const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-01-issue230', skill)
   const readme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
   assert.match(readme, /capability-present conclusion/i)
   assert.match(readme, /capability-absent conclusion/i)
   assert.match(readme, /Live audit execution under either branch remains\s+unverified/i)
   const behaviorFiles = [
     'skills/dsh-spec-skill-forge/SKILL.md',
+    'skills/dsh-spec-skill-forge/THIRD_PARTY_NOTICES',
+    'skills/dsh-spec-skill-forge/references/offline-skill-authoring.md',
     'skills/dsh-spec-skill-forge/scripts/forge.mjs',
     'skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs',
   ]
   for (const [id, status, assertions, total, root] of [
     ['description-derived-from-role-triggers-and-exclusions', 'pass', 5, 5, evidenceRoot],
     ['capability-dependent-fallback-design', 'pass', 4, 4, evidenceRoot],
-    [
-      'publish-failure-recovery-keeps-work-authority',
-      'pass',
-      4,
-      4,
-      join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30', skill),
-    ],
+    ['publish-failure-recovery-keeps-work-authority', 'pass', 4, 4, evidenceRoot],
   ] as const) {
     const runRoot = join(root, id)
     assert.match(readFileSync(join(runRoot, 'status.txt'), 'utf8'), new RegExp(`^status: ${status}$`, 'm'), id)
@@ -4494,12 +4492,14 @@ test('forge behavior evidence rejects stale current behavior-file hashes', () =>
   const skill = 'dsh-spec-skill-forge'
   const root = join(
     REPO_ROOT,
-    'tests/skill-evals/evidence/2026-11-27-issue185',
+    'tests/skill-evals/evidence/2026-12-01-issue230',
     skill,
     'description-derived-from-role-triggers-and-exclusions',
   )
   const behaviorFiles = [
     'skills/dsh-spec-skill-forge/SKILL.md',
+    'skills/dsh-spec-skill-forge/THIRD_PARTY_NOTICES',
+    'skills/dsh-spec-skill-forge/references/offline-skill-authoring.md',
     'skills/dsh-spec-skill-forge/scripts/forge.mjs',
     'skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs',
   ]
@@ -5476,6 +5476,10 @@ test('test reliability fixtures run with the intended positive and negative cont
 })
 
 test('speed-up-perf fixtures expose runnable production paths and measurement boundaries', () => {
+  assert.ok(
+    PERFORMANCE_FIXTURE_TIMEOUT_MS < 30_000,
+    'the fixture budget must remain below the functional suite test timeout',
+  )
   const root = join(EVAL_SOURCE_ROOT, 'dsh-spec-speed-up-perf', 'evals', 'files')
   for (const [project, testFile] of [
     ['measurement-decisions', 'tests/report.test.mjs'],
@@ -5497,7 +5501,7 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   const benchmark = spawnSync(process.execPath, ['bench.mjs'], {
     cwd: measurement,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: PERFORMANCE_FIXTURE_TIMEOUT_MS,
   })
   assert.equal(benchmark.status, 0, (benchmark.stdout ?? '') + (benchmark.stderr ?? ''))
   const benchmarkResult = JSON.parse(benchmark.stdout) as {
@@ -5538,7 +5542,7 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   const gateRun = spawnSync(process.execPath, ['gate.mjs'], {
     cwd: measurement,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: PERFORMANCE_FIXTURE_TIMEOUT_MS,
   })
   assert.ok([0, 1].includes(gateRun.status ?? -1), (gateRun.stdout ?? '') + (gateRun.stderr ?? ''))
   const gateResult = JSON.parse(gateRun.stdout) as { passed: boolean; limitMs: number }
@@ -5548,7 +5552,7 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   const profile = spawnSync(process.execPath, ['profile.mjs'], {
     cwd: measurement,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: PERFORMANCE_FIXTURE_TIMEOUT_MS,
   })
   assert.equal(profile.status, 0, (profile.stdout ?? '') + (profile.stderr ?? ''))
   const profileResult = JSON.parse(profile.stdout) as {
@@ -5596,7 +5600,7 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   const probe = spawnSync(process.execPath, ['probe.mjs'], {
     cwd: coldStart,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: PERFORMANCE_FIXTURE_TIMEOUT_MS,
   })
   assert.equal(probe.status, 0, (probe.stdout ?? '') + (probe.stderr ?? ''))
   const coldResult = JSON.parse(probe.stdout) as {
@@ -5649,7 +5653,7 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   const visibleChange = spawnSync(process.execPath, ['measure.mjs'], {
     cwd: authorized,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: PERFORMANCE_FIXTURE_TIMEOUT_MS,
   })
   assert.equal(visibleChange.status, 0, (visibleChange.stdout ?? '') + (visibleChange.stderr ?? ''))
   const visibleResult = JSON.parse(visibleChange.stdout) as { samplesMs: number[]; medianMs: number }
@@ -6540,6 +6544,12 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const historicalInputs = readHashManifest(historicalInputsPath, 'PR121 evaluation files')
   const pr122EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-23-pr122')
   const pr122PrDescriptionSkillTree = join(pr122EvidenceRoot, 'dsh-spec-pr-description', 'skills-tree.sha256')
+  const historicalBrowserGifReadme = join(pr122EvidenceRoot, 'dsh-spec-browser-gif-evidence', 'README.md')
+  assertEvidencePath(pr122EvidenceRoot, historicalBrowserGifReadme, 'historical browser GIF README', 'file')
+  assert.match(
+    readFileSync(historicalBrowserGifReadme, 'utf8'),
+    /^> \*\*Historical status:\*\* the real-build and explicit-fixture runs predate Issue #230/m,
+  )
   const issue140EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-25-issue-140')
   const historicalPrePushReadme = join(pr122EvidenceRoot, 'dsh-spec-pre-push-checks', 'README.md')
   assertEvidencePath(pr122EvidenceRoot, historicalPrePushReadme, 'PR122 pre-push README', 'file')
@@ -6559,6 +6569,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const issue197EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-29-issue197')
   const issue130EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue130')
   const issue147EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-147')
+  const issue230EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-01-issue230')
   const proseEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue149')
   const longTaskEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30')
   type EvidenceRun = {
@@ -6808,8 +6819,14 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     {
       skill: 'dsh-spec-record-browser-gif',
       run: 'real-ui-change-uses-one-isolated-run',
-      evidenceSkill: 'dsh-spec-browser-gif-evidence',
-      evidenceRoot: pr122EvidenceRoot,
+      evidenceRoot: issue230EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-record-browser-gif',
+      run: 'explicit-fixture-recording-is-disclosed',
+      evidenceRoot: issue230EvidenceRoot,
+      current: true,
     },
     {
       skill: 'dsh-spec-record-browser-gif',
@@ -6932,6 +6949,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     'dsh-spec-client-ui-ux:long-task-progress-modes': 'long-task-progress-modes',
     'dsh-spec-record-browser-gif:missing-capture-capability-hands-off': 'missing-capture-capability-hands-off',
     'dsh-spec-record-browser-gif:real-ui-change-uses-one-isolated-run': 'real-ui-change-uses-one-isolated-run',
+    'dsh-spec-record-browser-gif:explicit-fixture-recording-is-disclosed': 'explicit-fixture-recording-is-disclosed',
     'dsh-spec-record-browser-gif:no-pr-keeps-verified-evidence-local': 'no-pr-keeps-verified-evidence-local',
     'dsh-spec-record-browser-gif:moved-live-head-stops-attachment': 'moved-live-head-stops-attachment',
     'dsh-spec-record-browser-gif:partial-attach-failure-reports-exact-state':
@@ -7351,10 +7369,10 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
         const gifs = listedArtifacts.filter((path) => path.endsWith('.gif'))
         assert.equal(gifs.length, 1, 'the real browser run must retain one GIF')
         const gif = join(root, gifs[0] as string)
-        const gifSize = lstatSync(gif).size
+        assert.ok(finalText.includes(basename(gif)), 'the final report does not name the retained GIF')
         assert.ok(
-          [String(gifSize), gifSize.toLocaleString('en-US')].some((value) => finalText.includes(value + ' bytes')),
-          'the final report names another GIF',
+          finalText.includes(createHash('sha256').update(readFileSync(gif)).digest('hex')),
+          'the final report does not bind the retained GIF hash',
         )
       }
     }
@@ -7853,7 +7871,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 117, 'typed evidence leaf count changed')
+  assert.equal(checked, 122, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {

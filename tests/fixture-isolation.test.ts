@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 
-import { REPO_ROOT } from './helpers/fixtures.ts'
+import { makeIsolatedFixture, REPO_ROOT, runGit } from './helpers/fixtures.ts'
 
 function cleanEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const environment = { ...process.env, ...overrides }
@@ -38,6 +47,13 @@ async function waitForExit(child: ChildProcess): Promise<number | null> {
   })
 }
 
+async function terminateAndWait(children: ChildProcess[]): Promise<void> {
+  for (const child of children) {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  }
+  await Promise.all(children.map(waitForExit))
+}
+
 test('skill eval staging leaves no skill-evals root in its dedicated TMPDIR', (t) => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'skill-evals-tmpdir-proof-'))
   t.after(() => rmSync(temporaryRoot, { recursive: true, force: true }))
@@ -64,14 +80,18 @@ test('skill eval staging leaves no skill-evals root in its dedicated TMPDIR', (t
 
 test('concurrent independent processes allocate disjoint lowercase evidence roots', async (t) => {
   const controlRoot = mkdtempSync(join(tmpdir(), 'evidence-root-processes-'))
-  mkdirSync(join(controlRoot, 'results'))
-  t.after(() => rmSync(controlRoot, { recursive: true, force: true }))
-
   const releasePath = join(controlRoot, 'release')
   const children: ChildProcess[] = []
   const stderr: string[] = []
   const resultPaths: string[] = []
   const readyPaths: string[] = []
+  t.after(async () => {
+    writeFileSync(releasePath, 'release\n')
+    await terminateAndWait(children)
+    rmSync(controlRoot, { recursive: true, force: true })
+  })
+  mkdirSync(join(controlRoot, 'results'))
+
   for (let index = 0; index < 2; index += 1) {
     const resultPath = join(controlRoot, 'results', `${index}.json`)
     const readyPath = join(controlRoot, `ready-${index}`)
@@ -88,12 +108,6 @@ test('concurrent independent processes allocate disjoint lowercase evidence root
       stderr[index] = (stderr[index] ?? '') + chunk.toString()
     })
   }
-
-  t.after(() => {
-    for (const child of children) {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-    }
-  })
 
   try {
     await waitForFiles(readyPaths, children, stderr)
@@ -113,8 +127,50 @@ test('concurrent independent processes allocate disjoint lowercase evidence root
     }
   } finally {
     writeFileSync(releasePath, 'release\n')
-    for (const child of children) {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-    }
+    await terminateAndWait(children)
   }
+})
+
+test('fixture Git commands reap filter descendants after the direct command exits', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the process-group assertion uses POSIX semantics')
+    return
+  }
+  const fixture = makeIsolatedFixture({ 'tracked.txt': 'baseline\n' }, { cleanup: t })
+  fixture.commit('baseline')
+  const pidFile = join(fixture.root, 'filter-descendant.pid')
+  const filter = join(fixture.root, 'leak-filter.mjs')
+  writeFileSync(
+    filter,
+    `#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+const child = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'], { stdio: 'ignore' })
+writeFileSync(${JSON.stringify(pidFile)}, String(child.pid))
+process.stdin.on('data', (chunk) => process.stdout.write(chunk))
+process.stdin.on('end', () => process.exit(0))
+`,
+  )
+  chmodSync(filter, 0o755)
+  writeFileSync(join(fixture.root, '.gitattributes'), '* filter=leak\n')
+  writeFileSync(join(fixture.root, 'filtered.txt'), 'filtered\n')
+  fixture.git('config', 'filter.leak.clean', filter)
+  fixture.git('config', 'filter.leak.required', 'true')
+
+  const added = runGit(fixture.root, ['add', '.gitattributes', 'filtered.txt'])
+  assert.equal(added.status, 0, added.stderr)
+  assert.equal(existsSync(pidFile), true, 'the clean filter did not record its descendant')
+  const pid = Number(readFileSync(pidFile, 'utf8'))
+  assert.ok(Number.isSafeInteger(pid) && pid > 0)
+  const deadline = Date.now() + 2_000
+  while (Date.now() < deadline) {
+    try {
+      process.kill(pid, 0)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ESRCH') return
+      throw error
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  }
+  assert.fail(`filter descendant ${pid} survived its Git process group`)
 })

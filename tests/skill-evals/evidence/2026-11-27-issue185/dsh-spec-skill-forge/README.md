@@ -1,4 +1,8 @@
-# Current skill-forge behavior evidence
+# Historical skill-forge behavior evidence
+
+> **Historical status:** these runs predate the Issue #230 skill-forge bundle
+> changes. Current behavior evidence is under
+> `tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-skill-forge/`.
 
 All three current behavior scenarios ran against the same final
 `dsh-spec-skill-forge` skill through `tests/skill-evals/run-model-eval.mjs`.

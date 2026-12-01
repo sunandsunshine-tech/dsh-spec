@@ -31,6 +31,7 @@ The report is JSON on stdout; diagnostics go to stderr.
 
 const FORMAT_VERSION = 1
 const MAX_GIT_OUTPUT = 64 * 1024 * 1024
+export const CHANGE_SCOPE_GIT_TIMEOUT_MS = 5_000
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true })
 
 interface ChangeScopeReport {
@@ -86,6 +87,7 @@ function executeGitBytes(cwd: string, args: string[]): GitBytesCommandResult {
   const result = spawnSync('git', ['-C', cwd, '-c', 'core.fsmonitor=false', ...args], {
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LANG: 'C', LC_ALL: 'C' },
     maxBuffer: MAX_GIT_OUTPUT,
+    timeout: CHANGE_SCOPE_GIT_TIMEOUT_MS,
   })
   return {
     status: result.status,

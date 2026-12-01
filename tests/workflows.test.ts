@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -51,20 +52,18 @@ interface EventPayload {
   event_name: string
   event: {
     action?: string
-    changes?: { base?: unknown; title?: unknown; body?: unknown }
+    after?: string
+    pull_request?: { number?: number }
   }
 }
 
 const PULL_REQUEST_TYPES = ['opened', 'synchronize', 'reopened', 'edited']
-const CODE_GATE_EXPRESSION =
-  "github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null"
-const CODE_GATE = `\${{ ${CODE_GATE_EXPRESSION} }}`
-const CONCURRENCY_GROUP =
+const METADATA_CONCURRENCY_GROUP =
+  "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
+const CHECKS_CONCURRENCY_GROUP =
   "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
 const CANCEL_METADATA_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
-const CANCEL_CHECK_PULL_REQUEST =
-  "${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) }}"
-const AGGREGATE_NAME = `\${{ (${CODE_GATE_EXPRESSION}) && 'checks' || 'checks-metadata-edit' }}`
+const CANCEL_CHECK_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
 
 function readWorkflow(file: string): Workflow {
   return parse(readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')) as Workflow
@@ -88,22 +87,11 @@ function runSteps(workflow: Workflow, needle: string): WorkflowStep[] {
   )
 }
 
-function isMetadataOnlyEdit(payload: EventPayload): boolean {
-  return (
-    payload.event_name === 'pull_request' && payload.event.action === 'edited' && payload.event.changes?.base == null
-  )
-}
-
-function codeGateRuns(payload: EventPayload): boolean {
-  return !isMetadataOnlyEdit(payload)
-}
-
-function checksCancelInProgress(payload: EventPayload): boolean {
-  return payload.event_name === 'pull_request' && !isMetadataOnlyEdit(payload)
-}
-
-function aggregateName(payload: EventPayload): string {
-  return codeGateRuns(payload) ? 'checks' : 'checks-metadata-edit'
+function checksConcurrencyGroup(payload: EventPayload): string {
+  if (payload.event_name === 'pull_request') {
+    return `checks-pr-${payload.event.pull_request?.number}`
+  }
+  return `checks-main-${payload.event.after}`
 }
 
 test('metadata and code evidence have separate pull-request and main triggers', () => {
@@ -123,47 +111,32 @@ test('metadata and code evidence have separate pull-request and main triggers', 
 })
 
 test('pull-request concurrency is per PR and main concurrency is per non-cancelable SHA', () => {
-  for (const file of ['metadata.yml', 'checks.yml']) {
-    const workflow = readWorkflow(file)
-
-    assert.equal(workflow.concurrency?.group, CONCURRENCY_GROUP)
-  }
-  assert.equal(readWorkflow('metadata.yml').concurrency?.['cancel-in-progress'], CANCEL_METADATA_PULL_REQUEST)
-  assert.equal(readWorkflow('checks.yml').concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
-})
-
-test('metadata-only checks runs queue without cancelling in-flight code evidence', () => {
+  const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
-  assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
 
-  const controls: [string, EventPayload, boolean][] = [
-    ['opened', { event_name: 'pull_request', event: { action: 'opened' } }, true],
-    ['synchronize', { event_name: 'pull_request', event: { action: 'synchronize' } }, true],
-    ['reopened', { event_name: 'pull_request', event: { action: 'reopened' } }, true],
-    [
-      'base retarget',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { base: { sha: 'new-base' } } } },
-      true,
-    ],
-    [
-      'title-only edit',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { title: { from: 'old' } } } },
-      false,
-    ],
-    [
-      'body-only edit',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { body: { from: 'old' } } } },
-      false,
-    ],
-    ['metadata-only edit without a changes object', { event_name: 'pull_request', event: { action: 'edited' } }, false],
-    ['main push', { event_name: 'push', event: {} }, false],
-  ]
-  for (const [name, payload, expected] of controls) {
-    assert.equal(checksCancelInProgress(payload), expected, name)
-  }
+  assert.equal(metadata.concurrency?.group, METADATA_CONCURRENCY_GROUP)
+  assert.equal(metadata.concurrency?.['cancel-in-progress'], CANCEL_METADATA_PULL_REQUEST)
+  assert.equal(checks.concurrency?.group, CHECKS_CONCURRENCY_GROUP)
+  assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
 })
 
-test('the metadata job owns the roster and both exact DCO modes', () => {
+test('all pull-request events rerun the required checks path during the ruleset transition', () => {
+  const checks = readWorkflow('checks.yml')
+  const code = {
+    event_name: 'pull_request',
+    event: { action: 'synchronize', pull_request: { number: 230 } },
+  }
+  const titleEdit = {
+    event_name: 'pull_request',
+    event: { action: 'edited', pull_request: { number: 230 } },
+  }
+  assert.equal(checksConcurrencyGroup(titleEdit), checksConcurrencyGroup(code))
+  assert.equal(readJob(checks, 'test').if, undefined)
+  assert.equal(readJob(checks, 'media').if, undefined)
+  assert.equal(readJob(checks, 'checks').name, 'checks')
+})
+
+test('metadata owns the roster and both exact DCO modes', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
   const job = readJob(metadata, 'metadata')
@@ -172,11 +145,42 @@ test('the metadata job owns the roster and both exact DCO modes', () => {
   assert.equal(job['runs-on'], 'ubuntu-latest')
   assert.equal(job['timeout-minutes'], 5)
   assert.equal(runSteps(metadata, 'node scripts/dco-authorization.ts check').length, 1)
-  assert.equal(runSteps(checks, 'node scripts/dco-authorization.ts check').length, 0)
+  assert.equal(
+    runSteps(checks, 'node scripts/dco-authorization.ts check').length,
+    1,
+    'the compatibility path keeps DCO inside required checks during the ruleset transition',
+  )
 
   const roster = readStep(job, 'the DCO auto-signoff roster')
   assert.equal(roster.run, 'node scripts/dco-authorization.ts check')
   assert.equal(roster.if, undefined)
+
+  const pullRequest = readStep(job, "the pull request's Developer Certificate of Origin")
+  assert.equal(pullRequest.if, "github.event_name == 'pull_request'")
+  assert.equal(pullRequest.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(pullRequest.env?.DCO_PR_TITLE, '${{ github.event.pull_request.title }}')
+  assert.equal(
+    pullRequest.run,
+    'node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"',
+  )
+
+  const main = readStep(job, "the landed squash commit's Developer Certificate of Origin")
+  assert.equal(main.if, "github.event_name == 'push'")
+  assert.equal(main.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(
+    main.run,
+    'node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit',
+  )
+})
+
+test('the compatibility DCO job keeps DCO inside required checks until metadata is required', () => {
+  const checks = readWorkflow('checks.yml')
+  const job = readJob(checks, 'dco')
+
+  assert.equal(job.name, 'dco (compatibility)')
+  assert.equal(job['runs-on'], 'ubuntu-latest')
+  assert.equal(job['timeout-minutes'], 5)
+  assert.equal(runSteps(checks, 'node scripts/dco-authorization.ts check').length, 1)
 
   const pullRequest = readStep(job, "the pull request's Developer Certificate of Origin")
   assert.equal(pullRequest.if, "github.event_name == 'pull_request'")
@@ -267,113 +271,48 @@ test('the media job pins its runner, preflights both binaries and runs after the
   )
 })
 
-test('the code gate runs for real changes and skips title-only edits', () => {
-  const checks = readWorkflow('checks.yml')
-  const testJob = readJob(checks, 'test')
-  const mediaJob = readJob(checks, 'media')
-
-  assert.equal(testJob.if, CODE_GATE)
-  assert.equal(mediaJob.if, CODE_GATE)
-
-  const controls: [string, EventPayload, boolean][] = [
-    ['opened', { event_name: 'pull_request', event: { action: 'opened' } }, true],
-    ['synchronize', { event_name: 'pull_request', event: { action: 'synchronize' } }, true],
-    ['reopened', { event_name: 'pull_request', event: { action: 'reopened' } }, true],
-    [
-      'base retarget',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { base: { sha: 'new-base' } } } },
-      true,
-    ],
-    [
-      'title-only edit',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { title: { from: 'old' } } } },
-      false,
-    ],
-    [
-      'body-only edit',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { body: { from: 'old' } } } },
-      false,
-    ],
-    ['metadata-only edit without a changes object', { event_name: 'pull_request', event: { action: 'edited' } }, false],
-    ['main push', { event_name: 'push', event: {} }, true],
-  ]
-
-  for (const [name, payload, expected] of controls) {
-    assert.equal(codeGateRuns(payload), expected, name)
+test('the checks aggregate requires the complete code, media and transitional DCO path', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the GitHub Actions aggregate step uses bash')
+    return
   }
-})
-
-test('only code/base runs publish checks and metadata-only runs preserve that required context', () => {
-  const checks = readWorkflow('checks.yml')
-  const job = readJob(checks, 'checks')
-
-  assert.equal(job.name, AGGREGATE_NAME)
-
-  const controls: [string, EventPayload, string][] = [
-    ['opened', { event_name: 'pull_request', event: { action: 'opened' } }, 'checks'],
-    ['synchronize', { event_name: 'pull_request', event: { action: 'synchronize' } }, 'checks'],
-    ['reopened', { event_name: 'pull_request', event: { action: 'reopened' } }, 'checks'],
-    [
-      'base retarget',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { base: { sha: 'new-base' } } } },
-      'checks',
-    ],
-    [
-      'title-only edit',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { title: { from: 'old' } } } },
-      'checks-metadata-edit',
-    ],
-    [
-      'body-only edit',
-      { event_name: 'pull_request', event: { action: 'edited', changes: { body: { from: 'old' } } } },
-      'checks-metadata-edit',
-    ],
-    [
-      'metadata-only edit without a changes object',
-      { event_name: 'pull_request', event: { action: 'edited' } },
-      'checks-metadata-edit',
-    ],
-    ['main push', { event_name: 'push', event: {} }, 'checks'],
-  ]
-  for (const [name, payload, expected] of controls) {
-    assert.equal(aggregateName(payload), expected, name)
-  }
-
-  assert.notEqual(aggregateName(controls[4]![1]), 'checks', 'a title-only aggregate cannot replace required checks')
-  assert.notEqual(aggregateName(controls[5]![1]), 'checks', 'a body-only aggregate cannot replace required checks')
-  assert.equal(aggregateName(controls[3]![1]), 'checks', 'a base retarget still publishes required checks')
-})
-
-test('the checks aggregate accepts complete success or skipped code jobs for its named mode', () => {
   const checks = readWorkflow('checks.yml')
   const job = readJob(checks, 'checks')
 
   assert.equal(job.if, 'always()')
-  assert.deepEqual(job.needs, ['test', 'media'])
+  assert.deepEqual(job.needs, ['test', 'media', 'dco'])
   assert.equal(job['runs-on'], 'ubuntu-latest')
   assert.equal(job['timeout-minutes'], 5)
 
-  const aggregate = readStep(job, 'require the code and media evidence')
+  const aggregate = readStep(job, 'require the code, media and transitional DCO evidence')
   assert.equal(aggregate.env?.TEST_RESULT, '${{ needs.test.result }}')
   assert.equal(aggregate.env?.MEDIA_RESULT, '${{ needs.media.result }}')
-  assert.match(aggregate.run ?? '', /\[ "\$TEST_RESULT" = "success" \] && \[ "\$MEDIA_RESULT" = "success" \]/)
-  assert.match(aggregate.run ?? '', /\[ "\$TEST_RESULT" = "skipped" \]/)
-  assert.match(aggregate.run ?? '', /\[ "\$MEDIA_RESULT" = "skipped" \]/)
+  assert.equal(aggregate.env?.DCO_RESULT, '${{ needs.dco.result }}')
+  assert.match(
+    aggregate.run ?? '',
+    /\[ "\$TEST_RESULT" = "success" \] && \[ "\$MEDIA_RESULT" = "success" \] && \[ "\$DCO_RESULT" = "success" \]/,
+  )
 
   type JobResult = 'success' | 'failure' | 'cancelled' | 'skipped'
-  const aggregateSucceeds = (testResult: JobResult, mediaResult: JobResult): boolean =>
-    (testResult === 'success' && mediaResult === 'success') || (testResult === 'skipped' && mediaResult === 'skipped')
 
-  const controls: [string, JobResult, JobResult, boolean][] = [
-    ['complete code path', 'success', 'success', true],
-    ['title-only edit', 'skipped', 'skipped', true],
-    ['code failure with media failure', 'failure', 'failure', false],
-    ['test failure with media skipped', 'failure', 'skipped', false],
-    ['test skipped with media success', 'skipped', 'success', false],
-    ['test success with media skipped', 'success', 'skipped', false],
+  const controls: [string, JobResult, JobResult, JobResult, boolean][] = [
+    ['complete code path', 'success', 'success', 'success', true],
+    ['code failure with media failure', 'failure', 'failure', 'success', false],
+    ['test failure with media skipped', 'failure', 'skipped', 'success', false],
+    ['test cancelled with media skipped', 'cancelled', 'skipped', 'success', false],
+    ['test skipped with media success', 'skipped', 'success', 'success', false],
+    ['test skipped with media cancelled', 'skipped', 'cancelled', 'success', false],
+    ['test success with media skipped', 'success', 'skipped', 'success', false],
+    ['compatibility DCO failure', 'success', 'success', 'failure', false],
+    ['compatibility DCO skipped', 'success', 'success', 'skipped', false],
   ]
-  for (const [name, testResult, mediaResult, expected] of controls) {
-    assert.equal(aggregateSucceeds(testResult, mediaResult), expected, name)
+  for (const [name, testResult, mediaResult, dcoResult, expected] of controls) {
+    const result = spawnSync('bash', ['-e', '-c', aggregate.run ?? ''], {
+      encoding: 'utf8',
+      env: { ...process.env, TEST_RESULT: testResult, MEDIA_RESULT: mediaResult, DCO_RESULT: dcoResult },
+      timeout: 5_000,
+    })
+    assert.equal(result.status === 0, expected, `${name}: ${(result.stdout ?? '') + (result.stderr ?? '')}`)
   }
 })
 

@@ -43,6 +43,8 @@ import {
 } from './pairing-record.ts'
 import type { Language, PairPaths } from './targets.ts'
 
+export const TRANSLATION_GIT_TIMEOUT_MS = 5_000
+
 /** The canonical command label printed in briefings; the skill directory is known to the agent. */
 export const COMMAND = 'node <skill-dir>/scripts/translate-pair.mjs'
 
@@ -66,14 +68,23 @@ function commandFlags(corpus: PairCorpus): string {
 
 /** Run one Git subprocess against the project root, or undefined when Git cannot answer. */
 function tryGit(root: string, args: string[]): string | undefined {
-  const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  const result = spawnSync('git', ['-C', root, ...args], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+    timeout: TRANSLATION_GIT_TIMEOUT_MS,
+  })
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') throw result.error
   if (result.error !== undefined || result.status !== 0) return undefined
   return result.stdout ?? ''
 }
 
 /** Run one Git subprocess that must succeed. */
 function git(root: string, args: string[], allowedExitCodes: number[] = [0]): string {
-  const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  const result = spawnSync('git', ['-C', root, ...args], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+    timeout: TRANSLATION_GIT_TIMEOUT_MS,
+  })
   if (result.error) throw result.error
   if (!allowedExitCodes.includes(result.status ?? -1)) {
     throw new Error('git ' + args.join(' ') + ' failed: ' + (result.stderr ?? ''))

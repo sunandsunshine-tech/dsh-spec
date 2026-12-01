@@ -20,16 +20,26 @@ import {
 } from '../package/dsh-spec-record-browser-gif/encode-browser-gif.ts'
 
 const ENCODER = skillBundle('dsh-spec-record-browser-gif', 'encode-browser-gif.mjs')
+const MEDIA_FIXTURE_COMMAND_TIMEOUT_MS = 10_000
 
 function requireMediaTools(): void {
   for (const tool of ['ffmpeg', 'ffprobe']) {
-    const result = spawnSync(tool, ['-version'], { encoding: 'utf8' })
+    const result = spawnSync(tool, ['-version'], {
+      encoding: 'utf8',
+      timeout: MEDIA_PREFLIGHT_TIMEOUT_MS,
+    })
+    assert.equal(result.error, undefined, `${tool} preflight failed: ${result.error?.message ?? result.stderr}`)
     assert.equal(result.status, 0, `${tool} is required for pnpm run test:browser-gif`)
   }
 }
 
 function run(command: string, args: string[], cwd: string): Buffer {
-  const result = spawnSync(command, args, { cwd, encoding: 'buffer' })
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: 'buffer',
+    timeout: MEDIA_FIXTURE_COMMAND_TIMEOUT_MS,
+  })
+  assert.equal(result.error, undefined, result.error?.message)
   assert.equal(result.status, 0, result.stderr.toString('utf8'))
   return result.stdout
 }
@@ -157,6 +167,7 @@ setInterval(() => undefined, 1000)
   assert.ok(MEDIA_PREFLIGHT_TIMEOUT_MS < MEDIA_PROBE_TIMEOUT_MS)
   assert.ok(MEDIA_PROBE_TIMEOUT_MS < MEDIA_ENCODE_TIMEOUT_MS)
   assert.ok(MEDIA_ENCODE_TIMEOUT_MS < 20_000)
+  assert.ok(MEDIA_FIXTURE_COMMAND_TIMEOUT_MS < 20_000)
 })
 
 void test('browser GIF encoder verifies video, screenshots and safe replacement with one tiny media fixture', (t) => {

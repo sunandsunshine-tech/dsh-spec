@@ -6,12 +6,14 @@
  */
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { skillBundle } from './helpers/bundles.ts'
 import { runScript } from './helpers/cli.ts'
+import { REPO_ROOT } from './helpers/fixtures.ts'
 
 const ENCODER = skillBundle('dsh-spec-record-browser-gif', 'encode-browser-gif.mjs')
 
@@ -75,4 +77,19 @@ test('browser GIF encoder names a missing media binary instead of claiming succe
   })
   assert.equal(result.status, 1, result.output)
   assert.match(result.stderr, /required binary "ffmpeg" is not available on PATH/)
+})
+
+test('browser GIF encoder follows a symbolic-link entrypoint', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('symbolic entrypoint creation needs an elevated Windows privilege')
+    return
+  }
+  const root = mkdtempSync(join(tmpdir(), 'browser-gif-entrypoint-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const alias = join(root, 'encode-browser-gif.mjs')
+  symlinkSync(join(REPO_ROOT, ENCODER), alias)
+
+  const result = spawnSync(process.execPath, [alias, '--help'], { cwd: root, encoding: 'utf8' })
+  assert.equal(result.status, 0, (result.stdout ?? '') + (result.stderr ?? ''))
+  assert.match(result.stdout ?? '', /^usage: encode-browser-gif\.mjs/)
 })

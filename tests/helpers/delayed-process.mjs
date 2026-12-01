@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 
 const [mainPidFile, descendantPidFile, mode] = process.argv.slice(2)
-if (!mainPidFile || !descendantPidFile || (mode !== 'tree' && mode !== 'descendant')) {
+if (!mainPidFile || !descendantPidFile || !['tree', 'descendant', 'exit-after-descendant'].includes(mode)) {
   process.exit(2)
 }
 
@@ -20,5 +20,6 @@ if (mode === 'descendant') {
   writeFileSync(descendantPidFile, String(descendant.pid))
   console.log('delayed stdout')
   console.error('delayed stderr')
+  if (mode === 'exit-after-descendant') process.exit(0)
 }
 setInterval(() => undefined, 1_000)

@@ -16472,6 +16472,7 @@ function renderTranslationBrief(input) {
 * mapped briefing granularity, render the briefing, and apply the mechanical splice when the
 * change is confined to fenced code. Adapted from the upstream briefing CLI.
 */
+const TRANSLATION_GIT_TIMEOUT_MS = 5e3;
 /** The canonical command label printed in briefings; the skill directory is known to the agent. */
 const COMMAND = "node <skill-dir>/scripts/translate-pair.mjs";
 /** Quote one shell argument so a copied command runs in the same shell. */
@@ -16498,8 +16499,10 @@ function tryGit(root, args) {
 		...args
 	], {
 		encoding: "utf8",
-		maxBuffer: 1 << 26
+		maxBuffer: 1 << 26,
+		timeout: TRANSLATION_GIT_TIMEOUT_MS
 	});
+	if (result.error?.code === "ETIMEDOUT") throw result.error;
 	if (result.error !== void 0 || result.status !== 0) return void 0;
 	return result.stdout ?? "";
 }
@@ -16511,7 +16514,8 @@ function git(root, args, allowedExitCodes = [0]) {
 		...args
 	], {
 		encoding: "utf8",
-		maxBuffer: 1 << 26
+		maxBuffer: 1 << 26,
+		timeout: TRANSLATION_GIT_TIMEOUT_MS
 	});
 	if (result.error) throw result.error;
 	if (!allowedExitCodes.includes(result.status ?? -1)) throw new Error("git " + args.join(" ") + " failed: " + (result.stderr ?? ""));

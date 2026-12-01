@@ -41,6 +41,7 @@ function isClassKind(value) {
 * `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`); the skill-root
 * THIRD_PARTY_NOTICES names the upstream paths and the relation.
 */
+const NOTES_GIT_TIMEOUT_MS = 5e3;
 function display(projectRoot, path) {
 	return relative(projectRoot, path).split(sep).join("/");
 }
@@ -83,7 +84,8 @@ function safeReadFile(path, errors, label) {
 function git(projectRoot, args) {
 	const result = spawnSync("git", args, {
 		cwd: projectRoot,
-		encoding: "utf8"
+		encoding: "utf8",
+		timeout: NOTES_GIT_TIMEOUT_MS
 	});
 	if (result.error !== void 0) throw result.error;
 	if (result.status !== 0) throw new Error(result.stderr.trim() || `git exited with status ${result.status}`);
@@ -97,11 +99,17 @@ function gitDirectory(cwd) {
 	}
 }
 function detectProjectRoot() {
-	const result = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" });
+	const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+		encoding: "utf8",
+		timeout: NOTES_GIT_TIMEOUT_MS
+	});
 	if (result.status === 0 && result.stdout.trim() !== "") return realpathSync(result.stdout.trim());
 }
 function isBareRepository() {
-	const result = spawnSync("git", ["rev-parse", "--is-bare-repository"], { encoding: "utf8" });
+	const result = spawnSync("git", ["rev-parse", "--is-bare-repository"], {
+		encoding: "utf8",
+		timeout: NOTES_GIT_TIMEOUT_MS
+	});
 	return result.status === 0 && result.stdout.trim() === "true";
 }
 /**

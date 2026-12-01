@@ -1,0 +1,2 @@
+.agents/dsh-spec-skill-forge/record/release-audit.md
+.agents/dsh-spec-skill-forge/release-audit/SKILL.md

@@ -511,6 +511,19 @@ function errorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isMainEntry(): boolean {
+  const entry = process.argv[1]
+  if (entry === undefined) return false
+  try {
+    const invoked = realpathSync(entry)
+    const modulePath = realpathSync(fileURLToPath(import.meta.url))
+    return process.platform === 'win32' ? invoked.toLowerCase() === modulePath.toLowerCase() : invoked === modulePath
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false
+    throw error
+  }
+}
+
+if (isMainEntry()) {
   await main()
 }

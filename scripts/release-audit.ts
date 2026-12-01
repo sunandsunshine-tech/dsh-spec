@@ -8,10 +8,12 @@
 // output         one JSON decision on stdout
 // exit           0 the record is structurally valid · 1 it is invalid · 2 usage error
 
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { runCommandSync } from './command.ts'
+
+export const AUDIT_GIT_TIMEOUT_MS = 5_000
 
 const USAGE = `usage: release-audit.ts --input <audit.json> [--root <git-checkout>]
 
@@ -171,9 +173,11 @@ function uniqueIds(items: ReadonlyArray<{ id: string }>, label: string): Set<str
 }
 
 function git(cwd: string, args: readonly string[]): string {
-  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+  const result = runCommandSync({
+    boundary: 'release-audit-git',
+    command: 'git',
+    args: ['-c', 'core.hooksPath=/dev/null', ...args],
     cwd,
-    encoding: 'utf8',
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
@@ -182,10 +186,13 @@ function git(cwd: string, args: readonly string[]): string {
       GIT_NO_REPLACE_OBJECTS: '1',
       GIT_OPTIONAL_LOCKS: '0',
     },
+    timeoutMs: AUDIT_GIT_TIMEOUT_MS,
+    displayCommand: ['git', ...args].join(' '),
   })
-  if (result.error) throw new AuditError(`git ${args.join(' ')} failed: ${result.error.message}`)
-  if (result.status !== 0) throw new AuditError(`git ${args.join(' ')} failed: ${result.stderr.trim()}`)
-  return result.stdout.trim()
+  if (result.status !== 0) {
+    throw new AuditError(`git ${args.join(' ')} failed: ${result.stderr.toString('utf8').trim()}`)
+  }
+  return result.stdout.toString('utf8').trim()
 }
 
 function resolveIdentity(cwd: string, value: unknown, label: string): GitIdentity {

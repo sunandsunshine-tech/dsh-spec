@@ -15,8 +15,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 export const ERR_COMMAND_TIMEOUT = 'ERR_COMMAND_TIMEOUT'
+export const ERR_COMMAND_STDIN = 'ERR_COMMAND_STDIN'
+export const ERR_COMMAND_TERMINATION = 'ERR_COMMAND_TERMINATION'
 export const COMMAND_TERMINATION_GRACE_MS = 500
 export const COMMAND_TERMINATION_WAIT_MS = 2_000
+export const WINDOWS_PROCESS_CONTROL_TIMEOUT_MS = 2_000
 const COMMAND_CAPTURE_LIMIT = 64 * 1024 * 1024
 const SUPERVISOR_MARGIN_MS = 3_000
 
@@ -88,15 +91,63 @@ export class CommandTimeoutError extends Error {
   }
 }
 
+export interface CommandTerminationOptions {
+  readonly boundary: string
+  readonly command: string
+  readonly cause: Error
+}
+
+/** An owned process tree did not reach quiescence after its direct command exited. */
+export class CommandTerminationError extends Error {
+  readonly code = ERR_COMMAND_TERMINATION
+  readonly boundary: string
+  readonly command: string
+
+  constructor(options: CommandTerminationOptions) {
+    super(`${options.boundary} command process tree did not reach quiescence: ${options.command}`, {
+      cause: options.cause,
+    })
+    this.name = 'CommandTerminationError'
+    this.boundary = options.boundary
+    this.command = options.command
+  }
+}
+
+export interface CommandStdinOptions {
+  readonly boundary: string
+  readonly command: string
+  readonly cause: Error
+}
+
+/** An expected stdin-transfer failure with a stable identity across synchronous supervision. */
+export class CommandStdinError extends Error {
+  readonly code = ERR_COMMAND_STDIN
+  readonly boundary: string
+  readonly command: string
+
+  constructor(options: CommandStdinOptions) {
+    super(`${options.boundary} command stdin transfer failed: ${options.cause.message}`, {
+      cause: options.cause,
+    })
+    this.name = 'CommandStdinError'
+    this.boundary = options.boundary
+    this.command = options.command
+  }
+}
+
 interface TimeoutCauseOptions {
   readonly status: number | null
   readonly signal: NodeJS.Signals | null
   readonly termination: string
+  readonly cause?: Error
 }
 
 /** Build the foreign failure retained as the cause of a timeout. */
 export function commandTimeoutCause(options: TimeoutCauseOptions): Error {
-  const error = new Error(options.termination) as Error & {
+  const error = new Error(
+    options.termination,
+    options.cause === undefined ? undefined : { cause: options.cause },
+  ) as Error & {
     code: string
     status: number | null
     signal: NodeJS.Signals | null
@@ -121,16 +172,34 @@ export function commandTimeoutEnvelope(error: CommandTimeoutError): Record<strin
   }
 }
 
+/** Serialize a termination failure without discarding its nested cause. */
+export function commandTerminationEnvelope(error: CommandTerminationError): Record<string, unknown> {
+  return {
+    code: error.code,
+    boundary: error.boundary,
+    command: error.command,
+    cause: errorCauseDetails(error.cause),
+  }
+}
+
 /** Serialize an error cause without exposing arbitrary Error properties. */
 export function errorCauseDetails(cause: unknown): Record<string, unknown> {
   if (cause instanceof Error) {
-    return {
+    const details = cause as Error & {
+      status?: unknown
+      signal?: unknown
+    }
+    const envelope: Record<string, unknown> = {
       name: cause.name,
       message: cause.message,
       ...(typeof (cause as Error & { code?: unknown }).code === 'string'
         ? { code: (cause as Error & { code: string }).code }
         : {}),
+      ...(typeof details.status === 'number' || details.status === null ? { status: details.status } : {}),
+      ...(typeof details.signal === 'string' || details.signal === null ? { signal: details.signal } : {}),
     }
+    if (cause.cause !== undefined) envelope.cause = errorCauseDetails(cause.cause)
+    return envelope
   }
   return { name: typeof cause, message: String(cause) }
 }
@@ -157,8 +226,10 @@ export async function runCommand(options: CommandOptions): Promise<CommandResult
       `command spawn observer failed and process-tree cleanup also failed: ${cleanupFailure.message}`,
     )
   }
-  // The spawn failure is reported by the child error event; a stdin EPIPE adds no independent failure.
-  child.stdin.on('error', () => undefined)
+  let stdinError: Error | undefined
+  child.stdin.on('error', (error) => {
+    stdinError ??= error
+  })
 
   const stdout = new BoundedCapture(maxBuffer)
   const stderr = new BoundedCapture(maxBuffer)
@@ -170,38 +241,96 @@ export async function runCommand(options: CommandOptions): Promise<CommandResult
   let timedOut = false
   let termination: Promise<Error | undefined> | undefined
   let spawnError: Error | undefined
+  let settleTerminationFailure: (error: Error) => void = () => undefined
+  const terminationFailure = new Promise<Error>((resolve) => {
+    settleTerminationFailure = resolve
+  })
+  const startTermination = (): Promise<Error | undefined> => {
+    termination ??= terminateProcessTree(child, options.graceMs, options.killWaitMs)
+    void termination.then((error) => {
+      if (error !== undefined) {
+        // The failure is reported explicitly; open pipes must not keep a supervisor or caller
+        // alive after cleanup has already failed.
+        child.stdin.destroy()
+        child.stdout.destroy()
+        child.stderr.destroy()
+        child.unref()
+        settleTerminationFailure(error)
+      }
+    })
+    return termination
+  }
+  const directExit = new Promise<{ status: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+    child.once('exit', (status, signal) => {
+      if (!timedOut && processTreeAlive(child.pid)) void startTermination()
+      resolve({ status, signal })
+    })
+  })
   const timer = setTimeout(() => {
     timedOut = true
-    termination = terminateProcessTree(child, options.graceMs, options.killWaitMs)
+    void startTermination()
   }, options.timeoutMs)
   timer.unref()
 
   child.once('error', (error) => {
     spawnError = error
   })
-  child.once('exit', () => {
-    clearTimeout(timer)
-    if (!timedOut && processTreeAlive(child.pid)) {
-      termination = terminateProcessTree(child, options.graceMs, options.killWaitMs)
-    }
-  })
+  child.once('exit', () => clearTimeout(timer))
 
-  const closed = await new Promise<{ status: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
+  const closedPromise = new Promise<{ status: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
     child.once('close', (status, signal) => resolve({ status, signal }))
     child.once('error', reject)
-  }).catch((error: unknown) => {
+  })
+  const closure = closedPromise.catch((error: unknown) => {
     if (spawnError === undefined) spawnError = error instanceof Error ? error : new Error(String(error))
     return { status: null, signal: null }
   })
+  const first = await Promise.race([
+    directExit.then((result) => ({ kind: 'exit' as const, result })),
+    terminationFailure.then((error) => ({ kind: 'termination' as const, error })),
+  ])
   clearTimeout(timer)
+
+  if (first.kind === 'termination') {
+    if (timedOut) {
+      throw new CommandTimeoutError({
+        boundary: options.boundary,
+        command,
+        timeoutMs: options.timeoutMs,
+        stdout: sanitize(options, stdout.text()),
+        stderr: sanitize(options, stderr.text()),
+        cause: commandTimeoutCause({
+          status: null,
+          signal: null,
+          termination: `command exceeded its execution budget; process-tree cleanup failed: ${first.error.message}`,
+          cause: first.error,
+        }),
+      })
+    }
+    throw new CommandTerminationError({
+      boundary: options.boundary,
+      command,
+      cause: first.error,
+    })
+  }
 
   const terminationError = termination === undefined ? undefined : await termination
   if (spawnError !== undefined && !timedOut) throw spawnError
   if (terminationError !== undefined && !timedOut) {
-    throw new Error(`command process tree did not reach quiescence: ${terminationError.message}`, {
+    throw new CommandTerminationError({
+      boundary: options.boundary,
+      command,
       cause: terminationError,
     })
   }
+  if (stdinError !== undefined && !timedOut) {
+    throw new CommandStdinError({
+      boundary: options.boundary,
+      command,
+      cause: stdinError,
+    })
+  }
+  const closed = await closure
   if (timedOut) {
     const cause = commandTimeoutCause({
       status: closed.status,
@@ -210,6 +339,7 @@ export async function runCommand(options: CommandOptions): Promise<CommandResult
         terminationError === undefined
           ? 'command exceeded its execution budget and its process tree exited'
           : `command exceeded its execution budget; process-tree cleanup failed: ${terminationError.message}`,
+      ...(terminationError === undefined ? {} : { cause: terminationError }),
     })
     throw new CommandTimeoutError({
       boundary: options.boundary,
@@ -235,7 +365,8 @@ export async function runCommand(options: CommandOptions): Promise<CommandResult
  *
  * Network transports, media tools and tests of process ownership use runCommand or runCommandSync.
  * This direct path keeps high-volume revisions of small fixtures from paying a supervisor startup.
- * Callers with a command that may create descendants use runCommand or runCommandSync instead.
+ * A timeout uses SIGKILL because spawnSync cannot escalate after its one configured signal. Callers
+ * with a command that may create descendants use runCommand or runCommandSync instead.
  */
 export function runCommandLeafSync(options: CommandOptions): CommandResult {
   validateCommandOptions(options)
@@ -248,21 +379,25 @@ export function runCommandLeafSync(options: CommandOptions): CommandResult {
     encoding: 'buffer',
     maxBuffer: options.maxBuffer ?? COMMAND_CAPTURE_LIMIT,
     timeout: options.timeoutMs,
-    killSignal: 'SIGTERM',
+    killSignal: 'SIGKILL',
   })
   const timedOut = errorCode(result.error) === 'ETIMEDOUT'
   if (timedOut) {
+    const cause =
+      result.error ??
+      commandTimeoutCause({
+        status: result.status,
+        signal: result.signal,
+        termination: 'leaf command exceeded its execution budget',
+      })
+    Object.assign(cause, { name: 'CommandTimeoutCause', status: result.status, signal: result.signal })
     throw new CommandTimeoutError({
       boundary: options.boundary,
       command,
       timeoutMs: options.timeoutMs,
       stdout: sanitize(options, (result.stdout ?? Buffer.alloc(0)).toString('utf8')),
       stderr: sanitize(options, (result.stderr ?? Buffer.alloc(0)).toString('utf8')),
-      cause: commandTimeoutCause({
-        status: result.status,
-        signal: result.signal,
-        termination: 'leaf command exceeded its execution budget and exited after termination',
-      }),
+      cause,
     })
   }
   if (result.error !== undefined) throw result.error
@@ -280,33 +415,29 @@ export function runCommandSync(options: CommandOptions): CommandResult {
   validateCommandOptions(options)
   const supervisor = fileURLToPath(new URL('./command-supervisor.ts', import.meta.url))
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'dsh-command-'))
-  const stdoutPath = join(temporaryRoot, 'stdout')
-  const stderrPath = join(temporaryRoot, 'stderr')
-  const resultPath = join(temporaryRoot, 'result.json')
-  const pidPath = join(temporaryRoot, 'pid')
-  const requestPath = join(temporaryRoot, 'request.json')
-  const request = {
-    options: {
-      ...options,
-      args: [...(options.args ?? [])],
-      input:
-        options.input === undefined
-          ? undefined
-          : Buffer.isBuffer(options.input)
-            ? options.input.toString('base64')
-            : Buffer.from(options.input).toString('base64'),
-      inputEncoding: options.input === undefined ? undefined : 'base64',
-    },
-    paths: { stdoutPath, stderrPath, resultPath, pidPath },
-  }
-  writeFileSync(requestPath, JSON.stringify(request), { mode: 0o600 })
-
   try {
-    const hardTimeoutMs =
-      options.timeoutMs +
-      (options.graceMs ?? COMMAND_TERMINATION_GRACE_MS) +
-      (options.killWaitMs ?? COMMAND_TERMINATION_WAIT_MS) +
-      SUPERVISOR_MARGIN_MS
+    const stdoutPath = join(temporaryRoot, 'stdout')
+    const stderrPath = join(temporaryRoot, 'stderr')
+    const resultPath = join(temporaryRoot, 'result.json')
+    const pidPath = join(temporaryRoot, 'pid')
+    const requestPath = join(temporaryRoot, 'request.json')
+    const request = {
+      options: {
+        ...options,
+        args: [...(options.args ?? [])],
+        input:
+          options.input === undefined
+            ? undefined
+            : Buffer.isBuffer(options.input)
+              ? options.input.toString('base64')
+              : Buffer.from(options.input).toString('base64'),
+        inputEncoding: options.input === undefined ? undefined : 'base64',
+      },
+      paths: { stdoutPath, stderrPath, resultPath, pidPath },
+    }
+    writeFileSync(requestPath, JSON.stringify(request), { mode: 0o600 })
+
+    const hardTimeoutMs = commandSyncSupervisorTimeoutMs(options.timeoutMs, options.graceMs, options.killWaitMs)
     const supervised = spawnSync(process.execPath, [supervisor, requestPath], {
       encoding: 'utf8',
       timeout: hardTimeoutMs,
@@ -321,6 +452,7 @@ export function runCommandSync(options: CommandOptions): CommandResult {
       const wrapperCause =
         supervised.error ??
         new Error(supervised.stderr.trim() || `command supervisor exited with status ${String(supervised.status)}`)
+      Object.assign(wrapperCause, { status: supervised.status, signal: supervised.signal })
       if (errorCode(supervised.error) !== 'ETIMEDOUT') {
         throw new Error(wrapperCause.message, {
           cause:
@@ -329,25 +461,26 @@ export function runCommandSync(options: CommandOptions): CommandResult {
               : new AggregateError([wrapperCause, cleanupFailure], 'command supervisor failed'),
         })
       }
+      const cause =
+        cleanupFailure === undefined
+          ? wrapperCause
+          : Object.assign(new AggregateError([wrapperCause, cleanupFailure], 'command timeout cleanup also failed'), {
+              status: supervised.status,
+              signal: supervised.signal,
+            })
       throw new CommandTimeoutError({
         boundary: options.boundary,
         command: renderCommand(options),
         timeoutMs: options.timeoutMs,
         stdout: sanitize(options, stdout?.toString('utf8') ?? ''),
         stderr: sanitize(options, stderr?.toString('utf8') ?? ''),
-        cause:
-          cleanupFailure === undefined
-            ? wrapperCause
-            : new AggregateError([wrapperCause, cleanupFailure], 'command timeout cleanup also failed'),
+        cause,
       })
     }
 
     const envelope = JSON.parse(result.toString('utf8')) as SupervisorResult
     if (envelope.kind === 'timeout') {
-      const cause = Object.assign(new Error(String(envelope.cause.message)), {
-        name: String(envelope.cause.name),
-        ...(typeof envelope.cause.code === 'string' ? { code: envelope.cause.code } : {}),
-      })
+      const cause = errorFromDetails(envelope.cause)
       throw new CommandTimeoutError({
         boundary: String(envelope.boundary),
         command: String(envelope.command),
@@ -357,11 +490,38 @@ export function runCommandSync(options: CommandOptions): CommandResult {
         cause,
       })
     }
-    if (envelope.kind === 'error') {
-      const error = Object.assign(new Error(String(envelope.error.message)), {
-        name: String(envelope.error.name),
-        ...(typeof envelope.error.code === 'string' ? { code: envelope.error.code } : {}),
+    if (envelope.kind === 'termination') {
+      const terminationCause = errorFromDetails(envelope.cause)
+      const cleanupFailure = cleanupSupervisorTarget(pidPath, options.graceMs, options.killWaitMs)
+      throw new CommandTerminationError({
+        boundary: String(envelope.boundary),
+        command: String(envelope.command),
+        cause:
+          cleanupFailure === undefined
+            ? terminationCause
+            : new AggregateError([terminationCause, cleanupFailure], 'process-tree termination failed'),
       })
+    }
+    if (envelope.kind === 'stdin') {
+      throw new CommandStdinError({
+        boundary: String(envelope.boundary),
+        command: String(envelope.command),
+        cause: errorFromDetails(envelope.cause),
+      })
+    }
+    if (envelope.kind === 'error') {
+      const nested = envelope.error.cause
+      const cause =
+        nested !== null && typeof nested === 'object' && !Array.isArray(nested)
+          ? errorFromDetails(nested as Record<string, unknown>)
+          : undefined
+      const error = Object.assign(
+        new Error(String(envelope.error.message), cause === undefined ? undefined : { cause }),
+        {
+          name: String(envelope.error.name),
+          ...(typeof envelope.error.code === 'string' ? { code: envelope.error.code } : {}),
+        },
+      )
       throw error
     }
     return {
@@ -374,6 +534,24 @@ export function runCommandSync(options: CommandOptions): CommandResult {
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true })
   }
+}
+
+/** The hard wait before the synchronous supervisor itself is forcibly killed. */
+export function commandSyncSupervisorTimeoutMs(
+  timeoutMs: number,
+  graceMs = COMMAND_TERMINATION_GRACE_MS,
+  killWaitMs = COMMAND_TERMINATION_WAIT_MS,
+): number {
+  return timeoutMs + graceMs + killWaitMs + SUPERVISOR_MARGIN_MS
+}
+
+/** The complete synchronous fallback budget, including cleanup after a supervisor hard timeout. */
+export function commandSyncWorstCaseMs(
+  timeoutMs: number,
+  graceMs = COMMAND_TERMINATION_GRACE_MS,
+  killWaitMs = COMMAND_TERMINATION_WAIT_MS,
+): number {
+  return commandSyncSupervisorTimeoutMs(timeoutMs, graceMs, killWaitMs) + graceMs + killWaitMs
 }
 
 interface SupervisorResultSuccess {
@@ -391,12 +569,31 @@ interface SupervisorResultTimeout {
   readonly cause: Record<string, unknown>
 }
 
+interface SupervisorResultTermination {
+  readonly kind: 'termination'
+  readonly boundary: string
+  readonly command: string
+  readonly cause: Record<string, unknown>
+}
+
 interface SupervisorResultError {
   readonly kind: 'error'
   readonly error: Record<string, unknown>
 }
 
-export type SupervisorResult = SupervisorResultSuccess | SupervisorResultTimeout | SupervisorResultError
+interface SupervisorResultStdin {
+  readonly kind: 'stdin'
+  readonly boundary: string
+  readonly command: string
+  readonly cause: Record<string, unknown>
+}
+
+export type SupervisorResult =
+  | SupervisorResultSuccess
+  | SupervisorResultTimeout
+  | SupervisorResultTermination
+  | SupervisorResultStdin
+  | SupervisorResultError
 
 function validateCommandOptions(options: CommandOptions): void {
   if (options.boundary.trim() === '') throw new TypeError('command boundary must be non-empty')
@@ -421,6 +618,20 @@ function renderCommand(options: CommandOptions): string {
 
 function quoteArgument(value: string): string {
   return /^[A-Za-z0-9_./:=@+-]+$/.test(value) ? value : JSON.stringify(value)
+}
+
+function errorFromDetails(details: Record<string, unknown>): Error {
+  const nested = details.cause
+  const cause =
+    nested !== null && typeof nested === 'object' && !Array.isArray(nested)
+      ? errorFromDetails(nested as Record<string, unknown>)
+      : undefined
+  return Object.assign(new Error(String(details.message), cause === undefined ? undefined : { cause }), {
+    name: String(details.name),
+    ...(typeof details.code === 'string' ? { code: details.code } : {}),
+    ...(typeof details.status === 'number' || details.status === null ? { status: details.status } : {}),
+    ...(typeof details.signal === 'string' || details.signal === null ? { signal: details.signal } : {}),
+  })
 }
 
 function sanitize(options: CommandOptions, value: string): string {
@@ -459,7 +670,9 @@ function processTreeAlive(pid: number | undefined): boolean {
     const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/NH'], {
       encoding: 'utf8',
       windowsHide: true,
+      timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS,
     })
+    if (result.error !== undefined) throw result.error
     return result.status === 0 && result.stdout.includes(String(pid))
   }
   try {
@@ -516,7 +729,12 @@ async function waitForPosixGroupExit(pid: number, timeoutMs: number): Promise<bo
 
 function taskkill(pid: number, force: boolean): void {
   const args = ['/PID', String(pid), '/T', ...(force ? ['/F'] : [])]
-  const result = spawnSync('taskkill', args, { encoding: 'utf8', windowsHide: true })
+  const result = spawnSync('taskkill', args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS,
+  })
+  if (result.error !== undefined) throw result.error
   if (result.status !== 0 && !/not found|no running instance/i.test(`${result.stdout}${result.stderr}`)) {
     throw new Error(result.stderr.trim() || `taskkill exited with status ${String(result.status)}`)
   }

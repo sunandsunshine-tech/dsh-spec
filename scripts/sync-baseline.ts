@@ -23,7 +23,7 @@ import {
 import { hostname } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CommandTimeoutError, commandTimeoutEnvelope, runCommandLeafSync, runCommandSync } from './command.ts'
+import { CommandTimeoutError, commandTimeoutEnvelope, runCommandSync } from './command.ts'
 
 const TOOL = 'sync-baseline.ts'
 const BASELINE_PATH = 'submodules/dsh'
@@ -1773,8 +1773,7 @@ function runGit(cwd: string, args: readonly string[]): GitRun {
 
   const boundary = baselineGitBoundary(args)
   const command = ['git', ...args].map((part) => redactCredentials(part)).join(' ')
-  const run = boundary === 'baseline-network-git' ? runCommandSync : runCommandLeafSync
-  const result = run({
+  const result = runCommandSync({
     boundary,
     command: 'git',
     args: ['-c', 'core.hooksPath=/dev/null', ...args],

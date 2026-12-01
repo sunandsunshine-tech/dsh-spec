@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { CommandTimeoutError, commandTimeoutEnvelope, runCommand, type SupervisorResult } from './command.ts'
+import {
+  CommandStdinError,
+  CommandTerminationError,
+  CommandTimeoutError,
+  commandTerminationEnvelope,
+  commandTimeoutEnvelope,
+  errorCauseDetails,
+  runCommand,
+  type SupervisorResult,
+} from './command.ts'
 
 interface SupervisorRequest {
   readonly options: Omit<import('./command.ts').CommandOptions, 'input'> & {
@@ -45,8 +54,24 @@ try {
       timeoutMs: error.timeoutMs,
       cause: envelope.cause as Record<string, unknown>,
     })
+  } else if (error instanceof CommandStdinError) {
+    publish({
+      kind: 'stdin',
+      boundary: error.boundary,
+      command: error.command,
+      cause: errorCauseDetails(error.cause),
+    })
+  } else if (error instanceof CommandTerminationError) {
+    const envelope = commandTerminationEnvelope(error)
+    publish({
+      kind: 'termination',
+      boundary: error.boundary,
+      command: error.command,
+      cause: envelope.cause as Record<string, unknown>,
+    })
   } else {
     const cause = error instanceof Error ? error : new Error(String(error))
+    const details = errorCauseDetails(cause)
     publish({
       kind: 'error',
       error: {
@@ -55,6 +80,7 @@ try {
         ...(typeof (cause as Error & { code?: unknown }).code === 'string'
           ? { code: (cause as Error & { code: string }).code }
           : {}),
+        ...(details.cause === undefined ? {} : { cause: details.cause }),
       },
     })
   }

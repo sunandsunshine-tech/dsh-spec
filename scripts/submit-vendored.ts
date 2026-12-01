@@ -14,7 +14,7 @@
  *   GITHUB_TOKEN=… node scripts/submit-vendored.ts
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CommandTimeoutError, commandTimeoutEnvelope } from './command.ts'
@@ -241,6 +241,19 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isMainEntry(): boolean {
+  const entry = process.argv[1]
+  if (entry === undefined) return false
+  try {
+    const invoked = realpathSync(entry)
+    const modulePath = realpathSync(fileURLToPath(import.meta.url))
+    return process.platform === 'win32' ? invoked.toLowerCase() === modulePath.toLowerCase() : invoked === modulePath
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
+if (isMainEntry()) {
   await main()
 }

@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runCommandLeafSync, runCommandSync } from '../../scripts/command.ts'
+import { runCommandSync } from '../../scripts/command.ts'
 
 /** This repository's root. */
 export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -110,9 +110,7 @@ export function runGit(
   args: string[],
   env: FixtureEnvironment = isolatedGitEnv(directory),
 ): GitResult {
-  const maySpawnTransport = args.some((arg) => ['clone', 'fetch', 'ls-remote', 'submodule'].includes(arg))
-  const run = maySpawnTransport ? runCommandSync : runCommandLeafSync
-  const result = run({
+  const result = runCommandSync({
     boundary: 'fixture-git',
     command: 'git',
     args,

@@ -1,7 +1,8 @@
 name: checks
 
 # Code and media evidence for a pull request or landed main commit. Metadata
-# has its own workflow so title and body edits do not start this matrix.
+# has its own workflow. During the required-context transition, every pull
+# request event still runs this full path so the live `checks` rule remains safe.
 
 on:
   pull_request:
@@ -13,16 +14,13 @@ permissions:
   contents: read
 
 concurrency:
+  # Supersede older pull-request runs while every landed main SHA keeps its own evidence.
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}
-  # A title/body-only edit joins the same PR group without cancelling the in-flight code evidence.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: test (Node ${{ matrix.node }})
-    # A base retarget arrives as `edited` and must rerun code evidence. Title
-    # and body edits have no `changes.base`, so both code jobs are skipped.
-    if: ${{ github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -66,9 +64,44 @@ jobs:
       - name: the functional suite
         run: pnpm test
 
+  # Transitional compatibility: the live ruleset still requires `checks` as its
+  # only DCO-capable context. This job runs for every event until the ruleset
+  # requires `metadata`; a later change removes it with the full-path fallback.
+  dco:
+    name: dco (compatibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          version: 12.21.0
+          runtime: node@26
+          cache: true
+          require-lockfile: true
+
+      - name: the DCO auto-signoff roster
+        run: node scripts/dco-authorization.ts check
+
+      - name: the pull request's Developer Certificate of Origin
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DCO_PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"
+
+      - name: the landed squash commit's Developer Certificate of Origin
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit
+
   media:
     name: media (Node 26)
-    if: ${{ github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -100,21 +133,20 @@ jobs:
         run: pnpm run test:browser-gif
 
   checks:
-    # Only code/base events publish the required `checks` context. A metadata-only edit publishes
-    # the non-required `checks-metadata-edit` context, so it cannot overwrite earlier code evidence.
-    name: ${{ (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null) && 'checks' || 'checks-metadata-edit' }}
+    # The live ruleset requires this context during the transition, so every event publishes it.
+    name: checks
     if: always()
-    needs: [test, media]
+    needs: [test, media, dco]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: require the code and media evidence
+      - name: require the code, media and transitional DCO evidence
         env:
           TEST_RESULT: ${{ needs.test.result }}
           MEDIA_RESULT: ${{ needs.media.result }}
+          DCO_RESULT: ${{ needs.dco.result }}
         run: |
-          if [ "$TEST_RESULT" = "success" ] && [ "$MEDIA_RESULT" = "success" ]; then
+          if [ "$TEST_RESULT" = "success" ] && [ "$MEDIA_RESULT" = "success" ] && [ "$DCO_RESULT" = "success" ]; then
             exit 0
           fi
-          [ "$TEST_RESULT" = "skipped" ]
-          [ "$MEDIA_RESULT" = "skipped" ]
+          exit 1

@@ -17,7 +17,10 @@ import { setTimeout as setTimeout$1 } from "node:timers/promises";
 * supervisor so synchronous callers retain the same complete teardown.
 */
 const ERR_COMMAND_TIMEOUT = "ERR_COMMAND_TIMEOUT";
+const ERR_COMMAND_STDIN = "ERR_COMMAND_STDIN";
+const ERR_COMMAND_TERMINATION = "ERR_COMMAND_TERMINATION";
 const COMMAND_TERMINATION_WAIT_MS = 2e3;
+const WINDOWS_PROCESS_CONTROL_TIMEOUT_MS = 2e3;
 const COMMAND_CAPTURE_LIMIT = 67108864;
 /** An expected execution-budget failure with stable machine-readable identity and details. */
 var CommandTimeoutError = class extends Error {
@@ -37,9 +40,33 @@ var CommandTimeoutError = class extends Error {
 		this.stderr = options.stderr;
 	}
 };
+/** An owned process tree did not reach quiescence after its direct command exited. */
+var CommandTerminationError = class extends Error {
+	code = ERR_COMMAND_TERMINATION;
+	boundary;
+	command;
+	constructor(options) {
+		super(`${options.boundary} command process tree did not reach quiescence: ${options.command}`, { cause: options.cause });
+		this.name = "CommandTerminationError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+	}
+};
+/** An expected stdin-transfer failure with a stable identity across synchronous supervision. */
+var CommandStdinError = class extends Error {
+	code = ERR_COMMAND_STDIN;
+	boundary;
+	command;
+	constructor(options) {
+		super(`${options.boundary} command stdin transfer failed: ${options.cause.message}`, { cause: options.cause });
+		this.name = "CommandStdinError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+	}
+};
 /** Build the foreign failure retained as the cause of a timeout. */
 function commandTimeoutCause(options) {
-	const error = new Error(options.termination);
+	const error = new Error(options.termination, options.cause === void 0 ? void 0 : { cause: options.cause });
 	error.name = "CommandTimeoutCause";
 	error.code = "ETIMEDOUT";
 	error.status = options.status;
@@ -60,11 +87,18 @@ function commandTimeoutEnvelope(error) {
 }
 /** Serialize an error cause without exposing arbitrary Error properties. */
 function errorCauseDetails(cause) {
-	if (cause instanceof Error) return {
-		name: cause.name,
-		message: cause.message,
-		...typeof cause.code === "string" ? { code: cause.code } : {}
-	};
+	if (cause instanceof Error) {
+		const details = cause;
+		const envelope = {
+			name: cause.name,
+			message: cause.message,
+			...typeof cause.code === "string" ? { code: cause.code } : {},
+			...typeof details.status === "number" || details.status === null ? { status: details.status } : {},
+			...typeof details.signal === "string" || details.signal === null ? { signal: details.signal } : {}
+		};
+		if (cause.cause !== void 0) envelope.cause = errorCauseDetails(cause.cause);
+		return envelope;
+	}
 	return {
 		name: typeof cause,
 		message: String(cause)
@@ -93,7 +127,10 @@ async function runCommand(options) {
 		if (cleanupFailure === void 0) throw error;
 		throw new AggregateError([error, cleanupFailure], `command spawn observer failed and process-tree cleanup also failed: ${cleanupFailure.message}`);
 	}
-	child.stdin.on("error", () => void 0);
+	let stdinError;
+	child.stdin.on("error", (error) => {
+		stdinError ??= error;
+	});
 	const stdout = new BoundedCapture(maxBuffer);
 	const stderr = new BoundedCapture(maxBuffer);
 	child.stdout.on("data", (chunk) => stdout.add(chunk));
@@ -103,19 +140,42 @@ async function runCommand(options) {
 	let timedOut = false;
 	let termination;
 	let spawnError;
+	let settleTerminationFailure = () => void 0;
+	const terminationFailure = new Promise((resolve) => {
+		settleTerminationFailure = resolve;
+	});
+	const startTermination = () => {
+		termination ??= terminateProcessTree(child, options.graceMs, options.killWaitMs);
+		termination.then((error) => {
+			if (error !== void 0) {
+				child.stdin.destroy();
+				child.stdout.destroy();
+				child.stderr.destroy();
+				child.unref();
+				settleTerminationFailure(error);
+			}
+		});
+		return termination;
+	};
+	const directExit = new Promise((resolve) => {
+		child.once("exit", (status, signal) => {
+			if (!timedOut && processTreeAlive(child.pid)) startTermination();
+			resolve({
+				status,
+				signal
+			});
+		});
+	});
 	const timer = setTimeout(() => {
 		timedOut = true;
-		termination = terminateProcessTree(child, options.graceMs, options.killWaitMs);
+		startTermination();
 	}, options.timeoutMs);
 	timer.unref();
 	child.once("error", (error) => {
 		spawnError = error;
 	});
-	child.once("exit", () => {
-		clearTimeout(timer);
-		if (!timedOut && processTreeAlive(child.pid)) termination = terminateProcessTree(child, options.graceMs, options.killWaitMs);
-	});
-	const closed = await new Promise((resolve, reject) => {
+	child.once("exit", () => clearTimeout(timer));
+	const closure = new Promise((resolve, reject) => {
 		child.once("close", (status, signal) => resolve({
 			status,
 			signal
@@ -128,15 +188,53 @@ async function runCommand(options) {
 			signal: null
 		};
 	});
+	const first = await Promise.race([directExit.then((result) => ({
+		kind: "exit",
+		result
+	})), terminationFailure.then((error) => ({
+		kind: "termination",
+		error
+	}))]);
 	clearTimeout(timer);
+	if (first.kind === "termination") {
+		if (timedOut) throw new CommandTimeoutError({
+			boundary: options.boundary,
+			command,
+			timeoutMs: options.timeoutMs,
+			stdout: sanitize(options, stdout.text()),
+			stderr: sanitize(options, stderr.text()),
+			cause: commandTimeoutCause({
+				status: null,
+				signal: null,
+				termination: `command exceeded its execution budget; process-tree cleanup failed: ${first.error.message}`,
+				cause: first.error
+			})
+		});
+		throw new CommandTerminationError({
+			boundary: options.boundary,
+			command,
+			cause: first.error
+		});
+	}
 	const terminationError = termination === void 0 ? void 0 : await termination;
 	if (spawnError !== void 0 && !timedOut) throw spawnError;
-	if (terminationError !== void 0 && !timedOut) throw new Error(`command process tree did not reach quiescence: ${terminationError.message}`, { cause: terminationError });
+	if (terminationError !== void 0 && !timedOut) throw new CommandTerminationError({
+		boundary: options.boundary,
+		command,
+		cause: terminationError
+	});
+	if (stdinError !== void 0 && !timedOut) throw new CommandStdinError({
+		boundary: options.boundary,
+		command,
+		cause: stdinError
+	});
+	const closed = await closure;
 	if (timedOut) {
 		const cause = commandTimeoutCause({
 			status: closed.status,
 			signal: closed.signal,
-			termination: terminationError === void 0 ? "command exceeded its execution budget and its process tree exited" : `command exceeded its execution budget; process-tree cleanup failed: ${terminationError.message}`
+			termination: terminationError === void 0 ? "command exceeded its execution budget and its process tree exited" : `command exceeded its execution budget; process-tree cleanup failed: ${terminationError.message}`,
+			...terminationError === void 0 ? {} : { cause: terminationError }
 		});
 		throw new CommandTimeoutError({
 			boundary: options.boundary,
@@ -204,8 +302,10 @@ function processTreeAlive(pid) {
 			"/NH"
 		], {
 			encoding: "utf8",
-			windowsHide: true
+			windowsHide: true,
+			timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS
 		});
+		if (result.error !== void 0) throw result.error;
 		return result.status === 0 && result.stdout.includes(String(pid));
 	}
 	try {
@@ -260,8 +360,10 @@ function taskkill(pid, force) {
 	];
 	const result = spawnSync("taskkill", args, {
 		encoding: "utf8",
-		windowsHide: true
+		windowsHide: true,
+		timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS
 	});
+	if (result.error !== void 0) throw result.error;
 	if (result.status !== 0 && !/not found|no running instance/i.test(`${result.stdout}${result.stderr}`)) throw new Error(result.stderr.trim() || `taskkill exited with status ${String(result.status)}`);
 }
 async function waitForWindowsExit(child, pid, timeoutMs) {
@@ -663,5 +765,17 @@ function errorCode(error) {
 	const code = error.code;
 	return typeof code === "string" ? code : void 0;
 }
-if (process.argv[1] !== void 0 && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+function isMainEntry() {
+	const entry = process.argv[1];
+	if (entry === void 0) return false;
+	try {
+		const invoked = realpathSync(entry);
+		const modulePath = realpathSync(fileURLToPath(import.meta.url));
+		return process.platform === "win32" ? invoked.toLowerCase() === modulePath.toLowerCase() : invoked === modulePath;
+	} catch (error) {
+		if (errorCode(error) === "ENOENT") return false;
+		throw error;
+	}
+}
+if (isMainEntry()) await main();
 export { MEDIA_ENCODE_TIMEOUT_MS, MEDIA_PREFLIGHT_TIMEOUT_MS, MEDIA_PROBE_TIMEOUT_MS };

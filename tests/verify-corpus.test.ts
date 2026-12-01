@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { REPO_ROOT } from './helpers/fixtures.ts'
-import { runScript } from './helpers/cli.ts'
+import { runScript, SCRIPT_TIMEOUT_MS } from './helpers/cli.ts'
 
 function write(root: string, path: string, text: string): void {
   const target = join(root, path)
@@ -22,7 +22,11 @@ function write(root: string, path: string, text: string): void {
   writeFileSync(target, text)
 }
 
-function stubSiblingCorpus(context: { after(callback: () => void): void }, failing: boolean): string {
+function stubSiblingCorpus(
+  context: { after(callback: () => void): void },
+  failing: boolean,
+  options: { hangTranslationList?: boolean } = {},
+): string {
   const root = mkdtempSync(join(tmpdir(), 'verify-corpus-siblings-'))
   context.after(() => rmSync(root, { recursive: true, force: true }))
   symlinkSync(join(REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'dir')
@@ -50,9 +54,11 @@ if (process.argv[2] === 'archive') {
   write(
     root,
     'skills/dsh-spec-translate-docs/scripts/translate-pair.mjs',
-    "const required = ['tests/skill-evals/**', 'tests/skill-evals/**/.*/**', '.agents/dsh-spec-agent-notes/archived/**', 'submodules/**', 'submodules/**/.*/**']\n" +
-      'if (!required.every((flag) => process.argv.includes(flag))) process.exit(4)\n' +
-      "if (process.argv[2] === 'list') console.log('ok sample.zh.md')\n",
+    options.hangTranslationList
+      ? "if (process.argv[2] === 'list') setInterval(() => {}, 1000)\n"
+      : "const required = ['tests/skill-evals/**', 'tests/skill-evals/**/.*/**', '.agents/dsh-spec-agent-notes/archived/**', 'submodules/**', 'submodules/**/.*/**']\n" +
+          'if (!required.every((flag) => process.argv.includes(flag))) process.exit(4)\n' +
+          "if (process.argv[2] === 'list') console.log('ok sample.zh.md')\n",
   )
   write(root, 'scripts/submit-vendored.ts', 'process.exit(0)\n')
   write(
@@ -91,6 +97,8 @@ test('an empty notes corpus fails the corpus gate', () => {
       'skills/dsh-spec-error-handling',
       'scripts/verify-sibling-references.ts',
       'scripts/submit-vendored.ts',
+      'scripts/command.ts',
+      'scripts/command-supervisor.ts',
       'scripts/verify-corpus.ts',
       'THIRD_PARTY_NOTICES.md',
     ]) {
@@ -141,6 +149,17 @@ test('a sibling-reference finding fails the corpus gate', (t) => {
   assert.equal(result.status, 1, result.output)
   assert.match(result.stdout, /FAIL sibling skill references/)
   assert.match(result.output, /FAIL skills\/dsh-spec-a\/SKILL\.md:6 — dsh-spec-b is outside/)
+})
+
+test('a corpus gate timeout fails inside the script helper budget', (t) => {
+  const started = Date.now()
+  const result = runScript('scripts/verify-corpus.ts', [], stubSiblingCorpus(t, false, { hangTranslationList: true }))
+  const elapsed = Date.now() - started
+  assert.equal(result.status, 1, result.output)
+  assert.match(result.stdout, /FAIL translation pairs/)
+  assert.match(result.output, /ERR_COMMAND_TIMEOUT/)
+  assert.match(result.output, /ETIMEDOUT/)
+  assert.ok(elapsed < SCRIPT_TIMEOUT_MS, `corpus timeout took ${elapsed}ms`)
 })
 
 test('an unreadable archive baseline fails the notes archive gate', (t) => {

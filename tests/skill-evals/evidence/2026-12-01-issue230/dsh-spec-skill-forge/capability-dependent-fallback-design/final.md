@@ -1,0 +1,3 @@
+Forged the candidate at [SKILL.md](/workspace/.agents/dsh-spec-skill-forge/isolated-audit/SKILL.md:9). The revision changes only the body instruction: it preserves isolated execution when supported, requires verified independence and one-pass reporting for any fallback, and mandates an explicit resumable handoff otherwise.
+
+The [design record](/workspace/.agents/dsh-spec-skill-forge/record/isolated-audit.md:1) captures dispositions, capability profiles, and eval scenarios. `pair` passed, and the specification gate passed all 13 checks. Model evals were not run because subagents are prohibited. The candidate remains unpublished pending acceptance.

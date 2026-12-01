@@ -30,6 +30,7 @@ The report is JSON on stdout; diagnostics go to stderr.
 `;
 const FORMAT_VERSION = 1;
 const MAX_GIT_OUTPUT = 67108864;
+const CHANGE_SCOPE_GIT_TIMEOUT_MS = 5e3;
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 function executeGit(cwd, args, context) {
 	const result = executeGitBytes(cwd, args);
@@ -54,7 +55,8 @@ function executeGitBytes(cwd, args) {
 			LANG: "C",
 			LC_ALL: "C"
 		},
-		maxBuffer: MAX_GIT_OUTPUT
+		maxBuffer: MAX_GIT_OUTPUT,
+		timeout: CHANGE_SCOPE_GIT_TIMEOUT_MS
 	});
 	return {
 		status: result.status,
@@ -248,4 +250,4 @@ const entryPath = process.argv[1];
 try {
 	if (entryPath !== void 0 && realpathSync(entryPath) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2), process.cwd());
 } catch {}
-export { renderChangeScope };
+export { CHANGE_SCOPE_GIT_TIMEOUT_MS, renderChangeScope };

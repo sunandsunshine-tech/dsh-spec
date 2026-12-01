@@ -119,7 +119,7 @@ Status: implemented
 
 ### 相关决定
 
-[围绕精准锚点重铸锻造技能](2026-10-26-forging-dsh-spec-skill-forge.zh.md) 仍然是锻造技能正文、锚点、只读检查与声明式评审边界的权威依据。本记录部分取代其中对 staging、backup、有界 publisher 事务、规范化路径身份与 symlink 策略的不采纳；该记录的其他事实仍保持当前。[技能锻造中的声明式审查草稿](2026-10-27-forging-dsh-spec-skill-forge.zh.md) 仍然是声明、配对报告、孤儿与伴随文件排除规则的权威依据。本记录部分取代该记录的 publish 移除机制：publish 只从 staged 候选中排除伴随文件，并让它们留在 `W` 中，直到已验证的安装提交。[CI 与测试可靠性先于重复的覆盖工作](../../proposed/process/2026-12-01-ci-and-test-reliability-order.zh.md) 记录当前并发恢复实现与该权威规则的差距，以及让本记录既有的新观察规则在重叠执行下成立的确定性覆盖；它不取代本恢复决定。
+[围绕精准锚点重铸锻造技能](2026-10-26-forging-dsh-spec-skill-forge.zh.md) 仍然是锻造技能正文、锚点、只读检查与声明式评审边界的权威依据。本记录部分取代其中对 staging、backup、有界 publisher 事务、规范化路径身份与 symlink 策略的不采纳；该记录的其他事实仍保持当前。[技能锻造中的声明式审查草稿](2026-10-27-forging-dsh-spec-skill-forge.zh.md) 仍然是声明、配对报告、孤儿与伴随文件排除规则的权威依据。本记录部分取代该记录的 publish 移除机制：publish 只从 staged 候选中排除伴随文件，并让它们留在 `W` 中，直到已验证的安装提交。[CI 与测试可靠性先于重复的覆盖工作](../../proposed/process/2026-12-01-ci-and-test-reliability-order.zh.md) 记录让本记录既有的新观察规则在重叠执行下成立的确定性覆盖；它不取代本恢复决定。
 
 ## 备选方案
 

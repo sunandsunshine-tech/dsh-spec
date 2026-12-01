@@ -11,7 +11,8 @@ import { join } from 'node:path'
 import { runCommandSync } from '../../scripts/command.ts'
 import { REPO_ROOT } from './fixtures.ts'
 
-export const SCRIPT_TIMEOUT_MS = 25_000
+export const FUNCTIONAL_TEST_TIMEOUT_MS = 30_000
+export const SCRIPT_TIMEOUT_MS = 20_000
 
 /** One invocation's outcome. */
 export interface CliResult {

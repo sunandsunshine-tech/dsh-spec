@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -45,6 +45,25 @@ test('scanned is the instant the endpoint dates the snapshot with', () => {
   const scanned = payload().scanned
   assert.equal(typeof scanned, 'string')
   assert.equal(new Date(scanned as string).toISOString(), scanned, `not an ISO 8601 instant: ${String(scanned)}`)
+})
+
+test('the vendored submission follows a symbolic-link entrypoint', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('symbolic entrypoint creation needs an elevated Windows privilege')
+    return
+  }
+  const root = mkdtempSync(join(tmpdir(), 'vendored-submission-entrypoint-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const alias = join(root, 'submit-vendored.ts')
+  symlinkSync(join(REPO_ROOT, 'scripts/submit-vendored.ts'), alias)
+
+  const result = spawnSync(process.execPath, [alias, '--dry-run'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, (result.stdout ?? '') + (result.stderr ?? ''))
+  assert.match(result.stdout ?? '', /"version": 0/)
+  assert.match(result.stdout ?? '', /nothing was submitted/)
 })
 
 test('the submission transport is aborted with ERR_COMMAND_TIMEOUT and its original cause', async () => {
