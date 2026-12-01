@@ -8,7 +8,7 @@ This repository holds `skills/` — a set of Agent Skills carrying a development
 skills/   the deliverable: one directory per skill, with its entry, references and any bundled script/
 package/  skill script sources, one directory per skill, with its vite.config.ts; bundled into the work directory's scripts/
 docs/     the maintained bilingual adopter guides for installation and skill selection
-scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, sync-baseline.ts, release-audit.ts
+scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, dco-authorization.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, sync-baseline.ts, release-audit.ts
 tests/    the functional suite for those checks and the workspace tooling — pnpm test
 .agents/dsh-spec-agents-md/  agent-facing detail this file links: the forging requirements
 submodules/dsh/    the extraction baseline — .gitmodules
@@ -53,6 +53,10 @@ node scripts/verify-dco.ts --base=<ref> --head=<sha> [--pr-title=<text>]
   # using Git's actual subject. The explicit --mode=squash-commit check requires one commit with one
   # parent and one canonical positive unpadded suffix at the true end. Dependabot's fixed
   # support@github.com trailer is the one bot exception.
+node scripts/dco-authorization.ts check
+  # validates the PR-head standing DCO sign-off roster
+node scripts/dco-authorization.ts status --name='<name>' --email='<address>'
+  # reports whether the exact signer identity has standing authorization, or manual authorization is needed
 
 node scripts/submit-vendored.ts --dry-run
   # prints the dependency-submission payload and posts nothing
@@ -91,6 +95,7 @@ The repository develops and checks on Node.js 26; shipped scripts support `^24.1
 - Human-readable Git and GitHub prose may be Chinese or English; use the current user's preferred language. Keep `type(scope)`, fixed pull-request title tokens and section headings, code identifiers, paths, and machine-readable fields in their required repository or English forms. Account ownership does not establish language preference.
 - When squash-merging, supply both the final subject and body explicitly with `gh pr merge --subject '<type(scope): summary> (#<pr>)' --body-file <path>`. The body ends in one contiguous final trailer block containing every `Assisted-by:` and `Signed-off-by:`; `main` CI verifies the landed commit in `squash-commit` mode because GitHub's default message construction can separate those trailers.
 - Draft pull-request intermediate pushes carry `[skip ci]` in the commit message by default. A skipped head has no complete remote-check evidence. Remove the directive only when that exact head currently needs remote CI; before marking a pull request ready, push a head without `[skip ci]` and wait for full CI to succeed on that exact commit. Do not use skip to bypass known failures, CI configuration changes, or integration boundaries.
+- Before adding `Signed-off-by:` to an AI-assisted commit, read `.github/dco-authors.yml` from the PR head and run `node scripts/dco-authorization.ts status` for the commit author's or committer's exact name and email. A listed identity authorizes standing agent-recorded sign-off. An unlisted identity requires a prominent prompt and an explicit human choice: one-time delegated sign-off for this PR, which adds the trailer without changing the roster, or standing sign-off, which adds the exact GitHub user id, signer name, email and date to the roster. General task authorization, historical DCO trailers and account ownership do not establish DCO authorization. Do not infer either choice; stop before adding `Signed-off-by:` until the human answers. Run `node scripts/dco-authorization.ts check` after changing the roster.
 - Every AI-assisted commit records each distinct agent/model pair as `Assisted-by: <agent-name> (<model-id>)`, keeps every such line in the final trailer block, records each pair once, and still carries the DCO `Signed-off-by:`. Use the runtime's exact model identifier or `unknown`; roles and tools belong in the pull request's AI Usage section. [The Assisted-by decision](.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-assisted-by-names-agent-and-model.md) owns the format and rationale. The sole fixed-address DCO exception is [Dependabot's `support@github.com` sign-off](.agents/dsh-spec-agent-notes/implemented/process/2026-10-13-dependabot-signs-with-a-fixed-address.md), accepted only after GitHub resolves the committer as that bot and verifies its signature.
 
 ## Boundaries

@@ -73,6 +73,12 @@ const COMMANDS: CommandContract[] = [
   },
   { script: 'scripts/verify-dco.ts', tool: 'verify-dco.ts', unknownArgs: ['--no-such-option'], usageHint: true },
   {
+    script: 'scripts/dco-authorization.ts',
+    tool: 'dco-authorization.ts',
+    unknownArgs: ['status', '--no-such-option'],
+    usageHint: true,
+  },
+  {
     script: 'scripts/submit-vendored.ts',
     tool: 'submit-vendored.ts',
     unknownArgs: ['--no-such-option'],

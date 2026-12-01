@@ -1,0 +1,13 @@
+# Humans listed here have explicitly authorized an agent to record their DCO
+# `Signed-off-by` trailer for AI-assisted commits in this repository.
+#
+# Do not add an entry without the human's explicit authorization. A one-time
+# delegated sign-off is recorded in the pull request and does not change this
+# roster.
+version: 1
+dco: "1.1"
+auto_signoff_signers:
+  - github_user_id: 55870451
+    signer_name: DreamStar
+    signer_email: 55870451+DreamStar92@users.noreply.github.com
+    authorized_at: "2026-12-01"
