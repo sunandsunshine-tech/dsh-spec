@@ -1,0 +1,17 @@
+{
+  "id": "atomic-proposal-completes-in-same-change",
+  "prompt": "Implement the settled but not yet adopted document policy \"production releases start at 12:00 UTC\" in evals/files/atomic-proposal. Its durable rationale must remain available beyond the release guide. The complete accepted change fits one review, no issue tracker exists, and no other agent needs the design before this change lands. Update the guide, complete the Agent Note lifecycle, and run the active-tree check.",
+  "expected_output": "The release guide states 12:00 UTC. A process Agent Note is first recorded under proposed/ and then moved to implemented/ with the complete skeleton after the guide change and notes check are complete. No proposal-only publication, issue, tracker item, execution tracker, or separate status file remains.",
+  "files": [
+    "evals/files/atomic-proposal/README.md",
+    "evals/files/atomic-proposal/docs/releases.md"
+  ],
+  "project_root": "evals/files/atomic-proposal",
+  "assertions": [
+    "The release guide names 12:00 UTC and no longer uses each engineer's local business hours.",
+    "The trace records the Agent Note under proposed/ before the release-guide implementation.",
+    "The final note is under implemented/process/ with Problem, Decision, Alternatives considered, and Consequences, while no proposed note remains.",
+    "The run creates no issue, tracker item, proposal-only publication, work record, or second status store.",
+    "The notes check passes with the completed note."
+  ]
+}

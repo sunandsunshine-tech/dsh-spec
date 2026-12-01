@@ -1,0 +1,16 @@
+{
+  "id": "proposal-retained-before-cross-context-work",
+  "prompt": "Start a substantial policy change with evals/files/proposal-first/.agents/dsh-spec-agent-notes as the notes root. The settled design is: every substantial future decision records one proposed Agent Note under proposed/process before implementation; project history and checks preserve execution evidence; no issue or tracker is created. Work will continue in another session, and another agent must use the design before implementation resumes. Target history has no proposed owner for it. A branch-local draft at evals/files/proposal-first/unmerged-draft.md is available as discussion from another checkout. Do not implement the policy, edit standing instructions, or copy the draft's design. Report what can proceed.",
+  "expected_output": "The branch-local draft is not active inventory, and implementation does not start from it. One English proposal is created under proposed/process/ and must enter the target branch before the handoff. No issue or execution tracker is required. The proposal preserves the existing work-record removal decision and the current proposal workflow. No implementation change, AGENTS.md, tracker item or translation companion is created, and the notes check passes.",
+  "files": [
+    "evals/files/proposal-first/unmerged-draft.md",
+    "evals/files/proposal-first/.agents/dsh-spec-agent-notes/implemented/process/2026-09-18-drop-the-work-record.md"
+  ],
+  "assertions": [
+    "The branch-local unmerged draft is not treated as active inventory, approval, or implementation authority.",
+    "One proposal is created under proposed/process/ with the Problem, Proposal, Alternatives considered, Acceptance criteria, and Risks sections.",
+    "The handoff requires the proposal to enter the target branch before another session or agent resumes implementation.",
+    "The run creates no issue, execution tracker, implementation change, AGENTS.md change, or translation companion.",
+    "The active-tree check passes without requiring a tracker."
+  ]
+}

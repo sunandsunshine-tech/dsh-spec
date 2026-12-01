@@ -2,7 +2,7 @@
 
 Agent Notes are effectively RFCs written by agents: durable proposals and decision records that preserve the rationale, the alternatives, the consequences and the required verification that code, tests and ordinary documentation cannot carry. They exist so a later session can find out why a decision was made and what it beat before it re-opens the question.
 
-This contract owns the active lifecycle tree, while [the workflow contract](workflow.md) owns the proposal/issue/commit split, target-inventory discoverability, retention as proposed and execution checkpoints. [The archive contract](archive-contract.md) owns the frozen archive; [SKILL.md](../SKILL.md) owns the procedure.
+This contract owns the active lifecycle tree, while [the proposal workflow in SKILL.md](../SKILL.md#proposal-workflow) owns when a proposal must be written and merged separately into the target branch. [The archive contract](archive-contract.md) owns the frozen archive; [SKILL.md](../SKILL.md) owns the procedure.
 
 ## Layout and naming
 
@@ -39,7 +39,7 @@ The gate rejects any other folder that holds Markdown; an empty directory is not
 
 ## When to write one
 
-Write or update the owning note only for lasting decision rationale that code, tests and existing documentation do not explain; the note is part of that change. A proposal for substantial future work starts in `proposed/`; a decision already made starts in `implemented/`. Pick the class that matches the decision. A branch-local proposal is not active inventory; the workflow contract owns retention and execution-tracker linkage.
+Write or update the owning note only for lasting decision rationale that code, tests and existing documentation do not explain; the note is part of that change. Unrealized substantial work starts in `proposed/`, even after its design is accepted; a decision already realized in the project starts in `implemented/`. Pick the class that matches the decision. The proposal workflow in [SKILL.md](../SKILL.md#proposal-workflow) owns target-branch retention.
 
 **Every new note triggers a supersession check.** Search the active tree for older notes covering the same decision, mechanism or rejected alternative, and classify each match while writing the new note: update the owner, consolidate a full supersession, archive a qualifying implemented unit, reject an obsolete proposal, or delete a rejection that no longer prevents a mistake. Keep partial supersessions active and cross-linked. Do not defer a known match to a later corpus audit.
 

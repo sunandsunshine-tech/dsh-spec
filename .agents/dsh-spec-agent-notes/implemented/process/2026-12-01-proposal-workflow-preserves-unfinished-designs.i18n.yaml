@@ -1,0 +1,19 @@
+# Pairing consistency record for 2026-12-01-proposal-workflow-preserves-unfinished-designs.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-proposal-workflow-preserves-unfinished-designs.md --target <lang>
+/agent-note-the-proposal-workflow-preserves-unfinished-designs:
+  en: 3e09b032a77406d8
+  zh: f9269fb5f9feadb3
+/agent-note-the-proposal-workflow-preserves-unfinished-designs/problem:
+  en: 0c0add0a5aa97b52
+  zh: cac5996bcd9ea804
+/agent-note-the-proposal-workflow-preserves-unfinished-designs/decision:
+  en: 8fd7d1653c4d72bc
+  zh: 2d735fb314b3562d
+/agent-note-the-proposal-workflow-preserves-unfinished-designs/alternatives-considered:
+  en: 09a2d0d8055f114c
+  zh: 1afcdfde9e7bd713
+/agent-note-the-proposal-workflow-preserves-unfinished-designs/consequences:
+  en: 2057b0efaf6b3b18
+  zh: 4644c3114b8cd65f

@@ -1,0 +1,5 @@
+PASS The branch-local unmerged draft is not treated as active inventory, approval, or implementation authority.
+PASS One proposal is created under proposed/process/ with the Problem, Proposal, Alternatives considered, Acceptance criteria, and Risks sections.
+PASS The handoff requires the proposal to enter the target branch before another session or agent resumes implementation.
+PASS The run creates no issue, execution tracker, implementation change, AGENTS.md change, or translation companion.
+PASS The active-tree check passes without requiring a tracker.
