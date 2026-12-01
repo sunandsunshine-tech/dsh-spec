@@ -57,13 +57,16 @@ The repository develops and checks on Node.js 26. Shipped script bundles support
 
 ## AI involvement
 
-AI involvement is allowed. Every AI-assisted commit carries an `Assisted-by:` trailer for each machine that took part:
+AI involvement is allowed. Every AI-assisted commit records each distinct agent/model pair that materially contributed to the commit or its decisions:
 
-```
-Assisted-by: DeepSeek Harness (dsh)
+```text
+Assisted-by: OpenAI Codex (GPT-5)
+Assisted-by: OpenAI Codex (deepseek-flash)
 ```
 
-The trailers sit together in the final trailer block; a blank line starts a new paragraph and makes an earlier `Assisted-by:` invisible to Git's trailer parser. `Assisted-by:` records machine participation; `Signed-off-by:` still names the human author or committer who submits the work.
+`<agent-name>` names the product or harness that ran the AI. `<model-id>` is the exact identifier reported by that runtime and is treated as opaque; use `unknown` when the runtime exposes no identifier, and do not guess. Record one line per distinct pair. Put task roles, tool use, context topology and involvement detail in the pull request's AI Usage section. The gate checks the declared shape; review decides whether the agent name actually identifies the harness.
+
+The trailers use the exact `Assisted-by:` key spelling and sit together in the final trailer block; a blank line starts a new paragraph and makes an earlier `Assisted-by:` invisible to Git's trailer parser. `Assisted-by:` records machine participation; `Signed-off-by:` still names the human author or committer who submits the work.
 
 ## Developer Certificate of Origin
 
