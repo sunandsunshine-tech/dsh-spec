@@ -88,6 +88,13 @@ const COMMANDS: CommandContract[] = [
   { script: 'scripts/build-skills.ts', tool: 'build-skills.ts', unknownArgs: ['--no-such-option'], usageHint: true },
   { script: 'scripts/verify-corpus.ts', tool: 'verify-corpus.ts', unknownArgs: ['--no-such-option'], usageHint: true },
   {
+    script: 'scripts/sync-baseline.ts',
+    tool: 'sync-baseline.ts',
+    unknownArgs: ['--no-such-option'],
+    usageHint: true,
+    json: true,
+  },
+  {
     script: 'scripts/verify-sibling-references.ts',
     tool: 'verify-sibling-references.ts',
     unknownArgs: ['--no-such-option'],

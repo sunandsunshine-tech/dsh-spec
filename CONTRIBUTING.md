@@ -35,6 +35,7 @@ The subject contains the one canonical space-prefixed pull-request suffix. The b
 Each command below runs from the repository root and prints what it checked.
 
 ```sh
+pnpm run baseline:sync
 pnpm run check:corpus
 pnpm run check:static
 pnpm run skill:verify-bundles
@@ -44,11 +45,13 @@ node scripts/verify-dco.ts --base=origin/main
 
 `pnpm run check:static` checks formatting with Oxfmt, lint rules with Oxlint, and the TypeScript program with `tsrs`.
 
-`pnpm test` is the functional suite: what the DCO check decides about a range, the payload the vendored-notices submission posts, the skill gate, the Agent Note gate, the change-scope report, the draft lifecycle, the installed-copy refresh and the shipped pairing mechanism.
+`pnpm run baseline:sync` fetches the `submodules/dsh` gitlink pin into the shared depth-one cache under the repository's common Git directory. Run it before `pnpm test`; the functional suite reads the pinned Git objects without requiring a checked-out submodule. `pnpm run baseline:checkout` is reserved for tasks that must read the complete upstream tree.
+
+`pnpm test` is the functional suite: what the DCO check decides about a range, the payload the vendored-notices submission posts, the skill gate, the Agent Note gate, the change-scope report, the shared baseline cache, the draft lifecycle, the installed-copy refresh and the shipped pairing mechanism.
 
 `node scripts/verify-dco.ts --base=origin/main` reads a commit range and asserts that every unfolded `Signed-off-by:` in the final trailer block matches the commit's author or committer; CRLF and CR line endings follow the same folding rules as LF. A commit naming an allowlisted bot is verified through GitHub's committer account and signature; author attribution and `verification.verified` alone are not enough. The one fixed-address exception is Dependabot's `dependabot[bot] <support@github.com>`, accepted only when GitHub reports the committer as that bot and GitHub-signed; its rationale is in [the Dependabot decision record](.agents/dsh-spec-agent-notes/implemented/process/2026-10-13-dependabot-signs-with-a-fixed-address.md). Pull-request CI supplies the current title in default PR mode, which rejects every manual tracker suffix in the title and branch commit subjects and reports whether the prospective subject comes from the sole non-merge commit or the title. To include the title locally, run `DCO_PR_TITLE="$(gh pr view --json title --jq .title)" node scripts/verify-dco.ts --base=origin/main`.
 
-A ready change owes these checks passing on its exact head. CI installs the pinned toolchain and runs the corpus gate, `check:static`, the bundle check, the suite and the DCO check on every pull-request head without `[skip ci]`. On every push to `main`, it runs the corpus gate, `check:static`, the bundle check, the suite and the post-squash DCO check against the one landed commit. The bundle and static checks need the Vite+ toolchain locally; the corpus gate needs Node and the Git checkout, with no install or build.
+A ready change owes these checks passing on its exact head. CI installs the pinned toolchain and runs the corpus gate, the baseline sync, `check:static`, the bundle check, the suite and the DCO check on every pull-request head without `[skip ci]`. On every push to `main`, it runs the corpus gate, the baseline sync, `check:static`, the bundle check, the suite and the post-squash DCO check against the one landed commit. The bundle and static checks need the Vite+ toolchain locally; the corpus gate needs Node and the Git checkout, with no install or build.
 
 The repository develops and checks on Node.js 26. Shipped script bundles support Node.js `^24.11.0 || >=26.0.0`; Node 22 is not supported. The root `packageManager` pins pnpm and the root `vite-plus` devDependency pins the Vite+ toolchain, installed with `pnpm install`; the checks are TypeScript that Node strips by itself, the suite runs on `node --test`, and running them needs no build step. CI runs both supported Node lines. The pnpm version is recorded in three places — `packageManager`, the checks workflow's `pnpm/setup` version and the lockfile's self-management document — and `tests/toolchain.test.ts` fails when they disagree, so bump all three together.
 

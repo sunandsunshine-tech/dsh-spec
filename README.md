@@ -94,14 +94,14 @@ A change that needs a durable reason starts as a decision record: the note state
 | `skills/` | The deliverable: the skills, each with its own entry |
 | `package/` | Skill script sources, bundled into the work directory before landing |
 | `docs/` | The maintained bilingual guides for adopter installation and skill selection |
-| `scripts/` | Repository tooling that is not shipped: DCO, corpus gate, release audit, vendored notices, the bundle build/verify and refresh |
+| `scripts/` | Repository tooling that is not shipped: DCO, corpus gate, release audit, vendored notices, the bundle build/verify, refresh and shared baseline cache |
 | `tests/` | The functional suite for the repository tooling and the shipped script contracts |
 | `.agents/skills/` | Installed copies an agent loads: written by `gh skill install` or `pnpm run skill:refresh`, so an edit there is lost |
 | `.agents/dsh-spec-agent-notes/` | The decision records |
 | `.agents/dsh-spec-agents-md/` | Agent-facing detail the root `AGENTS.md` links |
 | `.agents/dsh-spec-translate-docs/` | The terminology table the paired documents share |
 | `.github/` | Issue templates, the CI workflows and the Dependabot configuration |
-| `submodules/dsh/` | The pinned extraction baseline: read it, never edit it |
+| `submodules/dsh/` | The pinned extraction baseline: cached by pin for tests, checked out on demand, and never edited |
 
 The commands this repository runs to format, test and check a change are in [AGENTS.md](AGENTS.md#commands).
 
