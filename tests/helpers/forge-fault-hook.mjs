@@ -28,11 +28,19 @@ const original = {
 const workGuard = process.env.DSH_FORGE_TEST_GUARD_WORK
 const workTarget = process.env.DSH_FORGE_TEST_WORK_TARGET
 const fault = process.env.DSH_FORGE_TEST_FAULT
+const faultSkip = Number.parseInt(process.env.DSH_FORGE_TEST_FAULT_SKIP ?? '0', 10)
+const faultLimitText = process.env.DSH_FORGE_TEST_FAULT_LIMIT
+const faultLimit = faultLimitText === undefined ? Number.POSITIVE_INFINITY : Number.parseInt(faultLimitText, 10)
+const faultCount = process.env.DSH_FORGE_TEST_FAULT_COUNT
 const barrierDirectory = process.env.DSH_FORGE_TEST_BARRIER_DIR
 const swapTarget = process.env.DSH_FORGE_TEST_SWAP_TARGET
 const holdRelease = process.env.DSH_FORGE_TEST_HOLD_RELEASE
+const pauseReady = process.env.DSH_FORGE_TEST_PAUSE_READY
+const pauseRelease = process.env.DSH_FORGE_TEST_PAUSE_RELEASE
+const landingObservation = process.env.DSH_FORGE_TEST_LANDING_OBSERVATION
 const installedLink = process.env.DSH_FORGE_TEST_INSTALLED_LINK
 const installedLinkTarget = process.env.DSH_FORGE_TEST_INSTALLED_LINK_TARGET
+let faultOccurrences = 0
 
 function pathValue(value) {
   if (typeof value === 'string') return resolve(value)
@@ -57,6 +65,14 @@ function transactionAt(path) {
 }
 
 function pointFor(operation, args) {
+  if (operation === 'realpathSync' && transactionAt(String(args[0]))) return 'recover-transaction-realpath'
+  if (operation === 'readdirSync' && transactionAt(String(args[0]))) return 'recover-transaction-read'
+  if (
+    operation === 'lstatSync' &&
+    landingObservation !== undefined &&
+    pathValue(args[0]) === resolve(landingObservation)
+  )
+    return 'recover-landing-observe'
   if (operation === 'cpSync' && basename(String(args[1])) === 'stage') return 'stage-copy'
   if (operation === 'renameSync') {
     const source = String(args[0])
@@ -96,15 +112,35 @@ function holdBeforeBarrier() {
   while (holdRelease === undefined || !original.existsSync(holdRelease)) Atomics.wait(waitArray, 0, 0, 10)
 }
 
+function pauseUntilReleased() {
+  if (pauseReady === undefined || pauseRelease === undefined)
+    throw new Error('pause requires DSH_FORGE_TEST_PAUSE_READY and DSH_FORGE_TEST_PAUSE_RELEASE')
+  original.writeFileSync(pauseReady, String(process.pid))
+  const waitArray = new Int32Array(new SharedArrayBuffer(4))
+  while (!original.existsSync(pauseRelease)) Atomics.wait(waitArray, 0, 0, 10)
+}
+
+function throwWithCauseCode(code, message) {
+  const nested = new Error(code === 'ENOENT' ? 'missing file in nested cause' : 'ENOENT text without an ENOENT code')
+  nested.code = code
+  throw new Error(message, { cause: nested })
+}
+
 function applyFault(point, operation, args, when) {
   if (fault === undefined) return false
   const [faultPoint, faultWhen, action] = fault.split(':')
   if (point !== faultPoint || when !== faultWhen) return false
+  faultOccurrences += 1
+  if (faultCount !== undefined) original.writeFileSync(faultCount, String(faultOccurrences))
+  if (faultOccurrences <= faultSkip || faultOccurrences - faultSkip > faultLimit) return false
   if (action === 'fail') throw new Error(`injected ${point} failure`)
   if (action === 'kill') {
     process.kill(process.pid, 'SIGKILL')
     throw new Error('SIGKILL did not terminate the child')
   }
+  if (action === 'pause') pauseUntilReleased()
+  if (action === 'cause-enoent') throwWithCauseCode('ENOENT', 'injected missing failure through the cause chain')
+  if (action === 'cause-eacces') throwWithCauseCode('EACCES', 'injected non-missing failure through the cause chain')
   if (action === 'barrier') waitForPeer()
   if (action === 'hold') holdBeforeBarrier()
   if (action === 'claim-transaction') original.mkdirSync(resolve(String(args[0])))
