@@ -277,12 +277,13 @@ test('the roster rejects symlinked files and invalid UTF-8', () => {
 })
 
 test('the CI workflow validates the roster before admission', () => {
-  const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
-    jobs?: { validate?: { steps?: { name?: string; run?: string; if?: unknown }[] } }
+  const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/metadata.yml'), 'utf8')) as {
+    jobs?: { metadata?: { steps?: { name?: string; run?: string; if?: unknown }[] } }
   }
-  const step = workflow.jobs?.validate?.steps?.find((candidate) => candidate.name === 'the DCO auto-signoff roster')
+  const steps = workflow.jobs?.metadata?.steps ?? []
+  const rosterSteps = steps.filter((candidate) => candidate.name === 'the DCO auto-signoff roster')
 
-  assert.ok(step, 'the roster step belongs to the validating job')
-  assert.equal(step.run, 'node scripts/dco-authorization.ts check')
-  assert.equal(step.if, undefined, 'the roster check cannot be disabled by a step condition')
+  assert.equal(rosterSteps.length, 1, 'the roster step belongs once to the metadata job')
+  assert.equal(rosterSteps[0]?.run, 'node scripts/dco-authorization.ts check')
+  assert.equal(rosterSteps[0]?.if, undefined, 'the roster check cannot be disabled by a step condition')
 })

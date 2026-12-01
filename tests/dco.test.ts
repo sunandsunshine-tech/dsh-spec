@@ -24,6 +24,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { parse } from 'yaml'
 import { makeFixture, REPO_ROOT } from './helpers/fixtures.ts'
 import type { Fixture } from './helpers/fixtures.ts'
 import { runScript } from './helpers/cli.ts'
@@ -1327,34 +1328,44 @@ test('CI checks the prospective PR commit and the landed squash commit with thei
   // The gate asks GitHub about a commit claiming a bot identity, so the step that runs it in CI
   // needs a token in its environment: `gh` reads `GITHUB_TOKEN` as well as `GH_TOKEN` and refuses
   // without either, which would redden the check for a commit the gate would otherwise accept.
-  const workflow = readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')
-  assert.match(
-    workflow,
-    /pull_request:\s*\n\s*types: \[opened, synchronize, reopened, edited\]/,
-    'title edits retrigger the pull-request workflow',
+  const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/metadata.yml'), 'utf8')) as {
+    on?: { pull_request?: { types?: string[] } }
+    jobs?: {
+      metadata?: {
+        steps?: {
+          name?: string
+          if?: unknown
+          run?: string
+          env?: Record<string, string>
+        }[]
+      }
+    }
+  }
+  assert.deepEqual(
+    workflow.on?.pull_request?.types,
+    ['opened', 'synchronize', 'reopened', 'edited'],
+    'title edits retrigger the metadata workflow',
   )
-  const steps = workflow.split(/\n(?= {6}- )/).filter((block) => block.includes('verify-dco.ts'))
+  const steps = (workflow.jobs?.metadata?.steps ?? []).filter((step) => step.run?.includes('verify-dco.ts'))
 
   assert.equal(steps.length, 2, 'pull-request and landed-squash commits each run the DCO gate')
-  const pullRequestStep = steps.find((step) => step.includes('github.event.pull_request')) ?? steps[0]!
+  const pullRequestStep = steps.find((step) => step.run?.includes('github.event.pull_request'))
   const landedStep = steps.find((step) => step !== pullRequestStep)
+  assert.ok(pullRequestStep, 'a pull request checks its exact event base and head')
   assert.ok(landedStep, 'a push to main checks the landed squash commit')
-  assert.match(pullRequestStep, /(GH_TOKEN|GITHUB_TOKEN):/)
-  assert.match(
-    pullRequestStep,
-    /DCO_PR_TITLE:\s*\$\{\{\s*github\.event\.pull_request\.title\s*\}\}/,
-    'the DCO step supplies the pull-request title',
+  assert.equal(pullRequestStep.if, "github.event_name == 'pull_request'")
+  assert.equal(pullRequestStep.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(pullRequestStep.env?.DCO_PR_TITLE, '${{ github.event.pull_request.title }}')
+  assert.equal(
+    pullRequestStep.run,
+    'node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"',
+    'the DCO step uses the exact event base and pull-request head',
   )
-  assert.match(
-    pullRequestStep,
-    /run: node scripts\/verify-dco\.ts --base="origin\/\$\{\{ github\.base_ref \}\}" --head="\$\{\{ github\.event\.pull_request\.head\.sha \}\}"/,
-    'the DCO step uses the verified base and pull-request head',
-  )
-  assert.match(landedStep, /if: github\.event_name == 'push'/)
-  assert.match(landedStep, /(GH_TOKEN|GITHUB_TOKEN):/)
-  assert.match(
-    landedStep,
-    /run: node scripts\/verify-dco\.ts --base="\$\{\{ github\.event\.before \}\}" --head="\$\{\{ github\.sha \}\}" --mode=squash-commit/,
+  assert.equal(landedStep.if, "github.event_name == 'push'")
+  assert.equal(landedStep.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(
+    landedStep.run,
+    'node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit',
     'a main push checks the exact landed squash commit',
   )
 })
