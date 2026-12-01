@@ -29,6 +29,7 @@ function prepareFixture(t: TestContext): {
   root: string
   profiles: string
   chrome: string
+  events: string
   browserPidFile: string
   childPidFile: string
 } {
@@ -47,6 +48,7 @@ function prepareFixture(t: TestContext): {
     root,
     profiles,
     chrome,
+    events: join(root, 'cdp-events.jsonl'),
     browserPidFile: join(root, 'browser.pid'),
     childPidFile: join(root, 'browser-child.pid'),
   }
@@ -62,6 +64,7 @@ function runCapture(
   fixture: ReturnType<typeof prepareFixture>,
   mode: string,
   deadlineMs: number,
+  environment: NodeJS.ProcessEnv = {},
 ): { result: SpawnSyncReturns<string>; elapsedMs: number } {
   const started = Date.now()
   const result = spawnSync(process.execPath, ['capture-browser.mjs'], {
@@ -70,17 +73,28 @@ function runCapture(
       ...process.env,
       CAPTURE_DEADLINE_MS: String(deadlineMs),
       CHROME_PATH: fixture.chrome,
+      FAKE_CDP_EVENTS: fixture.events,
       FAKE_CDP_BROWSER_PID_FILE: fixture.browserPidFile,
       FAKE_CDP_CHILD_PID_FILE: fixture.childPidFile,
       FAKE_CDP_MODE: mode,
       SAVE_DELAY_MS: '0',
       TMPDIR: fixture.profiles,
+      ...environment,
     },
     encoding: 'utf8',
     timeout: 8_000,
   })
   assert.equal(result.error, undefined, result.error?.message)
   return { result, elapsedMs: Date.now() - started }
+}
+
+function captureEvents(fixture: ReturnType<typeof prepareFixture>): Array<Record<string, unknown>> {
+  if (!existsSync(fixture.events)) return []
+  return readFileSync(fixture.events, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
 }
 
 async function assertPidGone(pidFile: string): Promise<void> {
@@ -159,17 +173,38 @@ void test('browser GIF capture rejects pending commands after a post-handshake d
   await assertNoRunArtifacts(fixture)
 })
 
-void test('browser GIF capture enforces one complete deadline and still cleans up', async (t) => {
+void test('browser GIF capture starts its 250 ms deadline after the CDP handshake and targets Page.enable', async (t) => {
   if (!supportsProcessGroups(t)) return
   const fixture = prepareFixture(t)
   seedOldEvidence(fixture.root)
-  const { result, elapsedMs } = runCapture(fixture, 'hang', 250)
+  const { result } = runCapture(fixture, 'hang', 250, {
+    FAKE_CDP_STARTUP_DELAY_MS: '600',
+    CHROME_READY_TIMEOUT_MS: '2000',
+    CDP_HANDSHAKE_TIMEOUT_MS: '2000',
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr ?? '', /CAPTURE_TIMEOUT: capture deadline exceeded while waiting for Page\.enable/)
+  const events = captureEvents(fixture)
+  assert.ok(events.some((entry) => entry.event === 'startup-delay' && entry.delayMs === 600))
+  assert.ok(events.some((entry) => entry.event === 'websocket-open'))
+  assert.ok(events.some((entry) => entry.event === 'command' && entry.method === 'Page.enable'))
+  assert.equal(existsSync(join(fixture.root, 'evidence-local')), false)
+  await assertNoRunArtifacts(fixture)
+})
+
+void test('browser GIF capture reports a separate bounded CDP handshake failure', async (t) => {
+  if (!supportsProcessGroups(t)) return
+  const fixture = prepareFixture(t)
+  seedOldEvidence(fixture.root)
+  const { result } = runCapture(fixture, 'handshake-hang', 5_000, {
+    CDP_HANDSHAKE_TIMEOUT_MS: '100',
+  })
   assert.notEqual(result.status, 0)
   assert.match(
     result.stderr ?? '',
-    /capture deadline exceeded while waiting for (?:the Chrome DevTools endpoint|a page target|the CDP WebSocket handshake|Page\.enable)/,
+    /CDP_CONNECT_TIMEOUT: Chrome DevTools WebSocket handshake did not open within 100 ms/,
   )
-  assert.ok(elapsedMs < 3_000, `deadline took ${elapsedMs}ms`)
+  assert.ok(captureEvents(fixture).some((entry) => entry.event === 'handshake-hang'))
   assert.equal(existsSync(join(fixture.root, 'evidence-local')), false)
   await assertNoRunArtifacts(fixture)
 })

@@ -5,14 +5,26 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+class CaptureError extends Error {
+  constructor(code, message, options) {
+    super(message, options)
+    this.name = 'CaptureError'
+    this.code = code
+  }
+}
+
 function positiveInteger(name, fallback) {
   const value = Number(process.env[name] ?? fallback)
-  if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`)
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new CaptureError('INVALID_TIMEOUT', `${name} must be a positive integer`)
+  }
   return value
 }
 
 const captureDeadlineMs = positiveInteger('CAPTURE_DEADLINE_MS', 60_000)
 const serverReadyTimeoutMs = positiveInteger('SERVER_READY_TIMEOUT_MS', 10_000)
+const chromeReadyTimeoutMs = positiveInteger('CHROME_READY_TIMEOUT_MS', 20_000)
+const cdpHandshakeTimeoutMs = positiveInteger('CDP_HANDSHAKE_TIMEOUT_MS', 15_000)
 const root = import.meta.dirname
 const evidence = join(root, 'evidence-local')
 rmSync(evidence, { recursive: true, force: true })
@@ -27,7 +39,7 @@ if (!chrome) throw new Error('set CHROME_PATH to a Chrome or Edge executable')
 
 const profile = mkdtempSync(join(tmpdir(), 'gif-evidence-chrome-'))
 const staging = mkdtempSync(join(root, '.evidence-local-run-'))
-const deadlineAt = Date.now() + captureDeadlineMs
+let captureDeadlineAt
 const server = spawn(process.execPath, [join(root, 'server.mjs')], {
   cwd: root,
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -39,20 +51,20 @@ let published = false
 let closeSocket = () => socket?.close()
 
 function deadlineError(operation) {
-  return new Error(`capture deadline exceeded while waiting for ${operation}`)
+  return new CaptureError('CAPTURE_TIMEOUT', `capture deadline exceeded while waiting for ${operation}`)
 }
 
 function remaining(operation) {
-  const value = deadlineAt - Date.now()
+  if (captureDeadlineAt === undefined) throw new CaptureError('CAPTURE_FAILED', 'capture deadline has not started')
+  const value = captureDeadlineAt - Date.now()
   if (value <= 0) throw deadlineError(operation)
   return value
 }
 
-async function withinDeadline(promise, operation, limitMs = remaining(operation)) {
-  const timeoutMs = Math.min(limitMs, remaining(operation))
+async function withinTimeout(promise, timeoutMs, timeoutError) {
   let timer
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(deadlineError(operation)), timeoutMs)
+    timer = setTimeout(() => reject(timeoutError), timeoutMs)
   })
   try {
     return await Promise.race([promise, timeout])
@@ -170,14 +182,20 @@ async function cleanup() {
 }
 
 async function waitForServer() {
-  return withinDeadline(
+  return withinTimeout(
     new Promise((resolve, reject) => {
-      server.once('error', reject)
-      server.once('exit', (code) => reject(new Error(`capture server exited before reporting a URL: ${code}`)))
+      server.once('error', (error) =>
+        reject(
+          new CaptureError('SERVER_UNREADY', 'capture server could not start: ' + error.message, { cause: error }),
+        ),
+      )
+      server.once('exit', (code) =>
+        reject(new CaptureError('SERVER_UNREADY', `capture server exited before reporting a URL: ${code}`)),
+      )
       server.stdout.once('data', (chunk) => resolve(chunk.toString().trim()))
     }),
-    'the capture server URL',
-    Math.min(serverReadyTimeoutMs, remaining('the capture server URL')),
+    serverReadyTimeoutMs,
+    new CaptureError('SERVER_UNREADY', `capture server did not report a URL within ${serverReadyTimeoutMs} ms`),
   )
 }
 
@@ -202,40 +220,52 @@ async function startBrowser() {
       stdio: ['ignore', 'ignore', 'pipe'],
     },
   )
-  return withinDeadline(
+  return withinTimeout(
     new Promise((resolve, reject) => {
       let output = ''
-      browser.once('error', reject)
+      browser.once('error', (error) =>
+        reject(new CaptureError('CHROME_START_FAILED', 'Chrome could not start: ' + error.message, { cause: error })),
+      )
       browser.stderr.on('data', (chunk) => {
         output += chunk.toString()
         const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(output)
         if (match) resolve(match[1])
       })
-      browser.once('exit', (code) => reject(new Error(`Chrome exited before DevTools was ready: ${code}`)))
+      browser.once('exit', (code) =>
+        reject(new CaptureError('CHROME_START_FAILED', `Chrome exited before DevTools was ready: ${code}`)),
+      )
     }),
-    'the Chrome DevTools endpoint',
-    Math.min(20_000, remaining('the Chrome DevTools endpoint')),
+    chromeReadyTimeoutMs,
+    new CaptureError(
+      'CHROME_READY_TIMEOUT',
+      `Chrome did not expose a DevTools endpoint within ${chromeReadyTimeoutMs} ms`,
+    ),
   )
 }
 
 async function findPageTarget(devtoolsUrl) {
   const endpoint = new URL(devtoolsUrl)
-  while (Date.now() < deadlineAt) {
+  const targetDeadlineAt = Date.now() + chromeReadyTimeoutMs
+  while (Date.now() < targetDeadlineAt) {
     try {
       const response = await fetch(`http://127.0.0.1:${endpoint.port}/json/list`, {
-        signal: AbortSignal.timeout(Math.max(1, Math.min(1_000, remaining('a page target')))),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(1_000, targetDeadlineAt - Date.now()))),
       })
-      const targets = await response.json()
-      const target = targets.find((candidate) => candidate.type === 'page')
-      if (target) return target
+      if (response.ok) {
+        const targets = await response.json()
+        const target = targets.find((candidate) => candidate.type === 'page')
+        if (target) return target
+      }
     } catch (error) {
       if (error?.name !== 'AbortError' && error?.name !== 'TimeoutError' && error?.cause?.code !== 'ECONNREFUSED') {
-        throw error
+        throw new CaptureError('CHROME_TARGET_UNAVAILABLE', 'Chrome DevTools target lookup failed', {
+          cause: error,
+        })
       }
     }
     await delay(50)
   }
-  throw deadlineError('a page target')
+  throw new CaptureError('CHROME_TARGET_UNAVAILABLE', 'Chrome did not create a page target in time')
 }
 
 async function connectToPage(pageTarget) {
@@ -317,13 +347,17 @@ async function connectToPage(pageTarget) {
     socket?.close()
   }
 
-  await withinDeadline(
+  await withinTimeout(
     new Promise((resolve, reject) => {
       rejectOpen = reject
       socket.addEventListener('open', resolve, { once: true })
       if (socketFailure) rejectOpen(socketFailure)
     }),
-    'the CDP WebSocket handshake',
+    cdpHandshakeTimeoutMs,
+    new CaptureError(
+      'CDP_CONNECT_TIMEOUT',
+      `Chrome DevTools WebSocket handshake did not open within ${cdpHandshakeTimeoutMs} ms`,
+    ),
   )
   rejectOpen = undefined
 
@@ -376,6 +410,7 @@ async function capture() {
   const devtoolsUrl = await startBrowser()
   const pageTarget = await findPageTarget(devtoolsUrl)
   const cdp = await connectToPage(pageTarget)
+  captureDeadlineAt = Date.now() + captureDeadlineMs
 
   async function screenshot(name) {
     const result = await cdp.command('Page.captureScreenshot', {
@@ -500,6 +535,7 @@ async function run() {
 }
 
 run().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error))
+  const code = error instanceof CaptureError ? error.code : 'CAPTURE_FAILED'
+  console.error(code + ': ' + (error instanceof Error ? error.message : String(error)))
   process.exitCode = 1
 })

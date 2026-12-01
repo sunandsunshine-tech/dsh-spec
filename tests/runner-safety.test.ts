@@ -20,6 +20,8 @@ import { once } from 'node:events'
 import http from 'node:http'
 import { test } from 'node:test'
 
+import { createEvidenceRoot } from './helpers/evidence-root.ts'
+
 const safety = (await import('./skill-evals/runner-safety.mjs' as string)) as {
   MODEL_EVIDENCE_LIMITS: {
     artifactBytes: number
@@ -1316,9 +1318,7 @@ test('the real model runner seeds tmpfs mounts, applies root patches, and collec
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-model-smoke-'))
-  const evidenceDate = '2099-12-31-runner-safety-smoke'
-  const evidenceRoot = join(repository, 'tests', 'skill-evals', 'evidence')
-  const cleanupRoot = join(evidenceRoot, evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-safety-smoke')
   const output = join(cleanupRoot, 'dsh-spec-error-handling', 'sandbox-report')
   try {
     const codexHome = join(root, 'codex-home')
@@ -1421,7 +1421,6 @@ test('the real model runner seeds tmpfs mounts, applies root patches, and collec
     }
     assert.equal(recorded.change_root, '.')
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1433,11 +1432,8 @@ test('the real model runner retains typed trigger evidence only for the expected
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-trigger-smoke-'))
-  const evidenceDate = '2099-12-31-runner-trigger-smoke'
-  const evidenceRoot = join(repository, 'tests', 'skill-evals', 'evidence')
-  const cleanupRoot = join(evidenceRoot, evidenceDate)
-  const wrongEvidenceDate = '2099-12-31-runner-trigger-wrong-marker'
-  const wrongCleanupRoot = join(evidenceRoot, wrongEvidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-trigger-smoke')
+  const wrongCleanupRoot = createEvidenceRoot(t, 'runner-trigger-wrong-marker')
   const output = join(cleanupRoot, 'dsh-spec-ci-test-reliability', 'trigger', 'parallel-port-collision')
   try {
     const { codexHome, bin } = createFakeCodexHarness(root)
@@ -1503,8 +1499,6 @@ test('the real model runner retains typed trigger evidence only for the expected
     assert.match(String(wrong.stderr), /trigger response selected the wrong skill/)
     assert.equal(existsSync(wrongOutput), false)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
-    rmSync(wrongCleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1614,9 +1608,7 @@ test('the real model runner skips final and artifact processing after model fail
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-model-failure-'))
-  const evidenceDate = '2099-12-31-runner-safety-failure'
-  const evidenceRoot = join(repository, 'tests', 'skill-evals', 'evidence')
-  const cleanupRoot = join(evidenceRoot, evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-safety-failure')
   const output = join(cleanupRoot, 'dsh-spec-error-handling', 'failed-sandbox-report')
   try {
     const codexHome = join(root, 'codex-home')
@@ -1680,7 +1672,6 @@ test('the real model runner skips final and artifact processing after model fail
     assert.equal(existsSync(output), false)
     assert.doesNotMatch(result.stderr, /Codex final response|artifact above/)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1692,8 +1683,7 @@ test('the subagent runner rejects zero-exit rollout storage failures before prom
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-rollout-failure-'))
-  const evidenceDate = '2099-12-31-runner-rollout-failure'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-rollout-failure')
   const output = join(cleanupRoot, 'dsh-spec-find-simplifications', 'rollout-storage-failure')
   try {
     const { codexHome, bin } = createFakeCodexHarness(root)
@@ -1726,7 +1716,6 @@ test('the subagent runner rejects zero-exit rollout storage failures before prom
     assert.match(String(result.stderr), /\/codex-home\/sessions\/run\.jsonl/)
     assert.equal(existsSync(output), false)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1738,8 +1727,7 @@ test('the real runner rejects unwrapped and structured collab failures before pr
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-structured-failures-'))
-  const evidenceDate = '2099-12-31-runner-structured-failures'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-structured-failures')
   const cases = [
     {
       output: join(cleanupRoot, 'dsh-spec-error-handling', 'unwrapped-rollout'),
@@ -1780,7 +1768,6 @@ test('the real runner rejects unwrapped and structured collab failures before pr
       assert.equal(existsSync(item.output), false)
     }
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1792,8 +1779,7 @@ test('the subagent runner rejects a zero-exit trace without a returned child sta
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-child-state-'))
-  const evidenceDate = '2099-12-31-runner-missing-child-state'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-missing-child-state')
   const output = join(cleanupRoot, 'dsh-spec-find-simplifications', 'missing-child-state')
   try {
     const { codexHome, bin } = createFakeCodexHarness(root)
@@ -1820,7 +1806,6 @@ test('the subagent runner rejects a zero-exit trace without a returned child sta
     assert.match(String(result.stderr), /no completed child state/)
     assert.equal(existsSync(output), false)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1832,8 +1817,7 @@ test('the real model runner refuses a zero-exit trace without a terminal turn ev
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-terminal-event-'))
-  const evidenceDate = '2099-12-31-runner-terminal-event'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-terminal-event')
   const output = join(cleanupRoot, 'dsh-spec-error-handling', 'missing-terminal-event')
   try {
     const { codexHome, bin } = createFakeCodexHarness(root)
@@ -1857,7 +1841,6 @@ test('the real model runner refuses a zero-exit trace without a terminal turn ev
     assert.match(String(result.stderr), /terminal turn event/)
     assert.equal(existsSync(output), false)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1871,8 +1854,7 @@ test('the real model runner enforces its whole-run deadline before promotion', (
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-deadline-'))
-  const evidenceDate = '2099-12-31-runner-deadline'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-deadline')
   const output = join(cleanupRoot, 'dsh-spec-error-handling', 'deadline')
   try {
     const { codexHome, bin } = createFakeCodexHarness(root)
@@ -1896,7 +1878,6 @@ test('the real model runner enforces its whole-run deadline before promotion', (
     assert.equal(existsSync(output), false)
     assert.ok(performance.now() - started < 10_000, 'deadline did not terminate the sandbox')
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -1908,8 +1889,7 @@ test('the real model runner binds comparison linkage and rejects stale counterpa
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-target-absent-'))
-  const evidenceDate = '2099-12-31-runner-target-absent'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-target-absent')
   const skill = 'dsh-spec-speed-up-perf'
   const candidateOutput = join(cleanupRoot, skill, 'candidate')
   const baselineOutput = join(cleanupRoot, skill, 'baseline')
@@ -2175,7 +2155,6 @@ test('the real model runner binds comparison linkage and rejects stale counterpa
       }),
     )
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -2187,8 +2166,7 @@ test('the real model runner rejects a privacy canary in model output before prom
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-privacy-canary-'))
-  const evidenceDate = '2099-12-31-runner-privacy-canary'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-privacy-canary')
   const skill = 'dsh-spec-speed-up-perf'
   const output = join(cleanupRoot, skill, 'private-corpus-remains-aggregate')
   try {
@@ -2215,7 +2193,6 @@ test('the real model runner rejects a privacy canary in model output before prom
     assert.match(String(result.stderr), /model stdout.*private-performance-corpus/)
     assert.equal(existsSync(output), false)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -2227,8 +2204,7 @@ test('the real model runner rejects the raw host home path before sanitization',
   }
   const repository = dirname(import.meta.dirname)
   const root = mkdtempSync(join(tmpdir(), 'runner-home-canary-'))
-  const evidenceDate = '2099-12-31-runner-home-canary'
-  const cleanupRoot = join(repository, 'tests', 'skill-evals', 'evidence', evidenceDate)
+  const cleanupRoot = createEvidenceRoot(t, 'runner-home-canary')
   const skill = 'dsh-spec-speed-up-perf'
   const output = join(cleanupRoot, skill, 'private-corpus-remains-aggregate')
   try {
@@ -2255,7 +2231,6 @@ test('the real model runner rejects the raw host home path before sanitization',
     assert.match(String(result.stderr), /model stdout.*current-home/)
     assert.equal(existsSync(output), false)
   } finally {
-    rmSync(cleanupRoot, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })

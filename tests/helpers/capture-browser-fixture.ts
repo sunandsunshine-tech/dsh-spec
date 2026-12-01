@@ -62,6 +62,12 @@ function killRecordedProcess(path: string): void {
 
 export function createCaptureFixture(t: TestContext, prefix: string): CaptureFixture {
   const root = mkdtempSync(join(tmpdir(), prefix))
+  t.after(() => {
+    killRecordedProcess(descendantPidFile)
+    killRecordedProcess(chromePidFile)
+    killRecordedProcess(serverPidFile)
+    rmSync(root, { recursive: true, force: true })
+  })
   const evidence = join(root, 'evidence-local')
   const serverPidFile = join(root, 'server.pid')
   const chromePidFile = join(root, 'chrome.pid')
@@ -73,13 +79,6 @@ export function createCaptureFixture(t: TestContext, prefix: string): CaptureFix
   chmodSync(join(root, 'fake-chrome'), 0o755)
   cpSync(join(HELPER_ROOT, 'fake-capture-descendant.mjs'), join(root, 'fake-capture-descendant.mjs'))
   cpSync(join(HELPER_ROOT, 'fake-capture-server.mjs'), join(root, 'fake-capture-server.mjs'))
-
-  t.after(() => {
-    killRecordedProcess(descendantPidFile)
-    killRecordedProcess(chromePidFile)
-    killRecordedProcess(serverPidFile)
-    rmSync(root, { recursive: true, force: true })
-  })
 
   return {
     root,

@@ -32,6 +32,7 @@ import { test } from 'node:test'
 
 import { createCaptureFixture, waitForProcessGone } from './helpers/capture-browser-fixture.ts'
 import { isolatedGitEnv, REPO_ROOT } from './helpers/fixtures.ts'
+import { stageSkillWithEvals } from './helpers/skill-evals-stage.ts'
 
 const safety = (await import('./skill-evals/runner-safety.mjs' as string)) as {
   isolatedGitEnvironment(
@@ -178,11 +179,6 @@ interface RetainedEvidenceObservation {
     target_skill_tree_sha256: string | null
     dependency_skill_tree_sha256: string
   }
-}
-
-interface StagedSkill {
-  temporaryRoot: string
-  skillRoot: string
 }
 
 interface RequiredProfile {
@@ -1852,23 +1848,6 @@ function assertCurrentTypedBehaviorEvidence(skill: string, scenarioId: string): 
   assert.equal(metadata.deadline_ms, 1_800_000)
 }
 
-function stageSkillWithEvals(skill: string): StagedSkill {
-  const temporaryRoot = mkdtempSync(join(tmpdir(), 'skill-evals-'))
-  const skillRoot = join(temporaryRoot, skill)
-  cpSync(join(REPO_ROOT, 'skills', skill), skillRoot, { recursive: true })
-  cpSync(join(EVAL_SOURCE_ROOT, skill, 'evals'), join(skillRoot, 'evals'), { recursive: true })
-  for (const scenario of readCorpus(skill).evals) {
-    for (const sibling of scenario.install ?? []) {
-      const siblingSource = join(REPO_ROOT, 'skills', sibling)
-      if (!existsSync(join(siblingSource, 'SKILL.md'))) {
-        throw new Error(`${scenario.id} installs missing sibling ${sibling}`)
-      }
-      cpSync(siblingSource, join(skillRoot, '.agents', 'skills', sibling), { recursive: true })
-    }
-  }
-  return { temporaryRoot, skillRoot }
-}
-
 function assertInputFile(skillRoot: string, file: string, label: string): string {
   assert.ok(file.startsWith('evals/files/'), label + ' names an input outside evals/files/')
   const absolute = join(skillRoot, file)
@@ -3029,7 +3008,7 @@ test('merging stacked PRs trigger corpus separates official landing from adjacen
   assert.match(corpus.queries[8]?.query ?? '', /gh stack extension is not installed/i)
 })
 
-test('pr-description eval covers issue exceptions and review update boundaries', () => {
+test('pr-description eval covers issue exceptions and review update boundaries', (t) => {
   const corpus = readCorpus('dsh-spec-pr-description')
   assert.equal(corpus.evals.length, 8)
   assert.deepEqual(
@@ -3223,7 +3202,7 @@ test('pr-description eval covers issue exceptions and review update boundaries',
     ],
     [41, 53, 57],
   )
-  stageSkillWithEvals('dsh-spec-pr-description')
+  stageSkillWithEvals(t, 'dsh-spec-pr-description')
 })
 
 test('pr-description trigger corpus separates descriptions from adjacent work', () => {
@@ -3268,7 +3247,7 @@ test('pr-description trigger corpus separates descriptions from adjacent work', 
   }
 })
 
-test('prose-standard eval covers proposition restoration and leakage keeps', () => {
+test('prose-standard eval covers proposition restoration and leakage keeps', (t) => {
   const skill = 'dsh-spec-prose-standard'
   const corpus = readCorpus(skill)
   assert.deepEqual(
@@ -3305,7 +3284,7 @@ test('prose-standard eval covers proposition restoration and leakage keeps', () 
   assert.match(leakageSource, /This change replaces/)
   assert.match(leakageSource, /First normalize/)
 
-  stageSkillWithEvals(skill)
+  stageSkillWithEvals(t, skill)
 })
 
 test('prose-standard trigger corpus separates durable prose from adjacent work', () => {
@@ -4176,8 +4155,7 @@ test('completion evidence and handoff evidence are both present for absent capab
 
 test('development eval corpora stage into a temporary skill with the official layout', (t) => {
   for (const required of ALL_REQUIRED) {
-    const { temporaryRoot, skillRoot } = stageSkillWithEvals(required.skill)
-    t.after(() => rmSync(temporaryRoot, { recursive: true, force: true }))
+    const { skillRoot } = stageSkillWithEvals(t, required.skill)
     assert.equal(skillRoot.split(sep).at(-1), required.skill)
     assert.equal(
       readFileSync(join(skillRoot, 'evals', 'evals.json'), 'utf8'),
@@ -4215,8 +4193,7 @@ test('development eval corpora stage into a temporary skill with the official la
 })
 
 test('the translation fixture starts as a consistent existing pair', (t) => {
-  const { temporaryRoot, skillRoot } = stageSkillWithEvals('dsh-spec-translate-docs')
-  t.after(() => rmSync(temporaryRoot, { recursive: true, force: true }))
+  const { skillRoot } = stageSkillWithEvals(t, 'dsh-spec-translate-docs')
   const script = join(skillRoot, 'scripts/translate-pair.mjs')
   const result = spawnSync(
     process.execPath,
@@ -4387,7 +4364,7 @@ test('forge description evidence binds the behavior scenario and trigger corpus'
   assertCurrentTriggerEvidence(skill, evidenceRoot, true)
 })
 
-test('agents-md evidence covers scope, pointers, and stale updates', () => {
+test('agents-md evidence covers scope, pointers, and stale updates', (t) => {
   const skill = 'dsh-spec-agents-md'
   const corpus = readCorpus(skill)
   assert.deepEqual(
@@ -4425,10 +4402,10 @@ test('agents-md evidence covers scope, pointers, and stale updates', () => {
   const readme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
   assert.match(readme, /passed 10 of 10 reviewer-certified assertions/)
   assert.match(readme, /All\s+seven decisions matched the expected outcome/)
-  stageSkillWithEvals(skill)
+  stageSkillWithEvals(t, skill)
 })
 
-test('agents-md trigger corpus separates standing instructions from adjacent work', () => {
+test('agents-md trigger corpus separates standing instructions from adjacent work', (t) => {
   const skill = 'dsh-spec-agents-md'
   assertTriggerCorpusIdentity(skill)
   const corpus = JSON.parse(readFileSync(join(EVAL_SOURCE_ROOT, skill, 'trigger-evals.json'), 'utf8')) as {
@@ -4457,7 +4434,7 @@ test('agents-md trigger corpus separates standing instructions from adjacent wor
     assertNonEmptyString(query.id, 'agents-md trigger id')
     assertNonEmptyString(query.query, query.id + ' trigger query')
   }
-  stageSkillWithEvals(skill)
+  stageSkillWithEvals(t, skill)
 })
 
 test('forge current behavior evidence binds every current scenario', () => {
@@ -5322,7 +5299,52 @@ test('client UI capture bounds an unresponsive CDP command and removes its run',
   await assertCaptureProcessesGone(fixture)
 })
 
-test('client UI capture bounds the whole run when target discovery hangs', async (t) => {
+test('client UI capture starts the capture deadline only after the CDP handshake', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the deterministic fake Chrome executable uses POSIX launch semantics')
+    return
+  }
+  const fixture = createCaptureFixture(t, 'capture-post-handshake-deadline-')
+  fixture.seedOldEvidence()
+  const result = fixture.run('command-timeout', {
+    FAKE_CHROME_STARTUP_DELAY_MS: '600',
+    CHROME_READY_TIMEOUT_MS: '2000',
+    CDP_COMMAND_TIMEOUT_MS: '2000',
+    CAPTURE_TIMEOUT_MS: '250',
+  })
+
+  assertCaptureDidNotTimeOut(result)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /CAPTURE_TIMEOUT: capture did not finish within 250 ms/)
+  const chromeEvents = fixture.events(fixture.chromeEvents)
+  assert.ok(chromeEvents.some((entry) => entry.event === 'startup-delay' && entry.delayMs === 600))
+  assert.ok(chromeEvents.some((entry) => entry.event === 'websocket-open'))
+  assert.ok(chromeEvents.some((entry) => entry.event === 'command' && entry.method === 'Page.enable'))
+  assert.equal(existsSync(fixture.evidence), false)
+  await assertCaptureProcessesGone(fixture)
+})
+
+test('client UI capture gives the CDP handshake its own bounded failure', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the deterministic fake Chrome executable uses POSIX launch semantics')
+    return
+  }
+  const fixture = createCaptureFixture(t, 'capture-handshake-timeout-')
+  fixture.seedOldEvidence()
+  const result = fixture.run('handshake-hang', {
+    CDP_COMMAND_TIMEOUT_MS: '100',
+    CAPTURE_TIMEOUT_MS: '2000',
+  })
+
+  assertCaptureDidNotTimeOut(result)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /CDP_CONNECT_TIMEOUT: Chrome DevTools WebSocket handshake did not open within 100 ms/)
+  assert.ok(fixture.events(fixture.chromeEvents).some((entry) => entry.event === 'handshake-hang'))
+  assert.equal(existsSync(fixture.evidence), false)
+  await assertCaptureProcessesGone(fixture)
+})
+
+test('client UI capture bounds Chrome target discovery before the capture phase', async (t) => {
   if (process.platform === 'win32') {
     t.skip('the deterministic fake Chrome executable uses POSIX launch semantics')
     return
@@ -5331,13 +5353,13 @@ test('client UI capture bounds the whole run when target discovery hangs', async
   fixture.seedOldEvidence()
   const result = fixture.run('overall-timeout', {
     CDP_COMMAND_TIMEOUT_MS: '2000',
-    CHROME_READY_TIMEOUT_MS: '2000',
-    CAPTURE_TIMEOUT_MS: '200',
+    CHROME_READY_TIMEOUT_MS: '100',
+    CAPTURE_TIMEOUT_MS: '2000',
   })
 
   assertCaptureDidNotTimeOut(result)
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /CAPTURE_TIMEOUT: capture did not finish within 200 ms/)
+  assert.match(result.stderr, /CHROME_TARGET_UNAVAILABLE: Chrome DevTools target lookup failed/)
   assert.equal(existsSync(fixture.evidence), false)
   await assertCaptureProcessesGone(fixture)
 })
