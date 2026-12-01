@@ -1,0 +1,22 @@
+# Pairing consistency record for 2026-12-01-assisted-by-names-agent-and-model.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-assisted-by-names-agent-and-model.md --target <lang>
+/agent-note-assisted-by-names-an-agent-and-model:
+  en: 3aa23ebf83999ed8
+  zh: 21cb31bafbd93f65
+/agent-note-assisted-by-names-an-agent-and-model/problem:
+  en: f26a7a644c38b0a7
+  zh: 8efb260e9abc3192
+/agent-note-assisted-by-names-an-agent-and-model/decision:
+  en: 1b8ed2b35e81552b
+  zh: ea09cca6f2bd26eb
+/agent-note-assisted-by-names-an-agent-and-model/verification:
+  en: 2df70a740cf5ff29
+  zh: 54c253ea674f1883
+/agent-note-assisted-by-names-an-agent-and-model/alternatives-considered:
+  en: 3df9512fbb5782c3
+  zh: dcb15bb178d39b0a
+/agent-note-assisted-by-names-an-agent-and-model/consequences:
+  en: 982dcb296597e2ed
+  zh: 785124685726ec26

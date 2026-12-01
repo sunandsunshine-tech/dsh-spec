@@ -14,7 +14,7 @@ GitHub 当前生效的 squash 标题设置为 `COMMIT_OR_PR_TITLE`。恰好包�
 
 跟踪器和评审引用应放在 PR 正文中。标题和每条分支提交主题都不得包含手工 `(#N)` 后缀，包括一条后缀，以及前面没有空白的后缀。GitHub 在创建 squash 提交时会用 PR 编号提供恰好一个后缀。主题检查读取 Git 的 `%s` 呈现结果，而不是提交消息的第一条物理行，因此开头的空行无法隐藏后缀。规范后缀还必须位于主题的真正末尾：其编号是一个正整数，采用不补零的十进制写法，而且末尾空白，包括不换行空格，不会被裁掉。
 
-提交主题描述最终产生的改动，而不是评审、rebase 或会话机制。AI 披露与 DCO 的决定仍归[把仓库公开](2026-09-24-opening-this-repository.zh.md)所有。在这个提交主题的应用点上，每条 AI 协助的提交都在 `Assisted-by:` trailer 中写明每台参与的机器，并且仍携带 DCO 的 `Signed-off-by:`；两个 trailer 互不替代，本记录也不建立第二套 AI 或 DCO 策略。
+提交主题描述最终产生的改动，而不是评审、rebase 或会话机制。AI 披露与 DCO 的决定仍归[把仓库公开](2026-09-24-opening-this-repository.zh.md)所有。在这个提交主题的应用点上，每条 AI 协助的提交都携带由[Assisted-by 指明 agent 与模型](2026-12-01-assisted-by-names-agent-and-model.zh.md)所拥有的规范 `Assisted-by:` 身份，并且仍携带 DCO 的 `Signed-off-by:`；两个 trailer 互不替代，本记录也不建立第二套 AI 或 DCO 策略。
 
 贡献者规则和示例位于 [`CONTRIBUTING.md`](../../../../CONTRIBUTING.md)。根目录的 [`AGENTS.md`](../../../../AGENTS.md) 向 agent 给出操作规则，并提供回链。[四块式描述所有者](../../../../skills/dsh-spec-pr-description/SKILL.md)及其 [AI Usage 参考](../../../../skills/dsh-spec-pr-description/references/ai-usage.md)仍是 PR 正文的唯一所有者；本记录不重复这些约定。
 

@@ -40,6 +40,7 @@ pnpm run check:corpus
 pnpm run check:static
 pnpm run skill:verify-bundles
 pnpm test
+node scripts/dco-authorization.ts check
 node scripts/verify-dco.ts --base=origin/main
 ```
 
@@ -49,21 +50,24 @@ node scripts/verify-dco.ts --base=origin/main
 
 `pnpm test` is the functional suite: what the DCO check decides about a range, the payload the vendored-notices submission posts, the skill gate, the Agent Note gate, the change-scope report, the shared baseline cache, the draft lifecycle, the installed-copy refresh and the shipped pairing mechanism.
 
-`node scripts/verify-dco.ts --base=origin/main` reads a commit range and asserts that every unfolded `Signed-off-by:` in the final trailer block matches the commit's author or committer; CRLF and CR line endings follow the same folding rules as LF. A commit naming an allowlisted bot is verified through GitHub's committer account and signature; author attribution and `verification.verified` alone are not enough. The one fixed-address exception is Dependabot's `dependabot[bot] <support@github.com>`, accepted only when GitHub reports the committer as that bot and GitHub-signed; its rationale is in [the Dependabot decision record](.agents/dsh-spec-agent-notes/implemented/process/2026-10-13-dependabot-signs-with-a-fixed-address.md). Pull-request CI supplies the current title in default PR mode, which rejects every manual tracker suffix in the title and branch commit subjects and reports whether the prospective subject comes from the sole non-merge commit or the title. To include the title locally, run `DCO_PR_TITLE="$(gh pr view --json title --jq .title)" node scripts/verify-dco.ts --base=origin/main`.
+`node scripts/dco-authorization.ts check` validates the PR-head standing sign-off roster in [`.github/dco-authors.yml`](.github/dco-authors.yml). `node scripts/verify-dco.ts --base=origin/main` reads a commit range and asserts that every unfolded `Signed-off-by:` in the final trailer block matches the commit's author or committer; CRLF and CR line endings follow the same folding rules as LF. A commit naming an allowlisted bot is verified through GitHub's committer account and signature; author attribution and `verification.verified` alone are not enough. The one fixed-address exception is Dependabot's `dependabot[bot] <support@github.com>`, accepted only when GitHub reports the committer as that bot and GitHub-signed; its rationale is in [the Dependabot decision record](.agents/dsh-spec-agent-notes/implemented/process/2026-10-13-dependabot-signs-with-a-fixed-address.md). Pull-request CI supplies the current title in default PR mode, which rejects every manual tracker suffix in the title and branch commit subjects and reports whether the prospective subject comes from the sole non-merge commit or the title. To include the title locally, run `DCO_PR_TITLE="$(gh pr view --json title --jq .title)" node scripts/verify-dco.ts --base=origin/main`.
 
-A ready change owes these checks passing on its exact head. CI installs the pinned toolchain and runs the corpus gate, the baseline sync, `check:static`, the bundle check, the suite and the DCO check on every pull-request head without `[skip ci]`. On every push to `main`, it runs the corpus gate, the baseline sync, `check:static`, the bundle check, the suite and the post-squash DCO check against the one landed commit. The bundle and static checks need the Vite+ toolchain locally; the corpus gate needs Node and the Git checkout, with no install or build.
+A ready change owes these checks passing on its exact head. CI installs the pinned toolchain and runs the corpus gate, the baseline sync, `check:static`, the bundle check, the suite, the DCO roster check and the DCO check on every pull-request head without `[skip ci]`. On every push to `main`, it runs the corpus gate, the baseline sync, `check:static`, the bundle check, the suite, the DCO roster check and the post-squash DCO check against the one landed commit. The bundle and static checks need the Vite+ toolchain locally; the corpus gate needs Node and the Git checkout, with no install or build.
 
 The repository develops and checks on Node.js 26. Shipped script bundles support Node.js `^24.11.0 || >=26.0.0`; Node 22 is not supported. The root `packageManager` pins pnpm and the root `vite-plus` devDependency pins the Vite+ toolchain, installed with `pnpm install`; the checks are TypeScript that Node strips by itself, the suite runs on `node --test`, and running them needs no build step. CI runs both supported Node lines. The pnpm version is recorded in three places — `packageManager`, the checks workflow's `pnpm/setup` version and the lockfile's self-management document — and `tests/toolchain.test.ts` fails when they disagree, so bump all three together.
 
 ## AI involvement
 
-AI involvement is allowed. Every AI-assisted commit carries an `Assisted-by:` trailer for each machine that took part:
+AI involvement is allowed. Every AI-assisted commit records each distinct agent/model pair that materially contributed to the commit or its decisions:
 
-```
-Assisted-by: DeepSeek Harness (dsh)
+```text
+Assisted-by: OpenAI Codex (GPT-5)
+Assisted-by: OpenAI Codex (deepseek-flash)
 ```
 
-The trailers sit together in the final trailer block; a blank line starts a new paragraph and makes an earlier `Assisted-by:` invisible to Git's trailer parser. `Assisted-by:` records machine participation; `Signed-off-by:` still names the human author or committer who submits the work.
+`<agent-name>` names the product or harness that ran the AI. `<model-id>` is the exact identifier reported by that runtime and is treated as opaque; use `unknown` when the runtime exposes no identifier, and do not guess. Record one line per distinct pair. Put task roles, tool use, context topology and involvement detail in the pull request's AI Usage section. The gate checks the declared shape; review decides whether the agent name actually identifies the harness.
+
+The trailers use the exact `Assisted-by:` key spelling and sit together in the final trailer block; a blank line starts a new paragraph and makes an earlier `Assisted-by:` invisible to Git's trailer parser. `Assisted-by:` records machine participation; `Signed-off-by:` still names the human author or committer who submits the work.
 
 ## Developer Certificate of Origin
 
@@ -73,7 +77,16 @@ Every commit carries at least one `Signed-off-by:` line in its final trailer blo
 git commit --signoff
 ```
 
-`Signed-off-by:` is the [Developer Certificate of Origin](https://developercertificate.org/) 1.1 certification that the contributor has the right to submit the work under the repository's license. The line names the commit's author or committer, never a third party; an agent does not sign on another person's behalf, and a person does not sign for an agent. A commit whose final block lacks a sign-off, or contains one naming neither recorded identity, is sent back.
+`Signed-off-by:` is the [Developer Certificate of Origin](https://developercertificate.org/) 1.1 certification that the contributor has the right to submit the work under the repository's license. The line names the commit's author or committer, never a third party, and a person does not sign for an agent. An agent may record the human's sign-off only after an explicit one-time or standing authorization under the delegated sign-off rule below. A commit whose final block lacks a sign-off, or contains one naming neither recorded identity, is sent back.
+
+### Delegated sign-off
+
+The agent reads [`.github/dco-authors.yml`](.github/dco-authors.yml) from the PR head before adding `Signed-off-by:`. A matching pair of `signer_name` and `signer_email` is standing authorization. Otherwise the agent presents a prominent choice and stops until the human explicitly selects one of:
+
+- **One-time delegated sign-off:** the agent records `Signed-off-by:` for that PR only and does not change the roster. Any later PR requires a fresh choice. The PR description states that the sign-off is one-time delegated.
+- **Standing sign-off:** the agent adds the exact GitHub numerical user id, signer name, signer email and authorization date to the roster, then records the trailer for the current PR. Future PRs with the same signer name and email need no repeated prompt.
+
+General task authorization, account ownership and historical DCO trailers do not establish either choice. The roster names the accountable human, not an agent or model; `Assisted-by:` records machine participation. Roster changes are subject to review, and `node scripts/dco-authorization.ts check` must pass.
 
 The DCO is the whole inbound-rights arrangement from the first contribution onward. **There is no Contributor License Agreement.**
 

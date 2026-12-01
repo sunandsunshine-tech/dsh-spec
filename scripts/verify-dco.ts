@@ -9,8 +9,9 @@
  *
  * The same commit-admission step enforces the mechanical tracker-suffix boundary. Before a squash,
  * neither the pull-request title nor a branch commit subject may carry the suffix GitHub supplies.
- * If a commit declares AI assistance, every `Assisted-by:` header must also be in the final trailer
- * block; a blank line starts a new paragraph and makes an earlier header invisible to Git trailers.
+ * If a commit declares AI assistance, every `Assisted-by:` header must use the canonical
+ * `<agent-name> (<model-id>)` value and sit in the final trailer block; a blank line starts a new
+ * paragraph and makes an earlier header invisible to Git trailers.
  * The prospective subject comes from the commit subject for a pull request with one non-merge
  * commit and from the pull-request title otherwise. An already-landed squash commit is checked only
  * in the explicit `squash-commit` mode, which requires one commit with one parent. Subject checks
@@ -38,8 +39,8 @@ import { execFileSync } from 'node:child_process'
 
 const USAGE = `usage: verify-dco.ts [--root=<dir>] [--base=<ref>] [--head=<ref>] [--pr-title=<text>] [--mode=<mode>]
 
-Check final-block sign-offs and AI-assistance trailers, plus the mechanical prospective or landed
-squash-subject boundary.
+Check final-block sign-offs and canonical AI-assistance trailers, plus the mechanical prospective or
+landed squash-subject boundary.
 Environment: DCO_ROOT, DCO_BASE, DCO_HEAD, DCO_PR_TITLE and DCO_MODE are fallbacks for the options.
 DCO_PR_TITLE is required in PR mode when GITHUB_EVENT_NAME is pull_request.
 
@@ -165,6 +166,107 @@ function parsedTrailers(message: string): string[] {
   return gitWithInput(input, 'interpret-trailers', '--parse')
     .split('\n')
     .filter((line) => line.length > 0)
+}
+
+/** A canonical Assisted-by trailer: an agent name, then one opaque model identifier. */
+const CANONICAL_ASSISTED_BY = /^Assisted-by: ([^()\s]+(?: [^()\s]+)*) \(([^()\s]+)\)$/
+const UNSAFE_IDENTITY_CHARACTER = /[\p{Cc}\p{Zl}\p{Zp}]/u
+const UNICODE_FORMAT_CHARACTER = /\p{Cf}/gu
+const PLACEHOLDER_AGENTS = new Set(['agent', 'agentname'])
+const PLACEHOLDER_MODELS = new Set(['model', 'modelid', 'modelversion'])
+
+/** Whether either side is one of the documented metavariables rather than a supplied identity. */
+function hasPlaceholderIdentity(agent: string, model: string): boolean {
+  const normalizedAgent = agent.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalizedModel = model.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return PLACEHOLDER_AGENTS.has(normalizedAgent) || PLACEHOLDER_MODELS.has(normalizedModel)
+}
+
+/** Parse one canonical line, rejecting documentation placeholders rather than accepting them. */
+function assistedByIdentity(line: string): { agent: string; model: string } | undefined {
+  const match = CANONICAL_ASSISTED_BY.exec(line)
+  if (match === null) return undefined
+  const agent = match[1]!
+  const model = match[2]!
+  if (
+    UNSAFE_IDENTITY_CHARACTER.test(agent) ||
+    UNSAFE_IDENTITY_CHARACTER.test(model) ||
+    !/[\p{L}\p{N}]/u.test(agent) ||
+    !/[\p{L}\p{N}]/u.test(model) ||
+    hasPlaceholderIdentity(agent, model)
+  ) {
+    return undefined
+  }
+  return { agent, model }
+}
+
+/** Render untrusted trailer text without letting control characters reach a terminal. */
+function displayTrailerLine(line: string): string {
+  return JSON.stringify(line).replace(
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+    (character) => `\\u{${character.codePointAt(0)!.toString(16).padStart(4, '0')}}`,
+  )
+}
+
+/** ASCII case folding is the duplicate identity rule; Unicode format characters cannot hide a repeat. */
+function normalizedAgentName(agent: string): string {
+  return agent.replace(UNICODE_FORMAT_CHARACTER, '').replace(/[A-Z]/g, (character) => character.toLowerCase())
+}
+
+/** Record canonical-key, canonical-value and duplicate identity failures without repeating a cause. */
+function validateAssistedBy(
+  sha: string,
+  rawLines: string[],
+  finalLines: string[],
+  failures: Map<string, string[]>,
+): void {
+  const badKeys = new Set<string>()
+  const badValues = new Set<string>()
+  for (const line of rawLines) {
+    if (!line.startsWith('Assisted-by: ')) {
+      badKeys.add(line)
+      continue
+    }
+    if (assistedByIdentity(line) === undefined) badValues.add(line.trimEnd())
+  }
+  for (const line of finalLines) {
+    if (!line.startsWith('Assisted-by: ')) continue
+    if (assistedByIdentity(line) === undefined) badValues.add(line.trimEnd())
+  }
+  for (const line of badKeys) {
+    recordFailure(
+      failures,
+      sha,
+      `${sha.slice(0, 12)}  Assisted-by key must be exactly "Assisted-by:": ${displayTrailerLine(line)}`,
+    )
+  }
+  for (const line of badValues) {
+    recordFailure(
+      failures,
+      sha,
+      `${sha.slice(0, 12)}  Assisted-by value must be "<agent-name> (<model-id>)": ${displayTrailerLine(line)}`,
+    )
+  }
+
+  const seen: { agent: string; model: string; line: string }[] = []
+  for (const line of finalLines) {
+    const identity = assistedByIdentity(line)
+    if (identity === undefined) continue
+    const previous = seen.find(
+      (candidate) =>
+        normalizedAgentName(candidate.agent) === normalizedAgentName(identity.agent) &&
+        candidate.model === identity.model,
+    )
+    if (previous !== undefined) {
+      recordFailure(
+        failures,
+        sha,
+        `${sha.slice(0, 12)}  duplicate final-block Assisted-by identity: ${displayTrailerLine(line)} duplicates ${displayTrailerLine(previous.line)}`,
+      )
+      continue
+    }
+    seen.push({ ...identity, line })
+  }
 }
 
 function git(...a: string[]): string {
@@ -360,7 +462,7 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
     .replace(/\r\n?/g, '\n')
     .split('\n')
     .filter((line) => /^Assisted-by[ \t]*:/i.test(line))
-  const parsedAssistedBy = trailers.filter((line) => /^Assisted-by:\s+/i.test(line))
+  const parsedAssistedBy = trailers.filter((line) => /^Assisted-by[ \t]*:/i.test(line))
   if (rawAssistedBy.length !== parsedAssistedBy.length) {
     recordFailure(
       assistedByFailures,
@@ -368,6 +470,7 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
       `${sha.slice(0, 12)}  Assisted-by must be in the same final trailer block as Signed-off-by; a blank line makes an earlier header invisible to Git trailers`,
     )
   }
+  validateAssistedBy(sha, rawAssistedBy, parsedAssistedBy, assistedByFailures)
   const signoffs = trailers
     .filter((line) => /^Signed-off-by:\s+/i.test(line))
     .map((line) => line.replace(/^Signed-off-by:\s+/i, '').trim())
@@ -473,11 +576,11 @@ if (signoffFailures.size > 0) {
 }
 
 if (assistedByFailures.size > 0) {
-  console.error(
-    `verify-dco: final-trailer Assisted-by checks failed for ${assistedByFailures.size} of ${commits.length} commit(s):`,
-  )
+  console.error(`verify-dco: Assisted-by checks failed for ${assistedByFailures.size} of ${commits.length} commit(s):`)
   for (const lines of assistedByFailures.values()) for (const line of lines) console.error(`  ${line}`)
-  console.error('verify-dco: move every Assisted-by header into the contiguous final trailer block')
+  console.error(
+    'verify-dco: move every Assisted-by header into the contiguous final trailer block, format it as "<agent-name> (<model-id>)", and record each distinct pair once',
+  )
 }
 
 if (botVerificationFailures.size > 0) {

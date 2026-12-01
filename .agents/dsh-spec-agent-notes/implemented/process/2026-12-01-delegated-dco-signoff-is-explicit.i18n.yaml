@@ -1,0 +1,22 @@
+# Pairing consistency record for 2026-12-01-delegated-dco-signoff-is-explicit.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-delegated-dco-signoff-is-explicit.md --target <lang>
+/agent-note-delegated-dco-sign-off-is-explicit:
+  en: bb4a0943656f2772
+  zh: 4d1b7c1176c65fe1
+/agent-note-delegated-dco-sign-off-is-explicit/problem:
+  en: a3acf3b2cff33665
+  zh: 3c5269737c37f853
+/agent-note-delegated-dco-sign-off-is-explicit/decision:
+  en: 9c5b3c50f9d70c9b
+  zh: 2a58a77788c60fef
+/agent-note-delegated-dco-sign-off-is-explicit/verification:
+  en: 2f3bbed98a4c3dff
+  zh: ee9355ef21188cf4
+/agent-note-delegated-dco-sign-off-is-explicit/alternatives-considered:
+  en: 4115b7fb1275320e
+  zh: 58c3c8b51582f369
+/agent-note-delegated-dco-sign-off-is-explicit/consequences:
+  en: d1e19f48be5b52be
+  zh: af6b9cab983032a5

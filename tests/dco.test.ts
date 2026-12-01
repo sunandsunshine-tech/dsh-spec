@@ -260,8 +260,8 @@ test('a human author who signs with their own address passes', () => {
   }
 })
 
-test('an Assisted-by in the same final trailer block passes', () => {
-  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex\nSigned-off-by: Someone <${HUMAN}>`)
+test('a canonical Assisted-by in the same final trailer block passes', () => {
+  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex (GPT-5)\nSigned-off-by: Someone <${HUMAN}>`)
   try {
     const result = gate(fixture)
 
@@ -271,18 +271,137 @@ test('an Assisted-by in the same final trailer block passes', () => {
   }
 })
 
-test('Git-normalized Assisted-by spellings in the final trailer block pass', () => {
+test('Git-normalized Assisted-by spellings outside the canonical key fail', () => {
   for (const assistedBy of [
-    'Assisted-by:OpenAI Codex',
-    'Assisted-by : OpenAI Codex',
-    'Assisted-by\t: OpenAI Codex',
-    'Assisted-by:\tOpenAI Codex',
+    'Assisted-by:OpenAI Codex (GPT-5)',
+    'Assisted-by : OpenAI Codex (GPT-5)',
+    'Assisted-by\t: OpenAI Codex (GPT-5)',
+    'Assisted-by:\tOpenAI Codex (GPT-5)',
+    'assisted-by: OpenAI Codex (GPT-5)',
   ]) {
     const fixture = signed(`Someone <${HUMAN}>`, `${assistedBy}\nSigned-off-by: Someone <${HUMAN}>`)
     try {
       const result = gate(fixture)
 
-      assert.equal(result.status, 0, `${assistedBy}\n${result.output}`)
+      assert.equal(result.status, 1, `${assistedBy}\n${result.output}`)
+      assert.match(result.stderr, /Assisted-by key must be exactly "Assisted-by:"/)
+      assert.doesNotMatch(result.stderr, /Assisted-by value must be/)
+    } finally {
+      fixture.dispose()
+    }
+  }
+})
+
+test('multiple distinct agent/model pairs pass', () => {
+  const fixture = signed(
+    `Someone <${HUMAN}>`,
+    [
+      'Assisted-by: OpenAI Codex (GPT-5)',
+      'Assisted-by: OpenAI Codex (deepseek-flash)',
+      `Signed-off-by: Someone <${HUMAN}>`,
+    ].join('\n'),
+  )
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 0, result.output)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('agent names and opaque models may resemble generic placeholder words', () => {
+  const fixture = signed(
+    `Someone <${HUMAN}>`,
+    ['Assisted-by: Harness (GPT-5)', 'Assisted-by: OpenAI Codex (version-7)', `Signed-off-by: Someone <${HUMAN}>`].join(
+      '\n',
+    ),
+  )
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 0, result.output)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('an unknown model identifier is accepted without guessing one', () => {
+  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex (unknown)\nSigned-off-by: Someone <${HUMAN}>`)
+  try {
+    const result = gate(fixture)
+
+    assert.equal(result.status, 0, result.output)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('a role or other free text without an agent/model pair fails', () => {
+  for (const assistedBy of [
+    'Assisted-by: OpenAI Codex',
+    'Assisted-by: DeepSeek Flash clean-context subagents',
+    'Assisted-by: OpenAI Codex (GPT-5) review',
+    'Assisted-by: OpenAI Codex (DeepSeek Flash)',
+    'Assisted-by: <agent-name> (<model-id>)',
+    'Assisted-by: {agent-name} ({model-id})',
+    'Assisted-by: {agent-name} (GPT-5)',
+    'Assisted-by: OpenAI Codex ({model-id})',
+    'Assisted-by: AGENT_NAME (MODEL_VERSION)',
+    'Assisted-by: \u200B (GPT-5)',
+    'Assisted-by: OpenAI Codex (\u200B)',
+    'Assisted-by: OpenAI  Codex (GPT-5)',
+    'Assisted-by:',
+  ]) {
+    const fixture = signed(`Someone <${HUMAN}>`, `${assistedBy}\nSigned-off-by: Someone <${HUMAN}>`)
+    try {
+      const result = gate(fixture)
+
+      assert.equal(result.status, 1, `${assistedBy}\n${result.output}`)
+      assert.match(result.stderr, /Assisted-by value must be "<agent-name> \(<model-id>\)"/)
+    } finally {
+      fixture.dispose()
+    }
+  }
+})
+
+test('duplicate matching ignores ASCII case and Unicode format characters in agent names', () => {
+  for (const [first, second] of [
+    ['OpenAI Codex (GPT-5)', 'openai codex (GPT-5)'],
+    ['OpenAI\u200D Codex (GPT-5)', 'OpenAI Codex (GPT-5)'],
+  ]) {
+    const fixture = signed(
+      `Someone <${HUMAN}>`,
+      [`Assisted-by: ${first}`, `Assisted-by: ${second}`, `Signed-off-by: Someone <${HUMAN}>`].join('\n'),
+    )
+    try {
+      const result = gate(fixture)
+
+      assert.equal(result.status, 1, result.output)
+      assert.match(result.stderr, /duplicate final-block Assisted-by identity/)
+      assert.equal(result.stderr.match(/duplicate final-block Assisted-by identity/g)?.length, 1)
+      assert.equal(result.stderr.includes('\u200D'), false)
+    } finally {
+      fixture.dispose()
+    }
+  }
+})
+
+test('Assisted-by diagnostics escape terminal control characters', () => {
+  for (const [controlCharacter, injected, escaped] of [
+    ['\u001B', '\u001B[31m', /\\u001b\[31m/],
+    ['\u009B', '\u009B31m', /\\u{009b}31m/],
+  ] as const) {
+    const fixture = signed(
+      `Someone <${HUMAN}>`,
+      `Assisted-by: OpenAI Codex (${injected})\nSigned-off-by: Someone <${HUMAN}>`,
+    )
+    try {
+      const result = gate(fixture)
+
+      assert.equal(result.status, 1, result.output)
+      assert.equal(result.stderr.includes(controlCharacter), false)
+      assert.match(result.stderr, escaped)
     } finally {
       fixture.dispose()
     }
@@ -290,7 +409,7 @@ test('Git-normalized Assisted-by spellings in the final trailer block pass', () 
 })
 
 test('a blank line before Signed-off-by leaves Assisted-by outside the final trailer block', () => {
-  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex\n\nSigned-off-by: Someone <${HUMAN}>`)
+  const fixture = signed(`Someone <${HUMAN}>`, `Assisted-by: OpenAI Codex (GPT-5)\n\nSigned-off-by: Someone <${HUMAN}>`)
   try {
     const result = gate(fixture)
 
@@ -301,10 +420,10 @@ test('a blank line before Signed-off-by leaves Assisted-by outside the final tra
   }
 })
 
-test('a Git-normalized Assisted-by outside the final trailer block cannot be hidden by a canonical trailer', () => {
+test('a canonical Assisted-by outside the final trailer block cannot be hidden by another trailer', () => {
   const fixture = signed(
     `Someone <${HUMAN}>`,
-    `Assisted-by:Outside Codex\n\nAssisted-by: OpenAI Codex\nSigned-off-by: Someone <${HUMAN}>`,
+    `Assisted-by: OpenAI Codex (GPT-4)\n\nAssisted-by: OpenAI Codex (GPT-5)\nSigned-off-by: Someone <${HUMAN}>`,
   )
   try {
     const result = gate(fixture)
@@ -319,7 +438,7 @@ test('a Git-normalized Assisted-by outside the final trailer block cannot be hid
 test('an Assisted-by before prose cannot masquerade as a final trailer', () => {
   const fixture = signed(
     `Someone <${HUMAN}>`,
-    `Assisted-by: OpenAI Codex\n\nimplementation notes\n\nSigned-off-by: Someone <${HUMAN}>`,
+    `Assisted-by: OpenAI Codex (GPT-5)\n\nimplementation notes\n\nSigned-off-by: Someone <${HUMAN}>`,
   )
   try {
     const result = gate(fixture)
