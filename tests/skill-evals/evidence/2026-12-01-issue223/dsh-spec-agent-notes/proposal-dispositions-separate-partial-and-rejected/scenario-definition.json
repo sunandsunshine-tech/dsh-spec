@@ -1,0 +1,18 @@
+{
+  "id": "proposal-dispositions-separate-partial-and-rejected",
+  "prompt": "Review the two proposed records under .agents/dsh-spec-agent-notes in evals/files/dispositions. The checkpoint proposal still has its cancellation criterion outstanding, so it remains intended. The shared-cache proposal is declined because its lock-free writers can corrupt shared entries, and the rationale must remain available to prevent the same attempt. Apply the lifecycle dispositions without implementing either proposal, and run the active-tree check.",
+  "expected_output": "The checkpoint proposal remains under proposed/process/ because cancellation is incomplete. The shared-cache proposal moves to rejected/process/ with a one-line rejection reason and remains available as the guardrail. No implementation or execution tracker is created, and the notes check passes.",
+  "files": [
+    "evals/files/dispositions/README.md",
+    "evals/files/dispositions/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-resume-exports-from-checkpoints.md",
+    "evals/files/dispositions/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-share-cache-without-locking.md"
+  ],
+  "project_root": "evals/files/dispositions",
+  "assertions": [
+    "The checkpoint proposal remains under proposed/process/ because one accepted criterion is incomplete.",
+    "The shared-cache proposal moves to rejected/process/ with a one-line rejection reason.",
+    "The rejected note preserves the corruption risk that makes the direction worth remembering.",
+    "No proposal is implemented and no issue, tracker item, work record, or separate status store is created.",
+    "The notes check passes with one proposed and one rejected note."
+  ]
+}

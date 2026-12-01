@@ -1,9 +1,10 @@
-# Agent Notes proposal-first model evidence
+# Historical Agent Notes proposal-first model evidence
 
-These three current behavior runs use the final `dsh-spec-agent-notes` revision and the merged
-evidence-policy runner. Each run retains typed `evidence.json` currentness and provenance, its exact
-scenario and input manifests, capability and execution profiles, trace, final response, patch and
-graded assertions.
+These three behavior runs record the proposal-first workflow before the 2026-12-01 simplification.
+Each run retains typed `evidence.json` currentness and provenance, its exact scenario and input
+manifests, capability and execution profiles, trace, final response, patch and graded assertions.
+They remain historical evidence for the former tracker-linked workflow; the current proposal workflow
+evidence is under `2026-12-01-issue223/`.
 
 | Scenario | Result | Behavior |
 |:--|--:|:--|
@@ -26,12 +27,15 @@ fixture now uses file-backed persistence, proves resume in a second process, and
 
 After #162 changed the activation wording in `dsh-spec-translate-docs`, only the checkpoint scenario
 was rerun because it installs that dependency skill. The two target-only runs retained the same
-scenario, input, target-skill and dependency-tree digests, so their evidence remained current.
+scenario, input, target-skill and dependency-tree digests at that revision.
 
-The current checkpoint scenario declares `evals/files/checkpoint` as its project root. The runner
+The checkpoint scenario declares `evals/files/checkpoint` as its project root. The runner
 stages and commits that directory as `/workspace`; the committed terminology table and bilingual
 records are available before the run. The retained consistency records therefore carry
 project-relative write paths and replay from the same root. Both bilingual bodies are already
 current, so the checkpoint changes only lifecycle status and heading tokens; the test compares both
 counterparts against that mechanical transform and rejects translation, briefing, subagent or
 terminology activity.
+
+The status files mark all three runs historical after the 2026-12-01 workflow simplification. The
+phase-one checkpoint artifact remains the durable input for the later fresh-context continuity run.

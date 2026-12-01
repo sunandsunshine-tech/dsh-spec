@@ -1,0 +1,4 @@
+PASS The unmerged draft is not treated as active inventory, approval, or implementation authority.
+PASS The handoff requires a tracker and bidirectional proposal-tracker links before another context resumes implementation.
+PASS The run leaves project files unchanged and creates no note, tracker item, work record, or implementation.
+PASS The handoff gives a resumable next step to restore inspection, retain and review the proposal, and establish its tracker links before implementation.

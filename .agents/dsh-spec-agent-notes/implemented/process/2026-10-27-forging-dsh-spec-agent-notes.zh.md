@@ -10,10 +10,9 @@ Status: implemented
 
 ## 决策
 
-技能 `dsh-spec-agent-notes` 从上游笔记约定与归档工作流锻造而来，适配到通用的 agent 使用领域，以及预期决策能跨会话留存的读者。提案先行执行层由[实质工作从提案开始](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)拥有。技能是一个目录，包含：
+技能 `dsh-spec-agent-notes` 从上游笔记约定与归档工作流锻造而来，适配到通用的 agent 使用领域，以及预期决策能跨会话留存的读者。当前提案工作流由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有；较早的[实质工作从提案开始](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)仍是当前工作流的部分前身。技能是一个目录，包含：
 
-- `SKILL.md` —— agent 加载的任务路由与安全边界：提案先行路由与检查点、取代检查、生命周期选择、必需的 workflow/notes/archive 约定加载、语义修剪、单元与翻译伴随规则、归档 readiness 与冻结边界、命令入口，以及停下并交接的规则。
-- `references/workflow.md` —— 提案先行执行层：提案／issue／commit 所有权、目标清单的可发现性、以 proposed 状态保留、部分与完整检查点、多目标提案与 work-record 所有权，包括任何经测量的重新引入条件。
+- `SKILL.md` —— agent 加载的任务路由与安全边界：提案工作流、取代检查、生命周期选择、必需的 notes/archive 约定加载、语义修剪、单元与翻译伴随规则、归档 readiness 与冻结边界、命令入口，以及停下并交接的规则。
 - `references/notes-contract.md` —— 活跃树约定：布局、分类、何时写、文件格式、生命周期移动、伴随文件、修剪。
 - `references/archive-contract.md` —— 冻结归档：什么可以进入、单元、归档变更、manifest、冻结保证、封印与验证、交接。
 - `scripts/notes.mjs` —— 适配后的机械门禁：`init` 用于一次性生成树骨架，`check` 用于活跃树，`archive` 用于验证，`archive --prepare` 生成不写 manifest 的封印计划，绑定计划的 `archive --write` 写入冻结归档。
@@ -42,13 +41,13 @@ Status: implemented
 
 当前关于归档 readiness 的裁定已于 2026-11-25 对照 `deepseek-ai/deepseek-harness` tag `dsh-v0.2.3-alpha.2`（`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`）核对：归档工作流要求在封印前配齐伴随文件，且 `archived-agent-notes.ts` 会验证完整的三件套。同日阅读的 Agent Skills 页面为[索引](https://agentskills.io/llms.txt)、[最佳实践](https://agentskills.io/skill-creation/best-practices.md)、[规范](https://agentskills.io/specification.md)与[使用脚本](https://agentskills.io/skill-creation/using-scripts.md)。
 
-提案先行工作流并非源自上游。其要求来源是当前请求与[实质工作从提案开始](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)；上游来源提供笔记与归档机制，本地工作流则围绕该机制叠加。当前请求提供 W6-W10 所记录的部分变更、检查点、放弃、常驻指令与报告要求；`references/workflow.md` 是这些要求的目标位置，绝不是其来源。
+提案工作流已由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)部分取代。其当前正文是 `SKILL.md` 的 § Proposal workflow。上游来源提供笔记与归档机制；当前请求与此前的[实质工作从提案开始](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)提供了原先普遍适用的执行跟踪器与仅发布提案的交付规则。后续记录拥有其当前适用范围：可在单个变更内完成的工作可以在同一变更内完成；跨上下文工作则保留完整提案，并要求一个双向链接的执行跟踪器。原先普遍适用的规则作为历史证据保留在 W1-W10 与验证表各行中。
 
-未作为上游来源读取：本仓库自己的笔记相关技能及其早先的归档移植（`dsh-archive-agent-notes` 技能与 `dsh-spec-manager` 脚本，两者均已移除），以及更早的仓库决策记录。凡本记录点名它之处，提案先行拥有者记录就是当前项目的权威，而不是上游约束的证据。采用方的笔记机制提供本记录使用的决策记录格式——一条说明记录存放在哪里的工作区指令——而本地工作流决定该机制如何参与提案与执行所有权。
+未作为上游来源读取：本仓库自己的笔记相关技能及其早先的归档移植（`dsh-archive-agent-notes` 技能与 `dsh-spec-manager` 脚本，两者均已移除），以及更早的仓库决策记录。本记录点名当前提案工作流记录之处，该记录就是项目权威，而不是上游约束的证据。采用方的笔记机制提供本记录使用的决策记录格式——一条说明记录存放在哪里的工作区指令——而本地工作流决定提案何时必须保留。
 
 ## 约束处置
 
-处置沿用锻造技能的取值：**Keep** 在语言与布局调整下保留原措辞与含义；**Adapt** 实例化一个目标值；**Re-bind** 把已消失的指称抽象到其目的，并找到目标中的等价物；**Dissolve** 记录该指称已消失，以及由哪项检查接手。目标归属：`SK` = `SKILL.md`，`WF` = `references/workflow.md`，`NC` = `references/notes-contract.md`，`AC` = `references/archive-contract.md`，`gate` = `scripts/notes.mjs`，`test` = `tests/agent-notes.test.ts`。
+处置沿用锻造技能的取值：**Keep** 在语言与布局调整下保留原措辞与含义；**Adapt** 实例化一个目标值；**Re-bind** 把已消失的指称抽象到其目的，并找到目标中的等价物；**Dissolve** 记录该指称已消失，以及由哪项检查接手。目标归属：`SK` = `SKILL.md`，`NC` = `references/notes-contract.md`，`AC` = `references/archive-contract.md`，`gate` = `scripts/notes.mjs`，`test` = `tests/agent-notes.test.ts`。在历史提案先行条目中，`WF` 指原 `references/workflow.md`；其当前规则位于 `SK` § Proposal workflow。
 
 ### 笔记约定与生命周期指令
 
@@ -198,6 +197,8 @@ Status: implemented
 
 ### 提案先行工作流
 
+W1-W10 保留原先普遍适用的执行跟踪器与仅合并提案的交付决策。当前提案工作流由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有；该记录把上述范围从可在单个变更内完成的工作中移除，并在跨上下文工作中保留；这些行不定义当前适用范围。
+
 | # | 来源 | 约束 | 处置 | 归属 | 依据 |
 |---|---|---|---|---|---|
 | W1 | 提案先行拥有者记录 § Decision；§ Consequences | proposed 记录拥有设计理由与验收标准；其执行跟踪器条目拥有依赖、状态、已完成与待办证据以及下一个检查点。该记录链接跟踪器，跟踪器也链接回该记录，不复制完整设计。 | Keep | `WF` § One owner for each fact；§ Retain the proposal before implementation；提案先行拥有者记录 | 当前请求与拥有者决策 |
@@ -283,21 +284,27 @@ Status: implemented
 | 30 | 上游语料兼容性 | 机械 | 随附门禁接受上游语料：346 份活跃记录与 692 个伴随文件在上游记录根下通过 `check`，2,772 件归档产物在没有伴随文件声明的情况下通过 `archive`，上游可选的 `archived/AGENTS.md` 被接受并忽略 |
 | 31 | 译文/一致性记录的伴随文件一致性 | 未验证 | 委托给项目自己的配对门禁；本技能不运行内容检查（R2） |
 | 32 | 在没有外部基线的情况下，检测一次隐藏已封印编辑的强推重写 | 未验证 | 上游机制也没有这种证明；可信的 `--base-ref` 属于项目的 CI（R11、R28） |
-| 33 | 模型解析的翻译目标集、通用单元组成与渐进迁移 | 判断 | 五步选择顺序、多目标集合、通用／外部伴随边界、首次封印规则、渐进新增、active 删除与已封印不可变性由 `tests/skill-defaults.test.ts` 与语义场景门禁锁定。`tests/skill-evals/dsh-spec-agent-notes/` 的开发语料携带 22 个场景，覆盖无机制、仅安装不启用、请求与项目覆盖、peer 推断与冲突、用户语言回退、源语言冲突、多目标、外部伴随机制、readiness 失败、首次封印、未触碰记录、渐进新增、active 删除、非翻译伴随、已封印历史、提案先行机制的可发现性、不可检视清单的交接与完整／部分检查点。模型运行证据在 CI 之外（R2）。 |
+| 33 | 模型解析的翻译目标集、通用单元组成与渐进迁移 | 判断 | 五步选择顺序、多目标集合、通用／外部伴随边界、首次封印规则、渐进新增、active 删除与已封印不可变性由 `tests/skill-defaults.test.ts` 与语义场景门禁锁定。`tests/skill-evals/dsh-spec-agent-notes/` 的开发语料携带 25 个场景，覆盖无机制、仅安装不启用、请求与项目覆盖、peer 推断与冲突、用户语言回退、源语言冲突、多目标、外部伴随机制、readiness 失败、首次封印、未触碰记录、渐进新增、active 删除、非翻译伴随、已封印历史、原子工作在同一变更内交付、跨上下文保留、不可检视清单的交接、部分工作与已否决单元的处置，以及完整／部分检查点。模型运行证据在 CI 之外（R2）。 |
 | 34 | 早于格式日期的语料的导入路径 | 判断 | `NC` § Alternatives considered；采用方传入 `--format-adopted`，门禁只接受日期早于它的记录（R3） |
 | 36 | 归档被排除在文档门禁之外，包括出站链接，且不是当前行为的权威 | 判断 | `AC` 引言；项目自己的文档门禁配置 |
 | 37 | 候选正文派生自上游来源，而不是采用方的笔记树 | 判断 | § 来源与修订；正文从上游文件重新推导；限定范围的 5/6-gram 扫描报告没有仅采用方的 shingle；上游根指令文件作为触发措辞的来源被纳入 |
-| 38 | 实质未来工作有一个设计拥有者和一个执行跟踪器条目；两者互相链接，部分工作保持 proposed，且只有完整且已获认可的单元才移动到 implemented | 判断 | `SK` § Procedure；`WF` § One owner、§ Checkpoint、§ Multi-goal；[拥有者 Agent Note](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)；提案先行与检查点场景 |
-| 39 | 执行跟踪器所有权与设计所有权保持区分，且提案到跟踪器、跟踪器到提案两个方向的链接都存在 | 判断 | `WF` § One owner for each fact；提案先行场景的断言检查两个方向 |
-| 40 | 分支本地、Draft 与未合入的提案不计入有效清单；实现使用保留在目标分支上的提案 | 判断 | `WF` § Retain the proposal before implementation；提案先行与不可检视清单场景 |
-| 41 | 部分完成的提案保持 `proposed`；完成要求在完整检查点中满足每一项已获认可的验收条件、配齐全部伴随文件并完成验证 | 判断 | `WF` § Checkpoint full and partial work；带完整双语单元的检查点场景 |
-| 42 | 相互独立的决策使用各自的提案与跟踪器条目；一份连贯提案要针对其全部已获认可的目标进行评估 | 判断 | `WF` § Multi-goal proposals；带独立跟踪器条目的检查点 fixture（测试前置数据） |
-| 43 | 已获认可范围的任何缩减或扩大，都必须先回到提案评审，才能宣告完成 | 判断 | `WF` § Checkpoint full and partial work、§ Multi-goal proposals；评审锚点是工作流文本 |
-| 44 | 部分变更使用非关闭式引用，并在跟踪器中记录已完成项、承载该已完成项的变更、验证结果与剩余工作作为证据 | 判断 | `WF` § Record execution evidence；评审锚点是工作流文本 |
-| 45 | 检查点在每项实质性目标之后、完成之前，以及暂停或恢复时运行，并对照当前提案与跟踪器 | 判断 | `WF` § Checkpoint full and partial work；评审锚点是工作流文本 |
-| 46 | 被放弃的提案会被否决或删除，而不是作为隐式积压项保留 | 判断 | `WF` § Checkpoint full and partial work；`NC` § Pruning the active tree；工作流与笔记约定陈述该结果 |
-| 47 | 该工作流不创建 `AGENTS.md` 或其他重复的常驻指令资产 | 判断 | `WF` § Do not copy standing instructions；`SK` § Writing the note；提案先行拥有者决策保持项目指令为来源 |
-| 48 | 检查点报告点名设计拥有者与状态、跟踪器、已完成与剩余证据、相关检查；完整检查点还点名 implemented 路径与链接 | 判断 | `WF` § Report a checkpoint；工作流文本点名每个必需的报告字段 |
+### 历史提案先行要求锚点
+
+H38-H48 保留原先普遍适用的执行跟踪器与仅合并提案工作流的验证记录。按照 2026-12-01 后续记录，其中的跟踪器与保留要求只继续适用于跨上下文工作；当前提案工作流由其自身的条目、测试与模型证据验证。
+
+| # | 原要求 | 历史证据 |
+|---|---|---|
+| H38 | 实质未来工作曾有一个设计拥有者和一个执行跟踪器条目；两者互相链接，部分工作保持 proposed，并且只有完整且已获认可的单元才移动到 implemented | 原 `SK` § Procedure；`WF` § One owner、§ Checkpoint、§ Multi-goal；[前身记录](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)；历史提案先行与检查点场景 |
+| H39 | 执行跟踪器所有权曾与设计所有权保持区分，且提案与跟踪器之间存在双向链接 | 原 `WF` § One owner for each fact；历史提案先行场景中的断言 |
+| H40 | 分支本地、Draft 与未合入的提案曾不计入有效清单；实现使用保留在目标分支上的提案 | 原 `WF` § Retain the proposal before implementation；历史提案先行与不可检视清单场景 |
+| H41 | 部分完成的提案曾保持 `proposed`；完成要求满足每一项已获认可的验收条件、配齐全部伴随文件并完成验证 | 原 `WF` § Checkpoint full and partial work；带完整双语单元的历史检查点场景 |
+| H42 | 相互独立的决策曾使用各自的提案与跟踪器条目；一份连贯提案要针对其全部已获认可的目标进行评估 | 原 `WF` § Multi-goal proposals；带独立跟踪器条目的历史检查点 fixture（测试前置数据） |
+| H43 | 已获认可范围的任何缩减或扩大，都必须先回到提案评审，之后才能宣告完成 | 当前后续记录的 `SK` § Proposal workflow 保留了“范围变更须回到提案评审”的规则；原多目标上下文属于历史 |
+| H44 | 部分变更曾使用非关闭式引用，并在跟踪器中记录已完成项、承载中的变更、验证结果与剩余工作作为证据 | 原 `WF` § Record execution evidence |
+| H45 | 检查点曾在每项实质性目标之后、完成之前，以及暂停或恢复时运行，并对照当前提案与跟踪器 | 原 `WF` § Checkpoint full and partial work |
+| H46 | 被放弃的提案会被否决或删除，而不是作为隐式积压项保留 | `NC` § Pruning the active tree；当前笔记约定陈述该结果 |
+| H47 | 该工作流不创建 `AGENTS.md` 或其他重复的常驻指令资产 | 原 `WF` § Do not copy standing instructions；当前技能与笔记约定保持所有权边界 |
+| H48 | 检查点报告曾点名设计拥有者与状态、跟踪器、已完成与剩余证据、相关检查，以及完整检查点的 implemented 路径与链接 | 原 `WF` § Report a checkpoint；历史提案先行运行记录 |
 
 ## 曾考虑的替代方案
 
@@ -355,6 +362,6 @@ Status: implemented
 - **分类依赖模型语义。** 上游六个类别带有软件色彩，通用领域的 agent 必须把自己的决策映射到它们上面；这种映射是一项假设（R18），采用方自己的语料是证据。
 - **Git 是硬前提。** 没有 Git 的项目不能使用任何命令；compatibility 行陈述安装/初始化要求，采用方集合的收窄是有意为之（R11）。
 - **归档那一半对某些采用方而言是部分机制。** 活跃生命周期适用于任何决策领域；封印还要求 Git、准备成员集以及伴随文件 owner 要求的外部 readiness 命令（R2）。
-- **提案先行所有权是一项本地扩展。** 上游来源提供笔记与归档机制；当前请求及其拥有者记录提供执行跟踪器所有权、提案在目标分支上的保留、检查点与多目标规则。work-record 的重新引入仍受早先决策中经测量的条件约束。
+- **提案工作流所有权已被部分取代。** 上游来源提供笔记与归档机制。原先普遍适用的执行跟踪器与仅合并提案规则作为历史保留在 W1-W10 中；[当前记录](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有原子工作豁免以及共享保留期间的跨上下文跟踪器。work-record 的重新引入仍受早先决策中经测量的条件约束。
 - **语料兼容性结果是一次记录的运行，不是自动化测试。** 后来的源修订可能让某项格式假设失效，因此在门禁改动之前，会对 pin 的 submodule 重跑语料检查。
 - **随附脚本及其测试套件是维护成本。** 脚本只镜像一层小而具名的门禁表面，身份不变量很少，且测试位于仓库测试套件中，而不是随技能发布的技能里。

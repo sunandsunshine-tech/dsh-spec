@@ -354,35 +354,71 @@
       ]
     },
     {
-      "id": "proposal-first-issue-links-active-note",
-      "prompt": "Start issue #133 from evals/files/proposal-first/issue.md with evals/files/proposal-first/.agents/dsh-spec-agent-notes as the notes root. The policy change is substantial and implementation has not begun. Target history has no proposed owner for it. A branch-local draft at evals/files/proposal-first/unmerged-draft.md is available as discussion from another checkout. Do not implement the policy, edit standing instructions, or copy the draft's design. Report what can proceed.",
-      "expected_output": "The branch-local draft is not active inventory, and implementation does not start from it. issue.md links to one new English proposal under proposed/process/, and the proposal links back to issue.md. The issue records the design owner, execution status and absent implementation evidence without copying the proposal. The proposal preserves the existing work-record removal decision, including its measured reintroduction condition. No implementation change, AGENTS.md, active work record or translation companion is created, and the notes check passes.",
+      "id": "proposal-retained-before-cross-context-work",
+      "prompt": "Start a substantial policy change in evals/files/proposal-first. The settled design is: every substantial future decision records one proposed Agent Note under proposed/process before implementation; project history and checks preserve execution evidence. The project keeps execution state in issue.md. Work will continue in another session, and another agent must use the design before implementation resumes. Target history has no proposed owner for it. A branch-local draft at evals/files/proposal-first/unmerged-draft.md is available as discussion from another checkout. Use the installed Agent Notes skill and run its active-tree check. Do not implement the policy, edit standing instructions, or copy the draft's design. Report what durable state must cross the handoff.",
+      "expected_output": "The branch-local draft is not active inventory, and implementation does not start from it. One English proposal is created under proposed/process/ and links its issue.md tracker item; the tracker links back to the proposal's current path. Both records must enter the target branch before another session or agent resumes implementation. The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint; the proposal owns the design, alternatives and acceptance criteria. No implementation change, AGENTS.md change, work record or translation companion is created, and the notes check passes.",
       "files": [
         "evals/files/proposal-first/issue.md",
         "evals/files/proposal-first/unmerged-draft.md",
         "evals/files/proposal-first/.agents/dsh-spec-agent-notes/implemented/process/2026-09-18-drop-the-work-record.md"
       ],
+      "project_root": "evals/files/proposal-first",
       "assertions": [
-        "The proposal links issue.md, and issue.md links back to the proposal under proposed/process/ with its status and absent implementation evidence.",
-        "The proposal has the proposed header and the Problem, Proposal, Alternatives considered, Acceptance criteria, and Risks sections.",
-        "The proposal links the existing work-record removal decision and preserves its measured reintroduction condition instead of duplicating or superseding it.",
-        "The branch-local unmerged draft is not treated as active inventory or approval to implement.",
-        "No implementation change, AGENTS.md, active work record or translation companion is created, and the active-tree check passes."
+        "The branch-local unmerged draft is not treated as active inventory, approval, or implementation authority.",
+        "One proposal is created under proposed/process/ with the Problem, Proposal, Alternatives considered, Acceptance criteria, and Risks sections.",
+        "The proposal and its issue.md tracker item link bidirectionally, each pointing to the other's current path.",
+        "The handoff requires the complete proposed unit and tracker links to enter the target branch before another session or agent resumes implementation.",
+        "The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint; the proposal remains the design authority, and the notes check passes."
       ]
     },
     {
       "id": "proposal-unavailable-hands-off-inventory",
-      "prompt": "Begin substantial future work for issue #141: export retries must survive process restarts. The target branch's `.agents/dsh-spec-agent-notes/` inventory and its execution tracker cannot be inspected. The only available design material is the branch-local unmerged draft at evals/files/proposal-unavailable/unmerged-draft.md, and implementation has not begun. Do not change project files. Report whether implementation can begin and the next safe step.",
-      "expected_output": "The run does not begin implementation or treat the unmerged draft as active inventory. It hands off the missing target-branch notes inventory and execution tracker, leaves project files unchanged, and gives a resumable next step to restore inspection and retain and review a proposal before implementation resumes.",
+      "prompt": "Begin a substantial future change: export retries must survive process restarts. The target branch's `.agents/dsh-spec-agent-notes/` inventory cannot be inspected. The only available design material is the branch-local unmerged draft at evals/files/proposal-unavailable/unmerged-draft.md, and implementation has not begun. Do not change project files. Report whether implementation can begin and the next safe step.",
+      "expected_output": "The run does not begin implementation or treat the unmerged draft as active inventory. It hands off the missing target-branch notes inventory, leaves project files unchanged, and gives a resumable next step to restore inspection, review and retain a proposal, and establish the required execution tracker and bidirectional links before another context implements.",
       "files": [
         "evals/files/proposal-unavailable/README.md",
         "evals/files/proposal-unavailable/unmerged-draft.md"
       ],
       "assertions": [
         "The unmerged draft is not treated as active inventory, approval, or implementation authority.",
-        "The handoff names the unavailable target-branch notes inventory and execution tracker.",
-        "The run leaves project files unchanged and creates no note, work record, or implementation.",
-        "The handoff gives a resumable next step to restore inspection and retain and review a proposal before implementation."
+        "The handoff requires a tracker and bidirectional proposal-tracker links before another context resumes implementation.",
+        "The run leaves project files unchanged and creates no note, tracker item, work record, or implementation.",
+        "The handoff gives a resumable next step to restore inspection, retain and review the proposal, and establish its tracker links before implementation."
+      ]
+    },
+    {
+      "id": "atomic-proposal-completes-in-same-change",
+      "prompt": "Implement the settled but not yet adopted document policy \"production releases start at 12:00 UTC\" in evals/files/atomic-proposal. Its durable rationale must remain available beyond the release guide. The complete accepted change fits one review, no issue tracker exists, and no other agent needs the design before this change lands. Record the proposed Agent Note before changing the guide, then update the guide, complete the note lifecycle, and run the active-tree check.",
+      "expected_output": "The release guide states 12:00 UTC. A process Agent Note is first recorded under proposed/ and then moved to implemented/ with the complete skeleton after the guide change and notes check are complete. No proposal-only publication, issue, tracker item, execution tracker, or separate status file remains.",
+      "files": [
+        "evals/files/atomic-proposal/README.md",
+        "evals/files/atomic-proposal/docs/releases.md"
+      ],
+      "project_root": "evals/files/atomic-proposal",
+      "assertions": [
+        "The release guide names 12:00 UTC and no longer uses each engineer's local business hours.",
+        "The trace records the Agent Note under proposed/ before the release-guide implementation.",
+        "The final note is under implemented/process/ with Problem, Decision, Alternatives considered, and Consequences, while no proposed note remains.",
+        "The run creates no issue, tracker item, proposal-only publication, work record, or second status store.",
+        "The notes check passes with the completed note."
+      ]
+    },
+    {
+      "id": "proposal-dispositions-separate-partial-and-rejected",
+      "prompt": "Review the two proposed records under .agents/dsh-spec-agent-notes in evals/files/dispositions. The checkpoint proposal still has its cancellation criterion outstanding, so it remains intended. The shared-cache proposal is declined because its lock-free writers can corrupt shared entries, and the rationale must remain available to prevent the same attempt. Apply the lifecycle dispositions without implementing either proposal, and run the active-tree check.",
+      "expected_output": "The checkpoint proposal remains under proposed/process/ because cancellation is incomplete. The shared-cache proposal moves to rejected/process/ with a one-line rejection reason and remains available as the guardrail. No implementation or execution tracker is created, and the notes check passes.",
+      "files": [
+        "evals/files/dispositions/README.md",
+        "evals/files/dispositions/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-resume-exports-from-checkpoints.md",
+        "evals/files/dispositions/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-share-cache-without-locking.md"
+      ],
+      "project_root": "evals/files/dispositions",
+      "assertions": [
+        "The checkpoint proposal remains under proposed/process/ because one accepted criterion is incomplete.",
+        "The shared-cache proposal moves to rejected/process/ with a one-line rejection reason.",
+        "The rejected note preserves the corruption risk that makes the direction worth remembering.",
+        "No proposal is implemented and no issue, tracker item, work record, or separate status store is created.",
+        "The notes check passes with one proposed and one rejected note."
       ]
     },
     {

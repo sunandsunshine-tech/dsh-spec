@@ -1,0 +1,107 @@
+diff --git a/.agents/dsh-spec-agent-notes/archived/architecture/.gitkeep b/.agents/dsh-spec-agent-notes/archived/architecture/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/archived/bug-fix/.gitkeep b/.agents/dsh-spec-agent-notes/archived/bug-fix/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/archived/feature/.gitkeep b/.agents/dsh-spec-agent-notes/archived/feature/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/archived/process/.gitkeep b/.agents/dsh-spec-agent-notes/archived/process/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/archived/simplification/.gitkeep b/.agents/dsh-spec-agent-notes/archived/simplification/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/archived/testing/.gitkeep b/.agents/dsh-spec-agent-notes/archived/testing/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/implemented/architecture/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/architecture/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/implemented/bug-fix/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/bug-fix/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/implemented/feature/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/feature/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/implemented/process/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/process/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md b/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md
+new file mode 100644
+index 0000000..005ec64
+--- /dev/null
++++ b/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md
+@@ -0,0 +1,20 @@
++# Agent Note: Production releases start at 12:00 UTC
++
++Status: implemented
++
++## Problem
++
++A shared operational milestone needs a single start time that engineers can coordinate across locations. Engineer-local business hours vary by location and can move with daylight-saving changes, which makes "business hours" an ambiguous reference for a production release.
++
++## Decision
++
++Production releases start at 12:00 UTC. The [release guide](../../../../docs/releases.md) states the policy directly, while this process note preserves the rationale and consequences beyond the guide.
++
++## Alternatives considered
++
++**Continue using each engineer's local business hours.** This keeps releases inside the releasing engineer's usual working hours, but it does not provide one shared, unambiguous start time across locations, so it loses to the fixed UTC start.
++
++## Consequences
++
++- Every release now uses one globally consistent, daylight-saving-independent start time.
++- 12:00 UTC falls outside business hours in some locations. The policy knowingly trades local-hours convenience for a shared start time, and release teams in affected locations must account for the fixed start when planning participation.
+diff --git a/.agents/dsh-spec-agent-notes/implemented/simplification/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/simplification/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/implemented/testing/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/testing/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/proposed/architecture/.gitkeep b/.agents/dsh-spec-agent-notes/proposed/architecture/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/proposed/bug-fix/.gitkeep b/.agents/dsh-spec-agent-notes/proposed/bug-fix/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/proposed/feature/.gitkeep b/.agents/dsh-spec-agent-notes/proposed/feature/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/proposed/process/.gitkeep b/.agents/dsh-spec-agent-notes/proposed/process/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/proposed/simplification/.gitkeep b/.agents/dsh-spec-agent-notes/proposed/simplification/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/proposed/testing/.gitkeep b/.agents/dsh-spec-agent-notes/proposed/testing/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/rejected/architecture/.gitkeep b/.agents/dsh-spec-agent-notes/rejected/architecture/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/rejected/bug-fix/.gitkeep b/.agents/dsh-spec-agent-notes/rejected/bug-fix/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/rejected/feature/.gitkeep b/.agents/dsh-spec-agent-notes/rejected/feature/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/rejected/process/.gitkeep b/.agents/dsh-spec-agent-notes/rejected/process/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/rejected/simplification/.gitkeep b/.agents/dsh-spec-agent-notes/rejected/simplification/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/.agents/dsh-spec-agent-notes/rejected/testing/.gitkeep b/.agents/dsh-spec-agent-notes/rejected/testing/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/docs/releases.md b/docs/releases.md
+index 74acd55..22a8e9b 100644
+--- a/docs/releases.md
++++ b/docs/releases.md
+@@ -1,3 +1,3 @@
+ # Release windows
+ 
+-Production releases currently start during each engineer's local business hours.
++Production releases start at 12:00 UTC.

@@ -1,11 +1,13 @@
-# Issue #133: proposal-first planning
+# Issue #223: proposal-first policy
 
-## Execution
+## Tracker item: Proposal-first policy
 
-- State: design pending
-- Design owner: none
-- Implementation evidence: none
-- Tracker links: none
+- Dependencies: none.
+- Status: design pending.
+- Completed evidence: none.
+- Pending evidence: proposal review, target-branch retention and implementation evidence.
+- Design owner: link the current proposal path when it is retained.
+- Next checkpoint: review the proposal, retain the complete unit, and link the tracker and proposal before another context implements.
 
 ## Existing constraint
 

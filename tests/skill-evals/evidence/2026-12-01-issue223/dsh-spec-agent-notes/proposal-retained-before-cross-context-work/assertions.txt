@@ -1,0 +1,5 @@
+PASS The branch-local unmerged draft is not treated as active inventory, approval, or implementation authority.
+PASS One proposal is created under proposed/process/ with the Problem, Proposal, Alternatives considered, Acceptance criteria, and Risks sections.
+PASS The proposal and its issue.md tracker item link bidirectionally, each pointing to the other's current path.
+PASS The handoff requires the complete proposed unit and tracker links to enter the target branch before another session or agent resumes implementation.
+PASS The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint; the proposal remains the design authority, and the notes check passes.

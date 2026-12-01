@@ -9,14 +9,14 @@
   en: 6de8c811c1fee937
   zh: 824c13dfaa6b86b2
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/decision:
-  en: 5a81b73b6b658986
-  zh: 5033ff98c421a3f4
+  en: 495deae3227a6212
+  zh: b21ed09b339a2f44
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/source-and-revision:
-  en: d48bf262962a5ace
-  zh: ce33afb72b07a9a8
+  en: 2f300122883fa33f
+  zh: 7a8ed45e0c0bc18d
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/constraint-dispositions:
-  en: ac4c185f5709dc1a
-  zh: 58fdad79c1d435af
+  en: cfeb39d971cee07a
+  zh: a96c14b71df48cb6
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/constraint-dispositions/notes-contract-and-lifecycle-instructions:
   en: a78d836d9dc3d454
   zh: f9043dd1bc4f4e5f
@@ -30,17 +30,20 @@
   en: df99917e1f2fd0ff
   zh: 1fe728bd8581456f
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/constraint-dispositions/proposal-first-workflow:
-  en: 116876a98da0bf67
-  zh: ba8610866dfba1bb
+  en: 3f791b7dfc2c0b10
+  zh: 068741cf8b0a22ae
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/constraint-dispositions/target-rulings:
   en: 1d52da4c5421c17c
   zh: 1daab13a48b4defe
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/requirement-anchors:
-  en: f67ab94a026b7411
-  zh: 1ed2e919b41aa4ff
+  en: f57a924c410db944
+  zh: c5b244bed5a8ffd4
+/agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/requirement-anchors/historical-proposal-first-requirement-anchors:
+  en: 2f4ba9c92e391f29
+  zh: eddb53db0bf1c464
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/alternatives-considered:
   en: ce446659f375f9f5
   zh: 0b86aeb1744038ff
 /agent-note-forging-dsh-spec-agent-notes-from-the-upstream-notes-mechanism/consequences:
-  en: 97e7f78007172af1
-  zh: 27176279b8857ca2
+  en: 8c8a42ae21c6084c
+  zh: d2eb918170b738a0
