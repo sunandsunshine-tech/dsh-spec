@@ -5299,52 +5299,7 @@ test('client UI capture bounds an unresponsive CDP command and removes its run',
   await assertCaptureProcessesGone(fixture)
 })
 
-test('client UI capture starts the capture deadline only after the CDP handshake', async (t) => {
-  if (process.platform === 'win32') {
-    t.skip('the deterministic fake Chrome executable uses POSIX launch semantics')
-    return
-  }
-  const fixture = createCaptureFixture(t, 'capture-post-handshake-deadline-')
-  fixture.seedOldEvidence()
-  const result = fixture.run('command-timeout', {
-    FAKE_CHROME_STARTUP_DELAY_MS: '600',
-    CHROME_READY_TIMEOUT_MS: '2000',
-    CDP_COMMAND_TIMEOUT_MS: '2000',
-    CAPTURE_TIMEOUT_MS: '250',
-  })
-
-  assertCaptureDidNotTimeOut(result)
-  assert.equal(result.status, 1)
-  assert.match(result.stderr, /CAPTURE_TIMEOUT: capture did not finish within 250 ms/)
-  const chromeEvents = fixture.events(fixture.chromeEvents)
-  assert.ok(chromeEvents.some((entry) => entry.event === 'startup-delay' && entry.delayMs === 600))
-  assert.ok(chromeEvents.some((entry) => entry.event === 'websocket-open'))
-  assert.ok(chromeEvents.some((entry) => entry.event === 'command' && entry.method === 'Page.enable'))
-  assert.equal(existsSync(fixture.evidence), false)
-  await assertCaptureProcessesGone(fixture)
-})
-
-test('client UI capture gives the CDP handshake its own bounded failure', async (t) => {
-  if (process.platform === 'win32') {
-    t.skip('the deterministic fake Chrome executable uses POSIX launch semantics')
-    return
-  }
-  const fixture = createCaptureFixture(t, 'capture-handshake-timeout-')
-  fixture.seedOldEvidence()
-  const result = fixture.run('handshake-hang', {
-    CDP_COMMAND_TIMEOUT_MS: '100',
-    CAPTURE_TIMEOUT_MS: '2000',
-  })
-
-  assertCaptureDidNotTimeOut(result)
-  assert.equal(result.status, 1)
-  assert.match(result.stderr, /CDP_CONNECT_TIMEOUT: Chrome DevTools WebSocket handshake did not open within 100 ms/)
-  assert.ok(fixture.events(fixture.chromeEvents).some((entry) => entry.event === 'handshake-hang'))
-  assert.equal(existsSync(fixture.evidence), false)
-  await assertCaptureProcessesGone(fixture)
-})
-
-test('client UI capture bounds Chrome target discovery before the capture phase', async (t) => {
+test('client UI capture bounds the whole run when target discovery hangs', async (t) => {
   if (process.platform === 'win32') {
     t.skip('the deterministic fake Chrome executable uses POSIX launch semantics')
     return
@@ -5353,13 +5308,13 @@ test('client UI capture bounds Chrome target discovery before the capture phase'
   fixture.seedOldEvidence()
   const result = fixture.run('overall-timeout', {
     CDP_COMMAND_TIMEOUT_MS: '2000',
-    CHROME_READY_TIMEOUT_MS: '100',
-    CAPTURE_TIMEOUT_MS: '2000',
+    CHROME_READY_TIMEOUT_MS: '2000',
+    CAPTURE_TIMEOUT_MS: '200',
   })
 
   assertCaptureDidNotTimeOut(result)
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /CHROME_TARGET_UNAVAILABLE: Chrome DevTools target lookup failed/)
+  assert.match(result.stderr, /CAPTURE_TIMEOUT: capture did not finish within 200 ms/)
   assert.equal(existsSync(fixture.evidence), false)
   await assertCaptureProcessesGone(fixture)
 })

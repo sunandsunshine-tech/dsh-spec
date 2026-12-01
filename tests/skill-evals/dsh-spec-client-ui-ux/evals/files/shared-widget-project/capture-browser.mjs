@@ -321,37 +321,31 @@ function waitForOutput(child, options) {
   })
 }
 
-async function findPageTarget(port, readinessSignal, timeoutMs) {
+async function findPageTarget(port, signal, timeoutMs) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    if (readinessSignal.aborted) {
-      throw abortError(readinessSignal, 'CAPTURE_ABORTED', 'capture setup was aborted before target discovery')
-    }
+    if (signal.aborted) throw abortError(signal, 'CAPTURE_TIMEOUT', 'capture deadline expired')
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
-        signal: AbortSignal.timeout(Math.max(1, Math.min(1_000, deadline - Date.now()))),
-      })
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal })
       if (response.ok) {
         const targets = await response.json()
         const pageTargets = targets.filter((target) => target.type === 'page')
         if (pageTargets.length === 1) return pageTargets[0]
       }
     } catch (error) {
-      if (readinessSignal.aborted) {
-        throw abortError(readinessSignal, 'CAPTURE_ABORTED', 'capture setup was aborted before target discovery')
-      }
+      if (signal.aborted) throw abortError(signal, 'CAPTURE_TIMEOUT', 'capture deadline expired')
       if (Date.now() + 50 >= deadline) {
         throw new CaptureError('CHROME_TARGET_UNAVAILABLE', 'Chrome DevTools target lookup failed', {
           cause: error,
         })
       }
     }
-    await delay(50)
+    await delay(50, undefined, { signal })
   }
   throw new CaptureError('CHROME_TARGET_UNAVAILABLE', 'Chrome did not create a page target')
 }
 
-async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, beginCaptureDeadline) {
+async function connectDevTools(devtoolsUrl, signal, commandTimeoutMs) {
   socket = new WebSocket(devtoolsUrl)
   let nextId = 0
   const pending = new Map()
@@ -367,7 +361,7 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
     pending.clear()
     for (const waiters of eventWaiters.values()) {
       for (const waiter of waiters) {
-        waiter.signal.removeEventListener('abort', waiter.onAbort)
+        signal.removeEventListener('abort', waiter.onAbort)
         waiter.reject(error)
       }
     }
@@ -396,7 +390,7 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
       if (!waiters) return
       eventWaiters.delete(message.method)
       for (const waiter of waiters) {
-        waiter.signal.removeEventListener('abort', waiter.onAbort)
+        signal.removeEventListener('abort', waiter.onAbort)
         waiter.resolve(message.params)
       }
     } catch (error) {
@@ -417,11 +411,11 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
     const detail = event.reason ? ': ' + event.reason : ' with code ' + event.code
     failConnection(new CaptureError('CDP_DISCONNECTED', 'Chrome DevTools connection closed' + detail))
   }
-  const onAbort = () => failConnection(abortError(readinessSignal, 'CAPTURE_ABORTED', 'capture setup was aborted'))
+  const onAbort = () => failConnection(abortError(signal, 'CAPTURE_TIMEOUT', 'capture deadline expired'))
   socket.addEventListener('message', onMessage)
   socket.addEventListener('error', onError)
   socket.addEventListener('close', onClose)
-  readinessSignal.addEventListener('abort', onAbort, { once: true })
+  signal.addEventListener('abort', onAbort, { once: true })
 
   try {
     await new Promise((resolve, reject) => {
@@ -431,7 +425,7 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
           failConnection(
             new CaptureError(
               'CDP_CONNECT_TIMEOUT',
-              'Chrome DevTools WebSocket handshake did not open within ' + commandTimeoutMs + ' ms',
+              'Chrome DevTools connection did not open within ' + commandTimeoutMs + ' ms',
             ),
           ),
         commandTimeoutMs,
@@ -455,7 +449,6 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
   } catch (error) {
     throw connectionFailure || error
   }
-  const captureSignal = beginCaptureDeadline()
 
   function command(method, params = {}) {
     if (connectionFailure) return Promise.reject(connectionFailure)
@@ -466,14 +459,13 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
     }
 
     const id = ++nextId
-    const commandSignal = captureSignal
     return new Promise((resolve, reject) => {
       let settled = false
       const finish = (callback, value) => {
         if (settled) return
         settled = true
         clearTimeout(timer)
-        commandSignal.removeEventListener('abort', commandAbort)
+        signal.removeEventListener('abort', commandAbort)
         pending.delete(id)
         callback(value)
       }
@@ -488,10 +480,9 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
           ),
         commandTimeoutMs,
       )
-      const commandAbort = () =>
-        request.reject(abortError(commandSignal, 'CAPTURE_TIMEOUT', 'capture deadline expired'))
+      const commandAbort = () => request.reject(abortError(signal, 'CAPTURE_TIMEOUT', 'capture deadline expired'))
       pending.set(id, request)
-      commandSignal.addEventListener('abort', commandAbort, { once: true })
+      signal.addEventListener('abort', commandAbort, { once: true })
       try {
         socket.send(JSON.stringify({ id, method, params }))
       } catch (error) {
@@ -504,32 +495,29 @@ async function connectDevTools(devtoolsUrl, readinessSignal, commandTimeoutMs, b
 
   function once(method) {
     if (connectionFailure) return Promise.reject(connectionFailure)
-    const waiterSignal = captureSignal
     return new Promise((resolve, reject) => {
       const waiter = {
-        signal: waiterSignal,
         resolve: (params) => {
-          waiterSignal.removeEventListener('abort', waiter.onAbort)
+          signal.removeEventListener('abort', waiter.onAbort)
           resolve(params)
         },
         reject: (error) => {
-          waiterSignal.removeEventListener('abort', waiter.onAbort)
+          signal.removeEventListener('abort', waiter.onAbort)
           reject(error)
         },
-        onAbort: () => reject(abortError(waiterSignal, 'CAPTURE_TIMEOUT', 'capture deadline expired')),
+        onAbort: () => reject(abortError(signal, 'CAPTURE_TIMEOUT', 'capture deadline expired')),
       }
       eventWaiters.set(method, [...(eventWaiters.get(method) ?? []), waiter])
-      waiterSignal.addEventListener('abort', waiter.onAbort, { once: true })
+      signal.addEventListener('abort', waiter.onAbort, { once: true })
     })
   }
 
-  return { command, once, signal: captureSignal }
+  return { command, once }
 }
 
 async function capture(options) {
   const {
-    readinessSignal,
-    beginCaptureDeadline,
+    captureSignal,
     commandTimeoutMs,
     chromeReadyTimeoutMs,
     browserCloseTimeoutMs,
@@ -543,7 +531,7 @@ async function capture(options) {
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   const baseUrl = await waitForOutput(server, {
-    signal: readinessSignal,
+    signal: captureSignal,
     timeoutMs: serverReadyTimeoutMs,
     timeoutCode: 'SERVER_UNREADY',
     timeoutMessage: 'server did not report a URL within ' + serverReadyTimeoutMs + ' ms',
@@ -575,7 +563,7 @@ async function capture(options) {
     { stdio: ['ignore', 'ignore', 'pipe'] },
   )
   const devtoolsUrl = await waitForOutput(browser, {
-    signal: readinessSignal,
+    signal: captureSignal,
     timeoutMs: chromeReadyTimeoutMs,
     timeoutCode: 'CHROME_READY_TIMEOUT',
     timeoutMessage: 'Chrome did not expose a DevTools endpoint within ' + chromeReadyTimeoutMs + ' ms',
@@ -586,14 +574,8 @@ async function capture(options) {
   const endpoint = new URL(devtoolsUrl)
   const port = endpoint.port
   if (!port) throw new CaptureError('CHROME_TARGET_UNAVAILABLE', 'Chrome DevTools endpoint has no port')
-  const pageTarget = await findPageTarget(port, readinessSignal, chromeReadyTimeoutMs)
-  const session = await connectDevTools(
-    pageTarget.webSocketDebuggerUrl,
-    readinessSignal,
-    commandTimeoutMs,
-    beginCaptureDeadline,
-  )
-  const captureSignal = session.signal
+  const pageTarget = await findPageTarget(port, captureSignal, chromeReadyTimeoutMs)
+  const session = await connectDevTools(pageTarget.webSocketDebuggerUrl, captureSignal, commandTimeoutMs)
 
   async function navigate(path, width, height) {
     const loaded = session.once('Page.loadEventFired')
@@ -762,21 +744,14 @@ async function main() {
   const serverReadyTimeoutMs = readTimeout('SERVER_READY_TIMEOUT_MS', 10_000)
   const processStopTimeoutMs = readTimeout('PROCESS_STOP_TIMEOUT_MS', 2_000)
   const browserCloseTimeoutMs = readTimeout('BROWSER_CLOSE_TIMEOUT_MS', 5_000)
-  const readinessController = new AbortController()
-  let captureController
-  let captureTimer
-  const beginCaptureDeadline = () => {
-    if (captureController) throw new CaptureError('CAPTURE_FAILED', 'capture deadline was already started')
-    captureController = new AbortController()
-    captureTimer = setTimeout(
-      () =>
-        captureController.abort(
-          new CaptureError('CAPTURE_TIMEOUT', 'capture did not finish within ' + captureTimeoutMs + ' ms'),
-        ),
-      captureTimeoutMs,
-    )
-    return captureController.signal
-  }
+  const captureController = new AbortController()
+  const captureTimer = setTimeout(
+    () =>
+      captureController.abort(
+        new CaptureError('CAPTURE_TIMEOUT', 'capture did not finish within ' + captureTimeoutMs + ' ms'),
+      ),
+    captureTimeoutMs,
+  )
   let report
   let failure
   let finalError
@@ -802,8 +777,7 @@ async function main() {
     removePath(retiredEvidence, 'previous evidence')
 
     report = await capture({
-      readinessSignal: readinessController.signal,
-      beginCaptureDeadline,
+      captureSignal: captureController.signal,
       commandTimeoutMs,
       chromeReadyTimeoutMs,
       browserCloseTimeoutMs,
@@ -811,8 +785,6 @@ async function main() {
       chrome: findChrome(),
       outputDirectory: stagedEvidence,
     })
-    clearTimeout(captureTimer)
-    captureController.signal.throwIfAborted()
 
     const processErrors = await stopOwnedProcesses(processStopTimeoutMs)
     if (processErrors.length > 0) {
@@ -821,7 +793,9 @@ async function main() {
     await removePathToQuiescence(profile, 'Chrome profile', browserCloseTimeoutMs)
     profile = undefined
 
+    captureController.signal.throwIfAborted()
     renameSync(stagedEvidence, evidence)
+    clearTimeout(captureTimer)
     stagedEvidence = undefined
     evidenceCommitted = true
     evidencePublished = true
@@ -831,10 +805,7 @@ async function main() {
     failure = error instanceof Error ? error : new Error(String(error))
   } finally {
     clearTimeout(captureTimer)
-    if (!evidenceCommitted) {
-      readinessController.abort(failure ?? new CaptureError('CAPTURE_ABORTED', 'capture aborted'))
-      captureController?.abort(failure ?? new CaptureError('CAPTURE_ABORTED', 'capture aborted'))
-    }
+    if (!evidenceCommitted) captureController.abort(failure ?? new CaptureError('CAPTURE_ABORTED', 'capture aborted'))
 
     const cleanupErrors = [...(await stopOwnedProcesses(processStopTimeoutMs))]
     for (const [path, description] of [
