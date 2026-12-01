@@ -1,0 +1,34 @@
+# Pairing consistency record for 2026-12-01-ci-and-test-reliability-order.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/proposed/process/2026-12-01-ci-and-test-reliability-order.md --target <lang>
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage:
+  en: 63c9ec0247c465b1
+  zh: 47d20adc1682f8bd
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/problem:
+  en: ac98cc87c5f89137
+  zh: cd7a700c9eee181f
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/proposal:
+  en: ea37160fe824972a
+  zh: afdb117878ebbae8
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/proposal/metadata-and-required-contexts:
+  en: ecba231752ad9586
+  zh: 3515ac94ae67277f
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/proposal/test-isolation-and-bounds:
+  en: 013c64b621f88bbb
+  zh: 685947bc4d50eea2
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/proposal/forge-recovery:
+  en: b3b4b0d7e5cc54a7
+  zh: bfed8b2199c1f95d
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/proposal/measurement-and-migration:
+  en: ddc9b371fe618851
+  zh: 63f69628a833b544
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/alternatives-considered:
+  en: 4c2e81d97223c0d5
+  zh: 890b8fb43fcbc76a
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/acceptance-criteria:
+  en: d1723a952ebd2d06
+  zh: 28c37c7498d249da
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/risks:
+  en: bab5fb1cf8087430
+  zh: 332aeb5f173757d3
