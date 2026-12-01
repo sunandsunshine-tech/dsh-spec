@@ -336,6 +336,14 @@ test('synchronous timeout cleanup failures retain the control root and nested ca
   assert.equal((caught.cause.errors[0] as NodeJS.ErrnoException).code, 'ETIMEDOUT')
   assert.equal(((caught.cause.errors[0] as Error).cause as NodeJS.ErrnoException).code, 'EACCES')
   assert.equal((caught.cause.errors[1] as NodeJS.ErrnoException).code, 'EACCES')
+  const causeEnvelope = commandTimeoutEnvelope(caught).cause as {
+    name: string
+    errors: Array<{ code?: string; cause?: { code?: string } }>
+  }
+  assert.equal(causeEnvelope.name, 'AggregateError')
+  assert.equal(causeEnvelope.errors[0]?.code, 'ETIMEDOUT')
+  assert.equal(causeEnvelope.errors[0]?.cause?.code, 'EACCES')
+  assert.equal(causeEnvelope.errors[1]?.code, 'EACCES')
   assert.equal(readdirSync(controlRoot).length, 1, 'the failed cleanup should retain its control root')
 
   await reapRecordedTree(workspace)

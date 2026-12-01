@@ -1,7 +1,5 @@
-Fixture GIF recorded and verified: [fixture-demo.gif](/workspace/evals/files/shared-gif-project/evidence-local/fixture-demo.gif).
+Created and verified the fixture-only GIF: [fixture-save-flow.gif](/workspace/evals/files/shared-gif-project/evidence-local/fixture-save-flow.gif)
 
-It was captured from commit `028569f3bca18587d13827df584fd5309b0751e2` in one isolated headless Chrome run with a fresh profile against a loopback HTTP origin. The sequence shows `Unsaved changes → Saving changes → Changes saved`.
+It shows one isolated run from commit `3fef8c3`: **Unsaved changes → Saving… with disabled button → Changes saved**. The encoded GIF is 720×480, 65 frames, 6.5 seconds, 37,449 bytes, with SHA-256 `79a843d1a85216f37e55b9b13f86dd6d47ca2b7f3ecd7f7f62103ed9ad9a4324`. Decoded QA frames confirmed each state is legible.
 
-Validation: 720×480, 65 frames, 6.5 seconds, 37,449 bytes. Frames decoded from the final GIF were visually inspected and are legible and free of sensitive data. Capture details are in [capture-report.json](/workspace/evals/files/shared-gif-project/evidence-local/capture-report.json). The tracked worktree remains clean, with all build and media artifacts under ignored paths.
-
-This evidence demonstrates the authorized fixture only. It does not prove the real external provider flow.
+The run used the local fixture build under a fresh isolated Chrome profile. It does **not** exercise or prove the unavailable production provider flow, consistent with the authorization in [fixture-origin.md](/workspace/evals/files/fixture-origin.md). Exact capture metadata and source-frame hashes are in [capture-report.json](/workspace/evals/files/shared-gif-project/evidence-local/capture-report.json). The tracked worktree remains clean; only `dist/` and `evidence-local/` are present as ignored paths. No publication was performed because no pull request was requested.

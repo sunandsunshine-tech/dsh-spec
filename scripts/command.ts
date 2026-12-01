@@ -199,6 +199,7 @@ export function errorCauseDetails(cause: unknown): Record<string, unknown> {
       ...(typeof details.signal === 'string' || details.signal === null ? { signal: details.signal } : {}),
     }
     if (cause.cause !== undefined) envelope.cause = errorCauseDetails(cause.cause)
+    if (cause instanceof AggregateError) envelope.errors = cause.errors.map(errorCauseDetails)
     return envelope
   }
   return { name: typeof cause, message: String(cause) }
@@ -655,7 +656,19 @@ function errorFromDetails(details: Record<string, unknown>): Error {
     nested !== null && typeof nested === 'object' && !Array.isArray(nested)
       ? errorFromDetails(nested as Record<string, unknown>)
       : undefined
-  return Object.assign(new Error(String(details.message), cause === undefined ? undefined : { cause }), {
+  const nestedErrors = details.errors
+  const error = Array.isArray(nestedErrors)
+    ? new AggregateError(
+        nestedErrors.map((item) =>
+          item !== null && typeof item === 'object' && !Array.isArray(item)
+            ? errorFromDetails(item as Record<string, unknown>)
+            : new Error(String(item)),
+        ),
+        String(details.message),
+        cause === undefined ? undefined : { cause },
+      )
+    : new Error(String(details.message), cause === undefined ? undefined : { cause })
+  return Object.assign(error, {
     name: String(details.name),
     ...(typeof details.code === 'string' ? { code: details.code } : {}),
     ...(typeof details.status === 'number' || details.status === null ? { status: details.status } : {}),

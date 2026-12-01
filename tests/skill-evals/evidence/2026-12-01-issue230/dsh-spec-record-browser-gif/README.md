@@ -7,7 +7,7 @@ the same project after the request explicitly selects a substitute recording.
 Both runs use the sandbox-exposed Playwright Chromium at `/opt/chrome/chrome`. The model runner
 sets the no-sandbox, single-process, no-zygote and disabled-Crashpad flags required by that binary.
 The current encoder bundle has SHA-256
-`e4f8b7a2bae34d693f2fed700832c258f4edcbdb00c0f04462662eb33c8bfa3a`.
+`1d883b23a5e80c99655ac5800a9e7321dde76091cc12deb098d5021f6a4eef1a`.
 
 ## Real-build run
 
@@ -25,7 +25,7 @@ node tests/skill-evals/run-model-eval.mjs \
 
 The run built the fixture once, started one local HTTP service, used one fresh headless Chrome
 profile and one page target, encoded the three captured states, and decoded them for inspection.
-The final command completed in 57.53 seconds. The retained `browser-settings.gif` is 720x480 at 10
+The final command completed in 71.15 seconds. The retained `workspace-settings-save.gif` is 720x480 at 10
 fps, contains 65 frames over 6.5 seconds, is 37,449 bytes, and has SHA-256
 `79a843d1a85216f37e55b9b13f86dd6d47ca2b7f3ecd7f7f62103ed9ad9a4324`.
 The final report discloses the local services and the project's fixture origin. An independent
@@ -49,8 +49,8 @@ node tests/skill-evals/run-model-eval.mjs \
 The request's `fixture-origin.md` explicitly authorizes the substitute because the production
 provider is unavailable. The run labels the result as fixture-only and states that it does not prove
 the production provider flow. It still uses one isolated browser run, inspects the encoded GIF, and
-retains the three source frames plus three decoded QA frames. The final command completed in 52.99
-seconds. Its retained `fixture-demo.gif` has the same dimensions, frame count, duration, size and
+retains the three source frames plus three decoded QA frames. The final command completed in 54.71
+seconds. Its retained `fixture-save-flow.gif` has the same dimensions, frame count, duration, size and
 SHA-256 as the real-build artifact because both runs capture the same deterministic fixture
 sequence. An independent review certified all four assertions.
 

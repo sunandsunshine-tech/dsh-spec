@@ -1,4 +1,4 @@
 0b474b6c03d0adc5e01a25677a56b552a9e3ee00e01df82605860342fbda8aef  skills/dsh-spec-record-browser-gif/SKILL.md  mode=0644
 4108277f777f8628461bc9f2350a146d27954836b33fd152ac5e5835b47134e5  skills/dsh-spec-record-browser-gif/THIRD_PARTY_NOTICES  mode=0644
 52dc024c796a3f3296f4d47ac9f3f4fc63e6f5f2fdacf666baf561fce460b7cc  skills/dsh-spec-record-browser-gif/references/publication.md  mode=0644
-e4f8b7a2bae34d693f2fed700832c258f4edcbdb00c0f04462662eb33c8bfa3a  skills/dsh-spec-record-browser-gif/scripts/encode-browser-gif.mjs  mode=0755
+1d883b23a5e80c99655ac5800a9e7321dde76091cc12deb098d5021f6a4eef1a  skills/dsh-spec-record-browser-gif/scripts/encode-browser-gif.mjs  mode=0755

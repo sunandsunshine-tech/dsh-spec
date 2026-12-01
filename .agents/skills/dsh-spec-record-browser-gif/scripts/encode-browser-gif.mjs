@@ -97,6 +97,7 @@ function errorCauseDetails(cause) {
 			...typeof details.signal === "string" || details.signal === null ? { signal: details.signal } : {}
 		};
 		if (cause.cause !== void 0) envelope.cause = errorCauseDetails(cause.cause);
+		if (cause instanceof AggregateError) envelope.errors = cause.errors.map(errorCauseDetails);
 		return envelope;
 	}
 	return {
