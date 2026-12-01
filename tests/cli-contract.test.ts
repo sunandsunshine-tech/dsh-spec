@@ -101,6 +101,13 @@ const COMMANDS: CommandContract[] = [
     json: true,
   },
   {
+    script: 'scripts/clean-baseline.ts',
+    tool: 'clean-baseline.ts',
+    unknownArgs: ['--no-such-option'],
+    usageHint: true,
+    json: true,
+  },
+  {
     script: 'scripts/verify-sibling-references.ts',
     tool: 'verify-sibling-references.ts',
     unknownArgs: ['--no-such-option'],

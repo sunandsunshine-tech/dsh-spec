@@ -39,7 +39,8 @@ line, and the test fails rather than skipping when either binary is absent.
 | `toolchain.test.ts` | The pinned pnpm version agreeing across `package.json`, the checks workflow and the lockfile's self-management document; the Node engine, CI matrix, type-check configuration, direct toolchain pins, format/lint/type negative controls and shipped bundle targets. |
 | `check-bundles.test.ts` | `scripts/check-bundles.ts`: changed, missing and extra committed-bundle states through the comparison function. |
 | `build-skills.test.ts` | `scripts/build-skills.ts`: a successful build that writes nothing gets a clean diagnostic instead of an ENOENT crash. |
-| `sync-baseline.test.ts` | `scripts/sync-baseline.ts`: exact gitlink resolution, depth-one cache creation and reuse, tag fallback, locking, offline checks, extraction checkout and fail-closed preservation of foreign or dirty paths. |
+| `sync-baseline.test.ts` | `scripts/sync-baseline.ts`: exact gitlink resolution, depth-one cache creation and reuse, tag fallback, cooperative lock identity and cleanup, synchronous callback constraints, offline checks, extraction checkout and fail-closed preservation of foreign or dirty paths. |
+| `clean-baseline.test.ts` | `scripts/clean-baseline.ts`: cache-only dry-run planning, current-pin and borrower protection, canonical-bound quarantine restoration without breaking quarantine-bound checkouts, no-overwrite conflicts, the supported-checkout final-interval race, interrupted-state naming and age, unknown-path preservation, and proof that `.git/worktrees` and legacy submodule stores are outside scope. |
 | `verify-corpus.test.ts` | `scripts/verify-corpus.ts`: the archive baseline flag forwarded to the notes archive, development eval inputs excluded from translation discovery, sibling-reference gate output and failure propagation, and empty-value usage errors. |
 | `sibling-skill-references.test.ts` | `scripts/verify-sibling-references.ts`: exact availability forms, metadata exclusions, Markdown visible text and source lines, link/code/HTML and symlink handling, empty corpora and single-skill corpora. |
 | `vendored-submission.test.ts` | `scripts/submit-vendored.ts`: the payload the dependency-submission endpoint requires, printed by a dry run; and the generated notice table plus each skill-root bundled-package list. |
@@ -67,8 +68,9 @@ line, and the test fails rather than skipping when either binary is absent.
 
 - **No network.** Every case is local: the DCO check's GitHub lookup runs through a `gh` stand-in
   first on `PATH`, and the submission is exercised through `--dry-run`.
-- **The baseline suite is offline.** `scripts/sync-baseline.ts` tests use local repositories and transports;
-  only the explicit `pnpm run baseline:sync` command fetches the real extraction pin.
+- **The baseline suite is offline.** `scripts/sync-baseline.ts` and `scripts/clean-baseline.ts` tests use
+  local repositories and transports; only the explicit `pnpm run baseline:sync` command fetches the
+  real extraction pin, and cleanup tests apply only to temporary fixtures.
 - **A case pins the behavior, not the implementation.** It names the behavior in the test title, so a
   failure reads as a statement about the design rather than about a line of code, and a refactor that
   preserves the contract leaves it passing.

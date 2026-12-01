@@ -94,7 +94,7 @@ A change that needs a durable reason starts as a decision record: the note state
 | `skills/` | The deliverable: the skills, each with its own entry |
 | `package/` | Skill script sources, bundled into the work directory before landing |
 | `docs/` | The maintained bilingual guides for adopter installation and skill selection |
-| `scripts/` | Repository tooling that is not shipped: DCO, corpus gate, release audit, vendored notices, the bundle build/verify, refresh and shared baseline cache |
+| `scripts/` | Repository tooling that is not shipped: DCO, corpus gate, release audit, vendored notices, the bundle build/verify, refresh, and shared baseline cache and cleanup |
 | `tests/` | The functional suite for the repository tooling and the shipped script contracts |
 | `.agents/skills/` | Installed copies an agent loads: written by `gh skill install` or `pnpm run skill:refresh`, so an edit there is lost |
 | `.agents/dsh-spec-agent-notes/` | The decision records |

@@ -32,11 +32,20 @@ const OID_PATTERN = /^[0-9a-f]{40}$/i
 const MAX_GIT_CAPTURE = 64 * 1024 * 1024
 const STDERR_SUMMARY_LIMIT = 1_200
 const OWNER_RECORD_LIMIT = 16 * 1024
+interface HeldPinLock {
+  readonly lock: LockHandle
+  readonly identity: PathIdentity
+  depth: number
+}
+
+const heldPinLocks = new Map<string, HeldPinLock>()
 
 const USAGE = `usage: sync-baseline.ts <sync|check|checkout> [--dry-run] [--json] [--help|-h]
 
 Cache the exact submodules/dsh gitlink pin in a shared, depth-one bare repository under
 <git-common-dir>/dsh-spec-baselines/<pin>.git.
+Mutating sync and checkout operations serialize each pin through <pin>.lock; check is read-only.
+Raw Git worktree commands and direct filesystem edits do not participate in that cooperative lock.
 
 commands:
   sync          fetch and verify the pin, or verify an existing cache
@@ -175,6 +184,15 @@ interface LockHandle {
   readonly token: string
 }
 
+interface PathIdentity {
+  readonly device: number
+  readonly inode: number
+}
+
+type LockAction = () => unknown
+type Thenable = { readonly then: (...args: never[]) => unknown }
+type NonThenable<T> = Extract<T, Thenable> extends never ? unknown : never
+
 interface LockOwnerRecord {
   readonly pid?: number
   readonly hostname?: string
@@ -290,7 +308,7 @@ export function syncBaseline(context: BaselineContext, options: SyncBaselineOpti
   if (dryRun) return planSync(context, paths)
 
   ensureCacheRoot(paths.cacheRoot)
-  return withPinLock(context, 'sync', () => {
+  return withBaselinePinLock(context, 'sync', () => {
     const result = ensureCacheLocked(context)
     return syncResult(context, dryRun, result)
   })
@@ -341,7 +359,7 @@ export function checkoutBaseline(context: BaselineContext, options: SyncBaseline
   }
 
   ensureCacheRoot(paths.cacheRoot)
-  return withPinLock(context, 'checkout', () => {
+  return withBaselinePinLock(context, 'checkout', () => {
     const cacheResult = ensureCacheLocked(context)
     const checkout = inspectCheckout(context)
     if (checkout.state === 'ready') {
@@ -1270,42 +1288,185 @@ function ensureCacheRoot(cacheRoot: string): void {
   inspectCacheRoot(cacheRoot, true)
 }
 
-function withPinLock<T>(context: BaselineContext, operation: string, action: () => T): T {
+/**
+ * Run a synchronous operation while holding this pin's baseline lock.
+ * Calls made by the same process for the same lock path reuse the outer lock, so callers can
+ * compose sync, checkout and cleanup operations without racing or deadlocking on themselves.
+ * The callback must finish before returning and must not start work that outlives it. Async and
+ * generator functions are rejected before invocation; a regular callback that returns a thenable is
+ * rejected after it returns. The lock is cooperative and does not serialize raw Git commands.
+ */
+export function withBaselinePinLock<T>(
+  context: BaselineContext,
+  operation: string,
+  action: () => T & NonThenable<T>,
+): T {
+  assertSynchronousLockCallback(action)
+  const synchronousAction = action as () => T
+  const lockPath = resolveBaselinePaths(context).lockPath
+  const held = heldPinLocks.get(lockPath)
+  if (held !== undefined) {
+    assertHeldPinLock(held)
+    held.depth += 1
+    try {
+      const result = synchronousAction()
+      assertSynchronousLockResult(result)
+      assertHeldPinLock(held)
+      return result
+    } finally {
+      held.depth -= 1
+    }
+  }
+
   const lock = acquirePinLock(context, operation)
+  let identity: PathIdentity
+  try {
+    identity = lockIdentity(lock)
+  } catch (failure) {
+    let releaseFailure: BaselineError | undefined
+    try {
+      releaseFailure = releasePinLock(lock)
+    } catch (cleanupFailure) {
+      releaseFailure =
+        cleanupFailure instanceof BaselineError
+          ? cleanupFailure
+          : new BaselineError(
+              'locked',
+              `could not release the new pin lock ${lock.path}: ${errorMessage(cleanupFailure)}`,
+              { lockPath: lock.path, filesystemError: errorMessage(cleanupFailure) },
+              causeOption(cleanupFailure),
+            )
+    }
+    if (releaseFailure !== undefined) throw lockCleanupFailure(failure, releaseFailure, lock)
+    throw failure
+  }
+  const heldLock: HeldPinLock = { lock, identity, depth: 1 }
+  heldPinLocks.set(lock.path, heldLock)
   let result: T | undefined
   let failure: unknown
   let succeeded = false
   try {
-    result = action()
+    result = synchronousAction()
+    assertSynchronousLockResult(result)
     succeeded = true
   } catch (error) {
     failure = error
   }
 
-  const releaseFailure = releasePinLock(lock)
-  if (releaseFailure !== undefined) {
-    if (failure instanceof BaselineError) {
-      const message = `${failure.message}; the pin lock at ${lock.path} also remains: ${releaseFailure.message}`
-      throw new BaselineError(
-        failure.code,
-        message,
-        { ...failure.details, lockCleanupFailure: releaseFailure.message, lockPath: lock.path },
-        causeOption(failure),
-      )
+  try {
+    const releaseFailure = releasePinLock(lock)
+    if (releaseFailure !== undefined) {
+      if (failure !== undefined) throw lockCleanupFailure(failure, releaseFailure, lock)
+      throw releaseFailure
     }
-    if (failure !== undefined) {
-      throw new BaselineError(
-        'locked',
-        `${errorMessage(failure)}; the pin lock at ${lock.path} also remains: ${releaseFailure.message}`,
-        { lockPath: lock.path, cleanupFailure: releaseFailure.message },
-        causeOption(failure),
-      )
-    }
-    throw releaseFailure
+    if (failure !== undefined) throw failure
+    if (!succeeded) throw new Error('baseline lock action completed without a result or failure')
+    return result as T
+  } finally {
+    heldPinLocks.delete(lock.path)
   }
-  if (failure !== undefined) throw failure
-  if (!succeeded) throw new Error('baseline lock action completed without a result or failure')
-  return result as T
+}
+
+function lockCleanupFailure(failure: unknown, releaseFailure: BaselineError, lock: LockHandle): BaselineError {
+  if (failure instanceof BaselineError) {
+    return new BaselineError(
+      failure.code,
+      `${failure.message}; the pin lock at ${lock.path} also remains: ${releaseFailure.message}`,
+      { ...failure.details, lockCleanupFailure: releaseFailure.message, lockPath: lock.path },
+      causeOption(failure),
+    )
+  }
+  return new BaselineError(
+    'locked',
+    `${errorMessage(failure)}; the pin lock at ${lock.path} also remains: ${releaseFailure.message}`,
+    { lockPath: lock.path, cleanupFailure: releaseFailure.message },
+    causeOption(failure),
+  )
+}
+
+function assertHeldPinLock(held: HeldPinLock): void {
+  const lockStat = lstatIfPresent(held.lock.path)
+  if (
+    lockStat === undefined ||
+    lockStat.isSymbolicLink() ||
+    !lockStat.isDirectory() ||
+    lockStat.dev !== held.identity.device ||
+    lockStat.ino !== held.identity.inode
+  ) {
+    throw new BaselineError(
+      'locked',
+      `baseline lock ${held.lock.path} changed while held; refusing a nested operation`,
+      {
+        lockPath: held.lock.path,
+        expectedDevice: held.identity.device,
+        expectedInode: held.identity.inode,
+      },
+    )
+  }
+  const ownerStat = lstatIfPresent(held.lock.ownerPath)
+  if (ownerStat === undefined || ownerStat.isSymbolicLink() || !ownerStat.isFile()) {
+    throw new BaselineError(
+      'locked',
+      `baseline lock owner ${held.lock.ownerPath} disappeared while held; refusing a nested operation`,
+      { lockPath: held.lock.path, ownerPath: held.lock.ownerPath },
+    )
+  }
+  let token: unknown
+  try {
+    token = (JSON.parse(readFileSync(held.lock.ownerPath, 'utf8')) as { token?: unknown }).token
+  } catch (error) {
+    throw new BaselineError(
+      'locked',
+      `baseline lock owner ${held.lock.ownerPath} became unreadable while held`,
+      { lockPath: held.lock.path, ownerPath: held.lock.ownerPath },
+      causeOption(error),
+    )
+  }
+  if (token !== held.lock.token) {
+    throw new BaselineError(
+      'locked',
+      `baseline lock owner ${held.lock.ownerPath} changed while held; refusing a nested operation`,
+      { lockPath: held.lock.path, ownerPath: held.lock.ownerPath },
+    )
+  }
+}
+
+function lockIdentity(lock: LockHandle): PathIdentity {
+  const stat = lstatIfPresent(lock.path)
+  if (stat === undefined || stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new BaselineError('locked', `baseline lock ${lock.path} is not a stable directory`, {
+      lockPath: lock.path,
+    })
+  }
+  return { device: Number(stat.dev), inode: Number(stat.ino) }
+}
+
+function assertSynchronousLockCallback(action: LockAction): void {
+  const kind = Object.prototype.toString.call(action)
+  if (
+    kind === '[object AsyncFunction]' ||
+    kind === '[object GeneratorFunction]' ||
+    kind === '[object AsyncGeneratorFunction]'
+  ) {
+    throw new BaselineError(
+      'locked',
+      'baseline pin locks accept only synchronous non-generator callbacks; the callback was rejected before invocation',
+      { callback: kind.slice('[object '.length, -']'.length) },
+    )
+  }
+}
+
+function assertSynchronousLockResult<T>(result: T): void {
+  if (
+    result !== null &&
+    (typeof result === 'object' || typeof result === 'function') &&
+    'then' in result &&
+    typeof (result as { then?: unknown }).then === 'function'
+  ) {
+    throw new BaselineError('locked', 'baseline pin locks do not support asynchronous actions', {
+      result: 'thenable',
+    })
+  }
 }
 
 function acquirePinLock(context: BaselineContext, operation: string): LockHandle {
