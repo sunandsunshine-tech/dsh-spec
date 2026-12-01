@@ -10,7 +10,7 @@ package/  skill script sources, one directory per skill, with its vite.config.ts
 docs/     the maintained bilingual adopter guides for installation and skill selection
 scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, release-audit.ts
 tests/    the functional suite for those checks and the workspace tooling — pnpm test
-.agents/dsh-spec-agents-md/  agent-facing detail this file links: the forging requirements and the goal brief
+.agents/dsh-spec-agents-md/  agent-facing detail this file links: the forging requirements
 submodules/dsh/    the extraction baseline — .gitmodules
 ```
 
@@ -94,5 +94,4 @@ The repository develops and checks on Node.js 26; shipped scripts support `^24.1
 - **Prefer the design an adopter can migrate more cheaply.** When two designs are equal, choose the one an adopter's accumulated content would survive; ask when the odds are a guess. [Migration cost is a design constraint](.agents/dsh-spec-agent-notes/implemented/process/2026-09-22-migration-cost-is-a-design-constraint.md).
 - **Never edit `submodules/dsh/`.** It is the pinned baseline a re-extraction diffs against, and its content is not ours. Fetch it at the revision `git submodule status` records.
 - **Forging a skill in this repository:** read [the repository forging requirements](.agents/dsh-spec-agents-md/forging.md) before starting.
-- **Writing an agent goal:** read [the goal brief template](.agents/dsh-spec-agents-md/goal-brief.md) first; it owns the goal fields and completion evidence.
 - **A note or report that carries external text names its source.** [Three rules from a memory pipeline](.agents/dsh-spec-agent-notes/implemented/process/2026-09-20-three-rules-from-a-memory-pipeline.md).
