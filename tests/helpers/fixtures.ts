@@ -13,14 +13,15 @@
  * Zero dependencies: `node:fs`, `node:os` and `git`.
  */
 
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runCommandLeafSync, runCommandSync } from '../../scripts/command.ts'
 
 /** This repository's root. */
 export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+export const FIXTURE_GIT_TIMEOUT_MS = 5_000
 
 /** One Git command's outcome. */
 export interface GitResult {
@@ -109,8 +110,18 @@ export function runGit(
   args: string[],
   env: FixtureEnvironment = isolatedGitEnv(directory),
 ): GitResult {
-  const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8', env })
-  return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+  const maySpawnTransport = args.some((arg) => ['clone', 'fetch', 'ls-remote', 'submodule'].includes(arg))
+  const run = maySpawnTransport ? runCommandSync : runCommandLeafSync
+  const result = run({
+    boundary: 'fixture-git',
+    command: 'git',
+    args,
+    cwd: directory,
+    env,
+    timeoutMs: FIXTURE_GIT_TIMEOUT_MS,
+    displayCommand: ['git', ...args].join(' '),
+  })
+  return { status: result.status ?? 1, stdout: result.stdout.toString('utf8'), stderr: result.stderr.toString('utf8') }
 }
 
 /**

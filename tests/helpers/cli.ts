@@ -6,10 +6,12 @@
  * reported as such rather than as a spawn accident.
  */
 
-import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { runCommandSync } from '../../scripts/command.ts'
 import { REPO_ROOT } from './fixtures.ts'
+
+export const SCRIPT_TIMEOUT_MS = 25_000
 
 /** One invocation's outcome. */
 export interface CliResult {
@@ -35,7 +37,7 @@ export function runScript(
   script: string,
   args: string[] = [],
   cwd: string = REPO_ROOT,
-  options: { env?: Record<string, string | undefined> } = {},
+  options: { env?: Record<string, string | undefined>; timeoutMs?: number } = {},
 ): CliResult {
   return run(join(REPO_ROOT, script), cwd, args, options)
 }
@@ -44,7 +46,7 @@ function run(
   entry: string,
   cwd: string,
   args: string[],
-  options: { env?: Record<string, string | undefined> } = {},
+  options: { env?: Record<string, string | undefined>; timeoutMs?: number } = {},
 ): CliResult {
   if (!existsSync(entry)) {
     return {
@@ -60,12 +62,16 @@ function run(
     if (value === undefined) delete env[name]
     else env[name] = value
   }
-  const result = spawnSync(process.execPath, [entry, ...args], {
+  const result = runCommandSync({
+    boundary: 'test-script',
+    command: process.execPath,
+    args: [entry, ...args],
     cwd,
-    encoding: 'utf8',
     env,
+    timeoutMs: options.timeoutMs ?? SCRIPT_TIMEOUT_MS,
+    displayCommand: ['node', entry, ...args].join(' '),
   })
-  const stdout = result.stdout ?? ''
-  const stderr = result.stderr ?? ''
+  const stdout = result.stdout.toString('utf8')
+  const stderr = result.stderr.toString('utf8')
   return { status: result.status ?? -1, signal: result.signal, stdout, stderr, output: `${stdout}${stderr}` }
 }

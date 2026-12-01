@@ -37,6 +37,8 @@ const BOT_TRAILER_ADDRESS = 'support@github.com'
 const BOT_NAME = 'dependabot[bot]'
 /** A person's address, which is what every other case signs with. */
 const HUMAN = 'someone@example.invalid'
+const DCO_GIT_TIMEOUT_MS = 5_000
+const DCO_GITHUB_TIMEOUT_MS = 10_000
 
 /** What GitHub reports about one commit, as the stand-in answers it. */
 interface GhFacts {
@@ -106,6 +108,43 @@ function stubGhFor(fixture: Fixture, factsBySha: Record<string, GhFacts>): Recor
 function stubGh(fixture: Fixture, facts: GhFacts): Record<string, string | undefined> {
   const sha = fixture.git('rev-parse', 'HEAD').stdout.trim()
   return stubGhFor(fixture, { [sha]: facts })
+}
+
+function stubDelayedGit(fixture: Fixture): Record<string, string> {
+  const mainPid = join(fixture.root, 'git-main.pid')
+  const descendantPid = join(fixture.root, 'git-descendant.pid')
+  const script = `#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+const mainPid = ${JSON.stringify(mainPid)}
+const descendantPid = ${JSON.stringify(descendantPid)}
+const mode = process.argv.includes('__descendant__') ? 'descendant' : 'root'
+process.on('SIGTERM', () => undefined)
+if (mode === 'descendant') {
+  writeFileSync(descendantPid, String(process.pid))
+} else {
+  writeFileSync(mainPid, String(process.pid))
+  spawn(process.execPath, [import.meta.filename, '__descendant__'], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+  console.log('delayed git stdout')
+  console.error('delayed git stderr')
+}
+setInterval(() => undefined, 1000)
+`
+  fixture.write('.stub/git', script)
+  chmodSync(join(fixture.root, '.stub/git'), 0o755)
+  return { PATH: `${join(fixture.root, '.stub')}:${process.env.PATH ?? ''}` }
+}
+
+function assertProcessGone(path: string): void {
+  const pid = Number(readFileSync(path, 'utf8'))
+  assert.ok(Number.isSafeInteger(pid) && pid > 0, `${path} does not contain a pid`)
+  assert.throws(
+    () => process.kill(pid, 0),
+    (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
+    `process ${pid} survived the DCO timeout`,
+  )
 }
 
 /**
@@ -896,6 +935,46 @@ test('a pull-request CI run without a title fails closed', () => {
 
   assert.equal(result.status, 2, result.output)
   assert.match(result.stderr, /DCO_PR_TITLE needs a value/)
+})
+
+test('a delayed Git command exposes ERR_COMMAND_TIMEOUT after process-tree teardown', () => {
+  const fixture = signed('Someone <someone@example.invalid>', 'Signed-off-by: Someone <someone@example.invalid>')
+  try {
+    const result = gate(fixture, stubDelayedGit(fixture))
+
+    assert.equal(result.status, 1, result.output)
+    const line = result.stderr
+      .split('\n')
+      .find((entry) => entry.startsWith('verify-dco: {"code":"ERR_COMMAND_TIMEOUT"'))
+    assert.ok(line, result.stderr)
+    const failure = JSON.parse(line.slice('verify-dco: '.length)) as {
+      code: string
+      boundary: string
+      command: string
+      timeoutMs: number
+      stdout: string
+      stderr: string
+      cause: { name: string; message: string; code: string }
+    }
+    assert.equal(failure.code, 'ERR_COMMAND_TIMEOUT')
+    assert.equal(failure.boundary, 'dco-git-log')
+    assert.match(failure.command, /^git log /)
+    assert.equal(failure.timeoutMs, DCO_GIT_TIMEOUT_MS)
+    assert.equal(failure.stdout, 'delayed git stdout\n')
+    assert.equal(failure.stderr, 'delayed git stderr\n')
+    assert.equal(failure.cause.name, 'CommandTimeoutCause')
+    assert.equal(failure.cause.code, 'ETIMEDOUT')
+    assertProcessGone(join(fixture.root, 'git-main.pid'))
+    assertProcessGone(join(fixture.root, 'git-descendant.pid'))
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('DCO Git and GitHub budgets remain below the script and test waits', () => {
+  assert.ok(DCO_GIT_TIMEOUT_MS > 0)
+  assert.ok(DCO_GITHUB_TIMEOUT_MS > DCO_GIT_TIMEOUT_MS)
+  assert.ok(DCO_GITHUB_TIMEOUT_MS < 20_000)
 })
 
 test('Dependabot’s fixed trailer address is accepted when GitHub signs the commit as that bot', () => {

@@ -7,7 +7,6 @@
 // output         human-readable status, or indented JSON with --json
 // exit           0 success · 1 precondition or execution failure · 2 usage error
 
-import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   lstatSync,
@@ -24,6 +23,7 @@ import {
 import { hostname } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CommandTimeoutError, commandTimeoutEnvelope, runCommandLeafSync, runCommandSync } from './command.ts'
 
 const TOOL = 'sync-baseline.ts'
 const BASELINE_PATH = 'submodules/dsh'
@@ -32,6 +32,8 @@ const OID_PATTERN = /^[0-9a-f]{40}$/i
 const MAX_GIT_CAPTURE = 64 * 1024 * 1024
 const STDERR_SUMMARY_LIMIT = 1_200
 const OWNER_RECORD_LIMIT = 16 * 1024
+export const BASELINE_LOCAL_GIT_TIMEOUT_MS = 5_000
+export const BASELINE_NETWORK_GIT_TIMEOUT_MS = 15_000
 interface HeldPinLock {
   readonly lock: LockHandle
   readonly identity: PathIdentity
@@ -708,6 +710,21 @@ function createCache(context: BaselineContext): CacheObtainResult {
         causeOption(failure),
       )
     }
+    if (failure instanceof CommandTimeoutError) {
+      if (cleanupFailure === undefined) throw failure
+      const cleanupCause = errorCause(cleanupFailure)
+      throw new CommandTimeoutError({
+        boundary: failure.boundary,
+        command: failure.command,
+        timeoutMs: failure.timeoutMs,
+        stdout: failure.stdout,
+        stderr: failure.stderr,
+        cause: new AggregateError(
+          [failure.cause ?? failure, cleanupCause],
+          `${failure.message}; staging cleanup also failed: ${cleanupCause.message}`,
+        ),
+      })
+    }
     if (cleanupFailure !== undefined) {
       throw new BaselineError(
         'invalid-cache',
@@ -1368,6 +1385,19 @@ export function withBaselinePinLock<T>(
 }
 
 function lockCleanupFailure(failure: unknown, releaseFailure: BaselineError, lock: LockHandle): BaselineError {
+  if (failure instanceof CommandTimeoutError) {
+    throw new CommandTimeoutError({
+      boundary: failure.boundary,
+      command: failure.command,
+      timeoutMs: failure.timeoutMs,
+      stdout: failure.stdout,
+      stderr: failure.stderr,
+      cause: new AggregateError(
+        [failure.cause ?? failure, releaseFailure],
+        `${failure.message}; the pin lock at ${lock.path} also remains: ${releaseFailure.message}`,
+      ),
+    })
+  }
   if (failure instanceof BaselineError) {
     return new BaselineError(
       failure.code,
@@ -1741,22 +1771,33 @@ function runGit(cwd: string, args: readonly string[]): GitRun {
   delete env.GIT_QUARANTINE_PATH
   delete env.GIT_WORK_TREE
 
-  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+  const boundary = baselineGitBoundary(args)
+  const command = ['git', ...args].map((part) => redactCredentials(part)).join(' ')
+  const run = boundary === 'baseline-network-git' ? runCommandSync : runCommandLeafSync
+  const result = run({
+    boundary,
+    command: 'git',
+    args: ['-c', 'core.hooksPath=/dev/null', ...args],
     cwd,
-    encoding: 'utf8',
     env,
+    timeoutMs: boundary === 'baseline-network-git' ? BASELINE_NETWORK_GIT_TIMEOUT_MS : BASELINE_LOCAL_GIT_TIMEOUT_MS,
     maxBuffer: MAX_GIT_CAPTURE,
-    windowsHide: true,
+    displayCommand: command,
+    sanitizeOutput: (text) => oneLine(redactCredentials(text), STDERR_SUMMARY_LIMIT),
   })
   return {
     args,
-    command: ['git', ...args].map((part) => redactCredentials(part)).join(' '),
+    command,
     status: result.status,
     signal: result.signal,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
-    ...(result.error === undefined ? {} : { error: result.error.message }),
+    stdout: result.stdout.toString('utf8'),
+    stderr: result.stderr.toString('utf8'),
   }
+}
+
+/** Classify a baseline Git command by whether it may execute a transport process. */
+export function baselineGitBoundary(args: readonly string[]): 'baseline-local-git' | 'baseline-network-git' {
+  return args.includes('fetch') || args.includes('ls-remote') ? 'baseline-network-git' : 'baseline-local-git'
 }
 
 function rootRunSucceeded(run: GitRun): boolean {
@@ -1878,6 +1919,10 @@ function errorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
+function errorCause(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error))
+}
+
 function errorMessage(error: unknown): string {
   return oneLine(redactCredentials(error instanceof Error ? error.message : String(error)), 1_000)
 }
@@ -1916,12 +1961,16 @@ function main(): void {
         operation: parsed.command,
         dryRun: parsed.dryRun,
         error:
-          error instanceof BaselineError
-            ? { code: error.code, message: errorMessage(error), details: error.details }
-            : { code: 'execution-failed', message: errorMessage(error) },
+          error instanceof CommandTimeoutError
+            ? commandTimeoutEnvelope(error)
+            : error instanceof BaselineError
+              ? { code: error.code, message: errorMessage(error), details: error.details }
+              : { code: 'execution-failed', message: errorMessage(error) },
       })
     } else {
-      process.stderr.write(`${TOOL}: ${errorMessage(error)}\n`)
+      const diagnostic =
+        error instanceof CommandTimeoutError ? JSON.stringify(commandTimeoutEnvelope(error)) : errorMessage(error)
+      process.stderr.write(`${TOOL}: ${diagnostic}\n`)
     }
     process.exitCode = 1
   }

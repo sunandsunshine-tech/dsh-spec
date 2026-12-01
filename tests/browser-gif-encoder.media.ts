@@ -7,12 +7,17 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { skillBundle } from './helpers/bundles.ts'
 import { runScript } from './helpers/cli.ts'
+import {
+  MEDIA_ENCODE_TIMEOUT_MS,
+  MEDIA_PREFLIGHT_TIMEOUT_MS,
+  MEDIA_PROBE_TIMEOUT_MS,
+} from '../package/dsh-spec-record-browser-gif/encode-browser-gif.ts'
 
 const ENCODER = skillBundle('dsh-spec-record-browser-gif', 'encode-browser-gif.mjs')
 
@@ -80,6 +85,79 @@ function assertDominant(pixel: number[], channel: number, label: string): void {
 function parseSummary(stdout: string): Record<string, number | string> {
   return JSON.parse(stdout) as Record<string, number | string>
 }
+
+void test('a delayed media preflight exposes ERR_COMMAND_TIMEOUT after clearing its process tree', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'browser-gif-timeout-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const tools = join(root, 'tools')
+  const input = join(root, 'source.webm')
+  const mainPid = join(root, 'main.pid')
+  const descendantPid = join(root, 'descendant.pid')
+  mkdirSync(tools)
+  writeFileSync(input, 'not media\n')
+  writeFileSync(
+    join(tools, 'ffmpeg'),
+    `#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+const mainPid = ${JSON.stringify(mainPid)}
+const descendantPid = ${JSON.stringify(descendantPid)}
+const mode = process.argv.includes('__descendant__') ? 'descendant' : 'root'
+process.on('SIGTERM', () => undefined)
+if (mode === 'descendant') {
+  writeFileSync(descendantPid, String(process.pid))
+} else {
+  writeFileSync(mainPid, String(process.pid))
+  spawn(process.execPath, [import.meta.filename, '__descendant__'], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+  console.log('delayed ffmpeg stdout')
+  console.error('delayed ffmpeg stderr')
+}
+setInterval(() => undefined, 1000)
+`,
+  )
+  writeFileSync(join(tools, 'ffprobe'), '#!/bin/sh\nexit 0\n')
+  chmodSync(join(tools, 'ffmpeg'), 0o755)
+  chmodSync(join(tools, 'ffprobe'), 0o755)
+
+  const result = runScript(ENCODER, [input, join(root, 'demo.gif')], root, {
+    env: { PATH: `${tools}:${process.env.PATH ?? ''}` },
+  })
+  assert.equal(result.status, 1, result.output)
+  const line = result.stderr
+    .split('\n')
+    .find((entry) => entry.startsWith('encode-browser-gif.mjs: {"code":"ERR_COMMAND_TIMEOUT"'))
+  assert.ok(line, result.stderr)
+  const failure = JSON.parse(line.slice('encode-browser-gif.mjs: '.length)) as {
+    code: string
+    boundary: string
+    command: string
+    timeoutMs: number
+    stdout: string
+    stderr: string
+    cause: { name: string; code: string }
+  }
+  assert.equal(failure.code, 'ERR_COMMAND_TIMEOUT')
+  assert.equal(failure.boundary, 'browser-gif-ffmpeg-preflight')
+  assert.match(failure.command, /^ffmpeg -version$/)
+  assert.equal(failure.timeoutMs, MEDIA_PREFLIGHT_TIMEOUT_MS)
+  assert.equal(failure.stdout, 'delayed ffmpeg stdout\n')
+  assert.equal(failure.stderr, 'delayed ffmpeg stderr\n')
+  assert.equal(failure.cause.name, 'CommandTimeoutCause')
+  assert.equal(failure.cause.code, 'ETIMEDOUT')
+  for (const path of [mainPid, descendantPid]) {
+    const pid = Number(readFileSync(path, 'utf8'))
+    assert.throws(
+      () => process.kill(pid, 0),
+      (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
+    )
+  }
+
+  assert.ok(MEDIA_PREFLIGHT_TIMEOUT_MS < MEDIA_PROBE_TIMEOUT_MS)
+  assert.ok(MEDIA_PROBE_TIMEOUT_MS < MEDIA_ENCODE_TIMEOUT_MS)
+  assert.ok(MEDIA_ENCODE_TIMEOUT_MS < 20_000)
+})
 
 void test('browser GIF encoder verifies video, screenshots and safe replacement with one tiny media fixture', (t) => {
   requireMediaTools()
