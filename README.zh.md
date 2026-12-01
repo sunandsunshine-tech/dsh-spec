@@ -94,14 +94,14 @@ GitHub CLI 自己也带一个 agent 技能，去[它的仓库](https://github.co
 | `skills/` | 交付物：各个技能，各有自己的入口 |
 | `package/` | 技能脚本源码，落地前打包进工作目录 |
 | `docs/` | 面向采用方的双语安装与技能选择指南 |
-| `scripts/` | 不对外发布的仓库工具：DCO、语料门禁、release 审计、随包依赖通知、bundle 构建/校验与刷新 |
+| `scripts/` | 不对外发布的仓库工具：DCO、语料门禁、release 审计、随包依赖通知、bundle 构建/校验、刷新与共享基线缓存 |
 | `tests/` | 仓库工具与已发布脚本契约的功能套件 |
 | `.agents/skills/` | agent 加载的安装副本：由 `gh skill install` 或 `pnpm run skill:refresh` 写入，在那里的手改会丢 |
 | `.agents/dsh-spec-agent-notes/` | 决策记录 |
 | `.agents/dsh-spec-agents-md/` | 根 `AGENTS.md` 链接的、面向 agent 的细节 |
 | `.agents/dsh-spec-translate-docs/` | 成对文档共享的术语表 |
 | `.github/` | issue 模板、CI 工作流与 Dependabot 配置 |
-| `submodules/dsh/` | pin 住的抽取基线：可以读，不要改 |
+| `submodules/dsh/` | pin 住的抽取基线：测试按 pin 使用共享缓存，需要时再检出完整工作树，并且不要修改 |
 
 本仓库用来格式化、测试和检查一次改动的命令，见 [AGENTS.md](AGENTS.md#commands)。
 

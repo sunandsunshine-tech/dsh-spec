@@ -97,6 +97,32 @@ test('the development gate checks the minimum and primary Node lines', () => {
   assert.equal(tsconfig.compilerOptions?.erasableSyntaxOnly, true)
 })
 
+test('the checks workflow fetches full superproject history and a shared extraction baseline', () => {
+  const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
+    jobs: {
+      validate: {
+        steps: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[]
+      }
+    }
+  }
+  const steps = workflow.jobs.validate.steps
+  const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'))
+  assert.ok(checkout, 'the checks workflow must check out the superproject')
+  assert.equal(checkout.with?.['fetch-depth'], 0)
+  assert.equal(checkout.with?.submodules, false)
+
+  const baselineIndex = steps.findIndex((step) => step.name === 'the extraction baseline')
+  const suiteIndex = steps.findIndex((step) => step.run === 'pnpm test')
+  assert.notEqual(baselineIndex, -1, 'the checks workflow must prepare the extraction baseline')
+  assert.notEqual(suiteIndex, -1, 'the checks workflow must run the functional suite')
+  assert.ok(baselineIndex < suiteIndex, 'the baseline must be prepared before the functional suite')
+  assert.equal(steps[baselineIndex]?.run, 'pnpm run baseline:sync')
+  assert.ok(
+    steps.every((step) => step.with?.submodules !== 'recursive'),
+    'checkout must not recursively fetch the extraction baseline',
+  )
+})
+
 test('the root check configuration enables type-aware lint and TypeScript diagnostics', async () => {
   const { default: config } = (await import(pathToFileURL(join(REPO_ROOT, 'vite.config.ts')).href)) as {
     default: { lint?: { options?: { typeAware?: boolean; typeCheck?: boolean } } }

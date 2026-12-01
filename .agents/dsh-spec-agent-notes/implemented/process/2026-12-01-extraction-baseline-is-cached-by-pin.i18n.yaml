@@ -1,0 +1,31 @@
+# Pairing consistency record for 2026-12-01-extraction-baseline-is-cached-by-pin.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-extraction-baseline-is-cached-by-pin.md --target <lang>
+/agent-note-the-extraction-baseline-is-cached-by-pin:
+  en: 63e6aa8debf108d0
+  zh: c655914ff0468f3f
+/agent-note-the-extraction-baseline-is-cached-by-pin/problem:
+  en: 5855cd2945cdb0b7
+  zh: 8fd0011f458a0f4c
+/agent-note-the-extraction-baseline-is-cached-by-pin/decision:
+  en: 5b70277c030b8be1
+  zh: a695da0726543227
+/agent-note-the-extraction-baseline-is-cached-by-pin/decision/shared-cache:
+  en: 01f7505611f3c834
+  zh: ee55d569940a456d
+/agent-note-the-extraction-baseline-is-cached-by-pin/decision/failure-boundaries:
+  en: c83683ef399d8727
+  zh: 06348a9e52d603b7
+/agent-note-the-extraction-baseline-is-cached-by-pin/decision/test-and-ci-consumers:
+  en: aa760c7455f32a45
+  zh: e68a428e5fe1fff8
+/agent-note-the-extraction-baseline-is-cached-by-pin/alternatives-considered:
+  en: 7421d17657502892
+  zh: 44f617e61fc1c643
+/agent-note-the-extraction-baseline-is-cached-by-pin/consequences:
+  en: d1968027467d4b8e
+  zh: 787c8daa0e69e3e1
+/agent-note-the-extraction-baseline-is-cached-by-pin/verification:
+  en: 0960f0262d2f1a1c
+  zh: 823fd4f0a9601d76

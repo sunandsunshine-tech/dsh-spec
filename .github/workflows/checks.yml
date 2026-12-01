@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
 
       # One step provides pnpm and Node. `version` stays explicit because CONTRIBUTING records the
       # pinned pnpm version in three places; `require-lockfile` keeps the workspace install frozen.
@@ -45,6 +45,9 @@ jobs:
           # own tip: reading HEAD would trust a manifest the change itself rewrote.
           NOTES_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: pnpm run check:corpus
+
+      - name: the extraction baseline
+        run: pnpm run baseline:sync
 
       - name: source formatting, lint and types
         run: pnpm run check:static

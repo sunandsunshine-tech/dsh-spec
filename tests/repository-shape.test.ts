@@ -13,6 +13,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { test } from 'node:test'
 import MarkdownIt, { type Token } from 'markdown-it'
+import { inspectBaseline, readBaseline } from '../scripts/sync-baseline.ts'
 import { REPO_ROOT } from './helpers/fixtures.ts'
 
 /** Test/verification headings that own current evidence; Chinese headings have no \b after CJK. */
@@ -407,6 +408,17 @@ test('independently installed DeepSeek Harness skills name the current repositor
   const rootNotice = repoFile('THIRD_PARTY_NOTICES.md')
   const pin = /^Upstream: .*pinned at `(dsh-v[^`]+)`\s+\(`([0-9a-f]{40})`\)\.$/m.exec(rootNotice)
   assert.ok(pin, 'the root notice does not declare the DeepSeek Harness pin')
+  const baseline = readBaseline(REPO_ROOT)
+  assert.equal(pin[2], baseline.pin, 'the root notice pin must equal the submodule gitlink')
+  assert.equal(pin[1], baseline.noticeTag, 'the root notice tag must be retained in the baseline cache')
+  const cache = inspectBaseline(baseline).cachePath
+  const shallow = spawnSync(
+    'git',
+    ['config', '-f', join(REPO_ROOT, '.gitmodules'), '--get', 'submodule.submodules/dsh.shallow'],
+    { encoding: 'utf8' },
+  )
+  assert.equal(shallow.status, 0, 'the submodule must declare a shallow-clone fallback')
+  assert.equal(shallow.stdout.trim(), 'true')
 
   for (const name of readdirSync(join(REPO_ROOT, 'skills'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
@@ -433,8 +445,8 @@ test('independently installed DeepSeek Harness skills name the current repositor
     assert.ok(sourcePaths.length > 0, name + ' declares no resolvable upstream source path')
     for (const sourcePath of sourcePaths) {
       const object: ReturnType<typeof spawnSync> = spawnSync('git', [
-        '-C',
-        join(REPO_ROOT, 'submodules/dsh'),
+        '--git-dir',
+        cache,
         'cat-file',
         '-e',
         `${pin[2]}:${sourcePath}`,
