@@ -28,6 +28,7 @@
     "baseline:sync": "node scripts/sync-baseline.ts sync",
     "baseline:check": "node scripts/sync-baseline.ts check",
     "baseline:checkout": "node scripts/sync-baseline.ts checkout",
+    "baseline:clean": "node scripts/clean-baseline.ts",
     "audit:release": "node scripts/release-audit.ts",
     "test": "node --test 'tests/**/*.test.ts'",
     "test:browser-gif": "node --test tests/browser-gif-encoder.media.ts",

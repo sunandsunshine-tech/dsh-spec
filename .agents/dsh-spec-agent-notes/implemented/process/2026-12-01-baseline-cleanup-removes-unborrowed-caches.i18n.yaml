@@ -1,0 +1,37 @@
+# Pairing consistency record for 2026-12-01-baseline-cleanup-removes-unborrowed-caches.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-baseline-cleanup-removes-unborrowed-caches.md --target <lang>
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches:
+  en: badb821e40103ec8
+  zh: 9f14552cac43a98b
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/problem:
+  en: 16dfff32dd1828ed
+  zh: bed82f70eec3bd30
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/decision:
+  en: 6ca58560e0cbc35a
+  zh: f85076c42357e63d
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/decision/cache-only-boundary:
+  en: 55f61d73b3cc2fb2
+  zh: 9ec43215bb553c7a
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/decision/cache-eligibility:
+  en: 735399210dbaeed1
+  zh: 93d834fd116f4d0e
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/decision/interrupted-state:
+  en: cab381434a6ac239
+  zh: 605c00f712ef889c
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/decision/submodule-scope:
+  en: ce7062be8f81a288
+  zh: bb48cc4ec7e3762c
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/alternatives-considered:
+  en: fae17fe43e3a355a
+  zh: a279fad3fa3316c8
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/verification:
+  en: a9ad6bad20fea25a
+  zh: 6e86c133b559018e
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/consequences:
+  en: 2085210bb6a30474
+  zh: 3bcb1a9271f5b8df
+/agent-note-baseline-cleanup-removes-only-unborrowed-pin-caches/related:
+  en: a8640edab9ede0b5
+  zh: 2c434d84e361de7e

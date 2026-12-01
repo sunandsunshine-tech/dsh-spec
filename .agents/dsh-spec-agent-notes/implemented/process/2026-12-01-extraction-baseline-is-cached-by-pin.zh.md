@@ -38,7 +38,7 @@ pnpm run baseline:checkout
 
 缓存必须是真实的裸仓库，必须是深度为 1 的浅克隆，必须保留准确的 pin ref，并且在已声明当前 notice tag 时必须保留该 tag。同一个 pin 的第二个有效 tag 会加入同一缓存，而不会强制生成第二份对象快照。无效缓存绝不会被覆盖。
 
-按 pin 加锁会将并发的 sync 与 checkout 操作串行化。如果某把锁的同主机持有进程已不存在，就通过受保护的原子重命名回收该锁；仍在运行的、远程的或无法识别的持有者都会作为可见失败保留下来。已有的外来、脏、带隐藏索引标志或 pin 不匹配的 checkout 均保持不动。对于缺失或为空的 checkout 路径，可以在清理陈旧的缓存注册后重新创建。
+按 pin 加锁会将受支持的缓存修改方串行化：sync、checkout 与缓存清理。如果某把锁的同主机持有进程已不存在，就通过受保护的原子重命名回收该锁；仍在运行的、远程的或无法识别的持有者都会作为可见失败保留下来。直接 Git 命令与文件系统修改会绕过这项协作式锁。已有的外来、脏、带隐藏索引标志或 pin 不匹配的 checkout 均保持不动。对于缺失或为空的 checkout 路径，可以在清理陈旧的缓存注册后重新创建。
 
 缓存在唯一的暂存目录中构建，并且只有在 commit、tree、深度、notice tag、浅克隆状态和连通性检查全部通过后，才通过重命名发布。抓取与验证失败会保留原始的错误身份，单独报告任何清理失败，并且不会发布不完整的缓存。
 
@@ -48,7 +48,7 @@ pnpm run baseline:checkout
 
 `.gitmodules` 把 submodule 标记为 `shallow = true`，供绕过缓存、直接运行标准 Git 命令的调用方回退使用。检查工作流继续为 DCO 和 Agent Notes 抓取完整的超级项目历史，禁用递归 submodule 检出，并在功能测试套件之前运行基线 sync。
 
-仓库常驻指令（standing instructions）和贡献者指南要求在 `pnpm test` 前执行 sync，只允许需要上游树的任务进行检出，并从常规工作流中省略递归更新。现有的 worktree 本地 submodule 存储保持不动；回收这些存储仍是一项单独的生命周期操作。
+仓库常驻指令（standing instructions）和贡献者指南要求在 `pnpm test` 前执行 sync，只允许需要上游树的任务进行检出，并从常规工作流中省略递归更新。现有的 worktree 本地 submodule 存储仍由 Git 的 worktree 本地 submodule 机制拥有；[基线缓存清理决策](2026-12-01-baseline-cleanup-removes-unborrowed-caches.zh.md)明确将它们排除在只处理缓存的边界之外。
 
 ## 曾考虑的替代方案
 
@@ -74,12 +74,12 @@ pnpm run baseline:checkout
 
 浅缓存无法回答任意的历史查询。需要更早历史的任务必须显式抓取该 pin 或加深缓存；当前 pin 的树仍是必需的基线。相对 submodule URL 和 SHA-256 仓库不受这一首个实现支持，并会以明确的诊断信息失败。
 
-现有的完整历史存储不会被自动回收。这一变更改善未来的 worktree，并把已测量的历史遗留占用留给单独评审。
+现有的完整历史存储不会被自动回收，并仍处于共享缓存清理边界之外。这一变更改善未来的 worktree，同时使这部分 worktree 本地 Git 占用保持不变。
 
 ## 验证
 
-`pnpm test` 通过 690 项测试，其中包括 31 个基线缓存用例，覆盖 pin 与 notice tag 解析、深度为 1 的缓存创建和复用、直接 URL 传输、替代 tag、准确的缓存深度、离线检查、URL 脱敏、历史遗留存储的保留、并发进程、陈旧锁、缺失与空 checkout 的恢复、外来与脏路径、隐藏索引标志、损坏缓存以及 checkout 创建。
+`pnpm test` 通过 734 项测试，其中包括 36 个基线缓存用例和 14 个清理用例。它们覆盖 pin 与 notice tag 解析、深度为 1 的缓存创建和复用、直接 URL 传输、替代 tag、准确的缓存深度、离线检查、URL 脱敏、历史遗留存储的保留、并发进程、陈旧锁、同步锁回调约束、锁身份清理、恢复记录确切路径的隔离项而不破坏将其 Git 目录记录在隔离项内部的 checkout、受支持 checkout 与最终删除的竞争、缺失与空 checkout 的恢复、外来与脏路径、隐藏索引标志、损坏缓存以及 checkout 创建。
 
-`pnpm run check:static` 报告 203 个文件格式正确，并在 192 个受检文件中没有 lint、警告或类型错误。`pnpm run check:corpus` 通过了 16 个技能入口、活动 Note 树、冻结归档、65 个翻译配对和 vendored notices。`pnpm run skill:verify-bundles` 报告六个一致的 bundle。
+`pnpm run check:static` 报告 207 个文件格式正确，并在 196 个受检文件中没有 lint、警告或类型错误。`pnpm run check:corpus` 通过了 16 个技能入口、活动 Note 树、冻结归档、70 个翻译配对和 vendored notices。`pnpm run skill:verify-bundles` 报告六个一致的 bundle。
 
 真实的 `baseline:sync` 会把 `dsh-v0.2.3-alpha.3` 解析为 `841f76d3c51966375ebed9b25512ebce4ac02079`，发布一个没有本地 remote 的 53.18 MiB 深度为 1 的缓存；`baseline:check` 可在 `submodules/dsh` 仍为空时离线成功。

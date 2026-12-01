@@ -94,7 +94,7 @@ GitHub CLI 自己也带一个 agent 技能，去[它的仓库](https://github.co
 | `skills/` | 交付物：各个技能，各有自己的入口 |
 | `package/` | 技能脚本源码，落地前打包进工作目录 |
 | `docs/` | 面向采用方的双语安装与技能选择指南 |
-| `scripts/` | 不对外发布的仓库工具：DCO、语料门禁、release 审计、随包依赖通知、bundle 构建/校验、刷新与共享基线缓存 |
+| `scripts/` | 不对外发布的仓库工具：DCO、语料门禁、release 审计、随包依赖通知、bundle 构建/校验、刷新、共享基线缓存与清理 |
 | `tests/` | 仓库工具与已发布脚本契约的功能套件 |
 | `.agents/skills/` | agent 加载的安装副本：由 `gh skill install` 或 `pnpm run skill:refresh` 写入，在那里的手改会丢 |
 | `.agents/dsh-spec-agent-notes/` | 决策记录 |

@@ -38,7 +38,7 @@ pnpm run baseline:checkout
 
 The cache must be a real bare repository, must be shallow at depth one, must retain the exact pin ref, and must retain the current notice tag when one is declared. A second valid tag for the same pin is added to the same cache rather than forcing a second object snapshot. An invalid cache is never overwritten.
 
-Per-pin locking serializes concurrent sync and checkout operations. A lock whose same-host owner process no longer exists is reclaimed through a guarded atomic rename; a live, remote or unidentifiable owner remains a visible failure. Existing foreign, dirty, hidden-index-flag or wrong-pin checkouts are left untouched. Missing or empty checkout paths may be recreated after pruning stale cache registrations.
+Per-pin locking serializes the supported cache mutators: sync, checkout and cache cleanup. A lock whose same-host owner process no longer exists is reclaimed through a guarded atomic rename; a live, remote or unidentifiable owner remains a visible failure. Direct Git commands and filesystem edits bypass the cooperative lock. Existing foreign, dirty, hidden-index-flag or wrong-pin checkouts are left untouched. Missing or empty checkout paths may be recreated after pruning stale cache registrations.
 
 The cache is built in a unique staging directory and published by rename only after commit, tree, depth, notice tag, shallow state and connectivity checks pass. Fetch and validation failures preserve the original error identity, report any cleanup failure separately, and do not publish a partial cache.
 
@@ -48,7 +48,7 @@ The repository-shape provenance check reads Git objects from the cache instead o
 
 `.gitmodules` marks the submodule `shallow = true` as a fallback for callers that bypass the cache and run the standard Git command directly. The checks workflow continues to fetch full superproject history for DCO and Agent Notes, disables recursive submodule checkout, and runs the baseline sync before the functional suite.
 
-Repository standing instructions and contributor guidance require the sync before `pnpm test`, allow checkout only for tasks that need the upstream tree, and omit recursive update from the normal workflow. Existing worktree-local submodule stores are left untouched; reclaiming them remains a separate lifecycle operation.
+Repository standing instructions and contributor guidance require the sync before `pnpm test`, allow checkout only for tasks that need the upstream tree, and omit recursive update from the normal workflow. Existing worktree-local submodule stores remain owned by Git's worktree-local submodule mechanism; [the baseline cache cleanup decision](2026-12-01-baseline-cleanup-removes-unborrowed-caches.md) explicitly leaves them outside its cache-only boundary.
 
 ## Alternatives considered
 
@@ -74,12 +74,12 @@ The cache lives under Git metadata outside the normal working-tree writable root
 
 A shallow cache does not answer arbitrary history queries. A task that needs older history must fetch that pin or deepen the cache explicitly; the current pin's tree remains the required baseline. Relative submodule URLs and SHA-256 repositories are not supported by this first implementation and fail with explicit diagnostics.
 
-Existing full-history stores are not reclaimed automatically. The change improves future worktrees and leaves the measured legacy footprint for a separate review.
+Existing full-history stores are not reclaimed automatically and remain outside the shared-cache cleanup boundary. The change improves future worktrees while it leaves that worktree-local Git footprint unchanged.
 
 ## Verification
 
-`pnpm test` passes 690 tests, including 31 baseline-cache cases for pin and notice-tag resolution, depth-one cache creation and reuse, direct-URL transport, alternate tags, exact cache depth, offline checks, URL redaction, legacy-store preservation, concurrent processes, stale locks, missing and empty checkout recovery, foreign and dirty paths, hidden index flags, corrupted caches and checkout creation.
+`pnpm test` passes 734 tests, including 36 baseline-cache cases and 14 cleanup cases. They cover pin and notice-tag resolution, depth-one cache creation and reuse, direct-URL transport, alternate tags, exact cache depth, offline checks, URL redaction, legacy-store preservation, concurrent processes, stale locks, synchronous lock-callback enforcement, lock-identity cleanup, canonical-bound quarantine restoration without breaking quarantine-bound checkouts, the supported-checkout final-removal race, missing and empty checkout recovery, foreign and dirty paths, hidden index flags, corrupted caches and checkout creation.
 
-`pnpm run check:static` reports 203 correctly formatted files and no lint, warning or type error in 192 checked files. `pnpm run check:corpus` passes 16 skill entries, the active Note tree, the frozen archive, 65 translation pairs and the vendored notices. `pnpm run skill:verify-bundles` reports six matching bundles.
+`pnpm run check:static` reports 207 correctly formatted files and no lint, warning or type error in 196 checked files. `pnpm run check:corpus` passes 16 skill entries, the active Note tree, the frozen archive, 70 translation pairs and the vendored notices. `pnpm run skill:verify-bundles` reports six matching bundles.
 
 The real `baseline:sync` resolves `dsh-v0.2.3-alpha.3` to `841f76d3c51966375ebed9b25512ebce4ac02079`, publishes a 53.18 MiB depth-one cache with no local remote, and `baseline:check` succeeds offline while `submodules/dsh` remains empty.

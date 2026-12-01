@@ -7,7 +7,7 @@
  */
 
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
@@ -33,8 +33,9 @@ import {
   readBaseline,
   resolveBaselinePaths,
   syncBaseline,
+  withBaselinePinLock,
 } from '../scripts/sync-baseline.ts'
-import type { BaselineContext } from '../scripts/sync-baseline.ts'
+import type { BaselineContext, BaselinePaths } from '../scripts/sync-baseline.ts'
 import { runScript } from './helpers/cli.ts'
 import { makeIsolatedFixture, runGit } from './helpers/fixtures.ts'
 import type { Fixture } from './helpers/fixtures.ts'
@@ -209,6 +210,87 @@ function captureBaselineError(action: () => unknown): BaselineError {
     )
   }
   return caught
+}
+
+function runLockIdentityFailure(
+  t: TestContext,
+  context: BaselineContext & BaselinePaths,
+  removeOwner: boolean,
+): {
+  readonly error: { readonly code: string; readonly details: Record<string, unknown> }
+  readonly actionInvoked: boolean
+} {
+  const tools = temporaryDirectory(t, removeOwner ? 'sync-baseline-lock-cleanup-' : 'sync-baseline-lock-release-')
+  const preload = join(tools, 'lock-fault.mjs')
+  const probe = join(tools, 'probe.mjs')
+  const resultPath = join(tools, 'result.json')
+  writeFileSync(
+    preload,
+    `import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+
+const lockPath = process.env.DSH_LOCK_PATH
+const removeOwner = process.env.DSH_REMOVE_OWNER === '1'
+const originalLstat = fs.lstatSync
+let injected = false
+fs.lstatSync = function (path, ...args) {
+  if (!injected && String(path) === lockPath) {
+    injected = true
+    if (removeOwner) fs.rmSync(\`\${lockPath}/owner.json\`)
+    const error = new Error('injected lock identity failure')
+    error.code = 'EIO'
+    throw error
+  }
+  return Reflect.apply(originalLstat, fs, [path, ...args])
+}
+syncBuiltinESMExports()
+`,
+    { mode: 0o600 },
+  )
+  writeFileSync(
+    probe,
+    `import { writeFileSync } from 'node:fs'
+import { BaselineError, withBaselinePinLock } from ${JSON.stringify(BASELINE_SCRIPT)}
+
+const context = JSON.parse(process.env.DSH_BASELINE_CONTEXT)
+const resultPath = process.env.DSH_RESULT_PATH
+let actionInvoked = false
+let error
+try {
+  withBaselinePinLock(context, 'identity-failure', () => {
+    actionInvoked = true
+  })
+} catch (caught) {
+  error = {
+    name: caught instanceof Error ? caught.name : typeof caught,
+    message: caught instanceof Error ? caught.message : String(caught),
+    code: caught instanceof BaselineError ? caught.code : 'unexpected',
+    details: caught instanceof BaselineError ? caught.details : {},
+  }
+}
+writeFileSync(resultPath, \`\${JSON.stringify({ actionInvoked, error }, null, 2)}\\n\`)
+if (error === undefined) process.exit(1)
+`,
+    { mode: 0o600 },
+  )
+  const child = spawnSync(process.execPath, [`--import=${pathToFileURL(preload).href}`, probe], {
+    cwd: context.repoRoot,
+    env: {
+      ...process.env,
+      DSH_LOCK_PATH: resolveBaselinePaths(context).lockPath,
+      DSH_REMOVE_OWNER: removeOwner ? '1' : '0',
+      DSH_BASELINE_CONTEXT: JSON.stringify(context),
+      DSH_RESULT_PATH: resultPath,
+    },
+    encoding: 'utf8',
+  })
+  assert.equal(child.status, 0, child.stderr)
+  const result = JSON.parse(readFileSync(resultPath, 'utf8')) as {
+    readonly actionInvoked: boolean
+    readonly error: { readonly code: string; readonly details: Record<string, unknown> }
+  }
+  assert.equal(result.actionInvoked, false)
+  return result
 }
 
 function parseJson<T>(text: string, label: string): T {
@@ -800,11 +882,118 @@ test('sync reports an existing lock owner and leaves the lock in place', (t) => 
   )
 
   const error = captureBaselineError(() => syncBaseline(context))
-  assert.equal(error.code, 'locked')
+  assert.equal(error.code, 'locked', JSON.stringify(error.details))
   assert.match(String(error.details.owner), /operation="manual-test-sync"/)
   assert.match(error.message, /owner: .*manual-test-sync/)
   assert.equal(existsSync(context.lockPath), true)
   assert.equal(existsSync(context.cachePath), false)
+})
+
+test('a nested pin operation does not trust a lock that changed while held', (t) => {
+  const remote = makeBareRemote(t)
+  const repo = makeSuperproject(t, remote.pin, remote.url)
+  const context = readBaseline(repo.root)
+  mkdirSync(context.cacheRoot, { recursive: true })
+  let nestedRan = false
+
+  const error = captureBaselineError(() =>
+    withBaselinePinLock(context, 'outer', () => {
+      rmSync(context.lockPath, { recursive: true, force: true })
+      return withBaselinePinLock(context, 'inner', () => {
+        nestedRan = true
+      })
+    }),
+  )
+  assert.equal(error.code, 'locked', JSON.stringify(error.details))
+  assert.equal(nestedRan, false)
+})
+
+test('async and generator lock callbacks are rejected before invocation', (t) => {
+  const remote = makeBareRemote(t)
+  const repo = makeSuperproject(t, remote.pin, remote.url)
+  const context = readBaseline(repo.root)
+  mkdirSync(context.cacheRoot, { recursive: true })
+  let asyncInvoked = false
+  let generatorInvoked = false
+
+  const asyncError = captureBaselineError(() =>
+    // @ts-expect-error async callbacks cannot keep the synchronous lock contract
+    withBaselinePinLock(context, 'async-callback', async () => {
+      asyncInvoked = true
+    }),
+  )
+  assert.equal(asyncError.code, 'locked')
+  assert.equal(asyncInvoked, false)
+  assert.equal(existsSync(context.lockPath), false)
+
+  const generatorError = captureBaselineError(() =>
+    withBaselinePinLock(context, 'generator-callback', function* () {
+      generatorInvoked = true
+      yield undefined
+    }),
+  )
+  assert.equal(generatorError.code, 'locked')
+  assert.equal(generatorInvoked, false)
+  assert.equal(existsSync(context.lockPath), false)
+
+  const ran = withBaselinePinLock(context, 'after-rejection', () => 'synchronous')
+  assert.equal(ran, 'synchronous')
+})
+
+test('a synchronous callback returning a thenable is rejected and releases the lock', (t) => {
+  const remote = makeBareRemote(t)
+  const repo = makeSuperproject(t, remote.pin, remote.url)
+  const context = readBaseline(repo.root)
+  mkdirSync(context.cacheRoot, { recursive: true })
+  let invoked = false
+  const thenable = {
+    then: () => undefined,
+  }
+
+  const error = captureBaselineError(() =>
+    // @ts-expect-error callback results must not contain a callable then
+    withBaselinePinLock(context, 'returned-thenable', () => {
+      invoked = true
+      return thenable
+    }),
+  )
+  assert.equal(error.code, 'locked')
+  assert.deepEqual(error.details, { result: 'thenable' })
+  assert.equal(invoked, true)
+  assert.equal(existsSync(context.lockPath), false)
+  assert.equal(
+    withBaselinePinLock(context, 'after-thenable', () => 42),
+    42,
+  )
+})
+
+test('a lock identity failure releases the newly acquired lock', (t) => {
+  const remote = makeBareRemote(t)
+  const repo = makeSuperproject(t, remote.pin, remote.url)
+  const context = readBaseline(repo.root)
+  mkdirSync(context.cacheRoot, { recursive: true })
+  const result = runLockIdentityFailure(t, context, false)
+
+  assert.equal(result.error.code, 'invalid-cache')
+  assert.equal(existsSync(context.lockPath), false)
+  assert.equal(
+    withBaselinePinLock(context, 'after-identity-failure', () => 'released'),
+    'released',
+  )
+})
+
+test('a lock identity failure reports failure to remove the acquired lock', (t) => {
+  const remote = makeBareRemote(t)
+  const repo = makeSuperproject(t, remote.pin, remote.url)
+  const context = readBaseline(repo.root)
+  mkdirSync(context.cacheRoot, { recursive: true })
+  const result = runLockIdentityFailure(t, context, true)
+
+  assert.equal(result.error.code, 'invalid-cache')
+  assert.match(String(result.error.details.lockCleanupFailure), /owner record/)
+  assert.equal(existsSync(context.lockPath), true)
+  rmSync(context.lockPath, { recursive: true, force: true })
+  assert.equal(existsSync(context.lockPath), false)
 })
 
 test('sync reclaims a local lock whose recorded process no longer exists', (t) => {

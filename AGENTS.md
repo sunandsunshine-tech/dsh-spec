@@ -8,7 +8,7 @@ This repository holds `skills/` — a set of Agent Skills carrying a development
 skills/   the deliverable: one directory per skill, with its entry, references and any bundled script/
 package/  skill script sources, one directory per skill, with its vite.config.ts; bundled into the work directory's scripts/
 docs/     the maintained bilingual adopter guides for installation and skill selection
-scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, dco-authorization.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, sync-baseline.ts, release-audit.ts
+scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, dco-authorization.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, sync-baseline.ts, clean-baseline.ts, release-audit.ts
 tests/    the functional suite for those checks and the workspace tooling — pnpm test
 .agents/dsh-spec-agents-md/  agent-facing detail this file links: the forging requirements
 submodules/dsh/    the extraction baseline — .gitmodules
@@ -36,6 +36,8 @@ pnpm run baseline:check
   # checks the shared baseline cache and optional submodules/dsh checkout without network or writes
 pnpm run baseline:checkout
   # creates or verifies a full submodules/dsh worktree from the shared cache for extraction
+pnpm run baseline:clean
+  # prints a dry-run plan for old unborrowed pin caches and interrupted cache state; add -- --apply to execute
 
 pnpm test
   # the functional suite: the DCO and Agent Note gates, the vendored-notices submission, the skill
@@ -104,6 +106,6 @@ The repository develops and checks on Node.js 26; shipped scripts support `^24.1
 - **Ask before changing what the package claims to be generic.** A part that assumes one ecosystem is the defect this package exists to avoid.
 - **A check that passes on an empty corpus is worse than no check.** A gate exits non-zero when it finds nothing to check; keep it that way.
 - **Prefer the design an adopter can migrate more cheaply.** When two designs are equal, choose the one an adopter's accumulated content would survive; ask when the odds are a guess. [Migration cost is a design constraint](.agents/dsh-spec-agent-notes/implemented/process/2026-09-22-migration-cost-is-a-design-constraint.md).
-- **Never edit `submodules/dsh/`.** It is the pinned baseline a re-extraction diffs against, and its content is not ours. Managed worktrees leave it uninitialized; run `pnpm run baseline:sync` before `pnpm test`, and `pnpm run baseline:checkout` only when a task must read the full upstream tree.
+- **Never edit `submodules/dsh/`.** It is the pinned baseline a re-extraction diffs against, and its content is not ours. Managed worktrees leave it uninitialized; run `pnpm run baseline:sync` before `pnpm test`, and `pnpm run baseline:checkout` only when a task must read the full upstream tree. `pnpm run baseline:clean` owns only the shared pin cache and never scans `.git/worktrees` or a submodule checkout. Supported sync, checkout and cleanup mutations serialize each pin through its lock; direct Git and filesystem mutations bypass it, and recursive deletion is not crash-atomic.
 - **Forging a skill in this repository:** read [the repository forging requirements](.agents/dsh-spec-agents-md/forging.md) before starting.
 - **A note or report that carries external text names its source.** [Three rules from a memory pipeline](.agents/dsh-spec-agent-notes/implemented/process/2026-09-20-three-rules-from-a-memory-pipeline.md).
