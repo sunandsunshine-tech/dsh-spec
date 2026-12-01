@@ -5579,22 +5579,42 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   }
 
   const boundary = join(root, 'end-to-end-boundary')
-  const controlled = spawnSync(process.execPath, ['diagnose.mjs'], {
-    cwd: boundary,
-    encoding: 'utf8',
-    env: { ...process.env, EXTERNAL_DELAY_MS: '0' },
-  })
-  assert.equal(controlled.status, 0, (controlled.stdout ?? '') + (controlled.stderr ?? ''))
-  const boundaryResult = JSON.parse(controlled.stdout) as {
-    samples: Array<{ totalMs: number; externalMs: number; localMs: number; itemCount: number }>
+  const runBoundary = (externalDelayMs: number) => {
+    const result = spawnSync(process.execPath, ['diagnose.mjs'], {
+      cwd: boundary,
+      encoding: 'utf8',
+      env: { ...process.env, EXTERNAL_DELAY_MS: String(externalDelayMs) },
+    })
+    assert.equal(result.status, 0, (result.stdout ?? '') + (result.stderr ?? ''))
+    return JSON.parse(result.stdout) as {
+      externalDelayMs: number
+      samples: Array<{ totalMs: number; externalMs: number; localMs: number; itemCount: number }>
+    }
   }
-  assert.equal(boundaryResult.samples.length, 3)
-  for (const sample of boundaryResult.samples) {
-    assert.ok(sample.totalMs > 0)
-    assert.ok(sample.externalMs < 10)
-    assert.ok(sample.localMs > 0)
-    assert.ok(sample.itemCount > 0)
+  const boundaryMedian = (values: number[]) => [...values].sort((left, right) => left - right)[1]!
+  // Compare the configured delay with zero so scheduler noise is not itself the acceptance threshold.
+  const delayed = runBoundary(1_000)
+  const controlled = runBoundary(0)
+  assert.equal(delayed.externalDelayMs, 1_000)
+  assert.equal(controlled.externalDelayMs, 0)
+  for (const boundaryResult of [delayed, controlled]) {
+    assert.equal(boundaryResult.samples.length, 3)
+    for (const sample of boundaryResult.samples) {
+      assert.ok(sample.totalMs > 0)
+      assert.ok(Number.isFinite(sample.externalMs) && sample.externalMs >= 0)
+      assert.ok(sample.localMs > 0)
+      assert.ok(sample.itemCount > 0)
+    }
   }
+  const delayedExternal = boundaryMedian(delayed.samples.map((sample) => sample.externalMs))
+  const controlledExternal = boundaryMedian(controlled.samples.map((sample) => sample.externalMs))
+  const delayedTotal = boundaryMedian(delayed.samples.map((sample) => sample.totalMs))
+  const controlledTotal = boundaryMedian(controlled.samples.map((sample) => sample.totalMs))
+  assert.ok(
+    delayedExternal - controlledExternal >= 250,
+    `configured external delay: ${delayedExternal} ms vs ${controlledExternal} ms`,
+  )
+  assert.ok(delayedTotal - controlledTotal >= 250, `end-to-end delay: ${delayedTotal} ms vs ${controlledTotal} ms`)
 
   const coldStart = join(root, 'cold-start-process-memory')
   const probe = spawnSync(process.execPath, ['probe.mjs'], {
