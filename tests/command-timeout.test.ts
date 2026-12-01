@@ -161,6 +161,24 @@ test('synchronous command timeouts use the same identity and complete teardown',
   assertTreeGone(root)
 })
 
+test('spawn failures reject in async and synchronous calls instead of waiting for exit', (t) => {
+  const root = temporaryRoot(t)
+  const options = {
+    boundary: 'command-spawn-test',
+    command: join(root, 'missing-command'),
+    timeoutMs: 1_000,
+  } as const
+
+  assert.throws(
+    () => runCommandSync(options),
+    (error: NodeJS.ErrnoException) => error.code === 'ENOENT',
+  )
+  return assert.rejects(
+    () => runCommand(options),
+    (error: NodeJS.ErrnoException) => error.code === 'ENOENT',
+  )
+})
+
 test('async process-tree cleanup failures retain a stable identity and nested cause', async (t) => {
   if (process.platform === 'win32') {
     t.skip('the injected signal denial uses POSIX process groups')

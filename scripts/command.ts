@@ -266,15 +266,18 @@ export async function runCommand(options: CommandOptions): Promise<CommandResult
       resolve({ status, signal })
     })
   })
+  const spawnFailure = new Promise<{ kind: 'spawn'; error: Error }>((resolve) => {
+    child.once('error', (error) => {
+      spawnError = error
+      resolve({ kind: 'spawn', error })
+    })
+  })
   const timer = setTimeout(() => {
     timedOut = true
     void startTermination()
   }, options.timeoutMs)
   timer.unref()
 
-  child.once('error', (error) => {
-    spawnError = error
-  })
   child.once('exit', () => clearTimeout(timer))
 
   const closedPromise = new Promise<{ status: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
@@ -288,9 +291,11 @@ export async function runCommand(options: CommandOptions): Promise<CommandResult
   const first = await Promise.race([
     directExit.then((result) => ({ kind: 'exit' as const, result })),
     terminationFailure.then((error) => ({ kind: 'termination' as const, error })),
+    spawnFailure,
   ])
   clearTimeout(timer)
 
+  if (first.kind === 'spawn') throw first.error
   if (first.kind === 'termination') {
     if (timedOut) {
       throw new CommandTimeoutError({
