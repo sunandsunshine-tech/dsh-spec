@@ -3,6 +3,58 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { TextDecoder, parseArgs } from "node:util";
+// ../../scripts/command.ts
+const ERR_COMMAND_TIMEOUT = "ERR_COMMAND_TIMEOUT";
+/** An expected execution-budget failure with stable machine-readable identity and details. */
+var CommandTimeoutError = class extends Error {
+	code = ERR_COMMAND_TIMEOUT;
+	boundary;
+	command;
+	timeoutMs;
+	stdout;
+	stderr;
+	constructor(options) {
+		super(`${options.boundary} command exceeded ${options.timeoutMs} ms: ${options.command}`, { cause: options.cause });
+		this.name = "CommandTimeoutError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+		this.timeoutMs = options.timeoutMs;
+		this.stdout = options.stdout;
+		this.stderr = options.stderr;
+	}
+};
+/** Serialize the stable, portable portion of a command timeout. */
+function commandTimeoutEnvelope(error) {
+	return {
+		code: error.code,
+		boundary: error.boundary,
+		command: error.command,
+		timeoutMs: error.timeoutMs,
+		stdout: error.stdout,
+		stderr: error.stderr,
+		cause: errorCauseDetails(error.cause)
+	};
+}
+/** Serialize an error cause without exposing arbitrary Error properties. */
+function errorCauseDetails(cause) {
+	if (cause instanceof Error) {
+		const details = cause;
+		const envelope = {
+			name: cause.name,
+			message: cause.message,
+			...typeof cause.code === "string" ? { code: cause.code } : {},
+			...typeof details.status === "number" || details.status === null ? { status: details.status } : {},
+			...typeof details.signal === "string" || details.signal === null ? { signal: details.signal } : {}
+		};
+		if (cause.cause !== void 0) envelope.cause = errorCauseDetails(cause.cause);
+		if (cause instanceof AggregateError) envelope.errors = cause.errors.map(errorCauseDetails);
+		return envelope;
+	}
+	return {
+		name: typeof cause,
+		message: String(cause)
+	};
+}
 // change-scope.ts
 /**
 * SPDX-License-Identifier: MIT
@@ -30,6 +82,7 @@ The report is JSON on stdout; diagnostics go to stderr.
 `;
 const FORMAT_VERSION = 1;
 const MAX_GIT_OUTPUT = 67108864;
+const CHANGE_SCOPE_GIT_TIMEOUT_MS = 5e3;
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 function executeGit(cwd, args, context) {
 	const result = executeGitBytes(cwd, args);
@@ -41,20 +94,31 @@ function executeGit(cwd, args, context) {
 	};
 }
 function executeGitBytes(cwd, args) {
-	const result = spawnSync("git", [
+	const commandArgs = [
 		"-C",
 		cwd,
 		"-c",
 		"core.fsmonitor=false",
 		...args
-	], {
+	];
+	const result = spawnSync("git", commandArgs, {
 		env: {
 			...process.env,
 			GIT_OPTIONAL_LOCKS: "0",
 			LANG: "C",
 			LC_ALL: "C"
 		},
-		maxBuffer: MAX_GIT_OUTPUT
+		maxBuffer: MAX_GIT_OUTPUT,
+		timeout: CHANGE_SCOPE_GIT_TIMEOUT_MS
+	});
+	const timeoutError = result.error;
+	if (timeoutError?.code === "ETIMEDOUT") throw new CommandTimeoutError({
+		boundary: "change-scope-git",
+		command: ["git", ...commandArgs].join(" "),
+		timeoutMs: CHANGE_SCOPE_GIT_TIMEOUT_MS,
+		stdout: (result.stdout ?? Buffer.alloc(0)).toString("utf8"),
+		stderr: (result.stderr ?? Buffer.alloc(0)).toString("utf8"),
+		cause: timeoutError
 	});
 	return {
 		status: result.status,
@@ -236,6 +300,11 @@ function main(argv, cwd) {
 	try {
 		process.stdout.write(renderChangeScope(argv, cwd));
 	} catch (error) {
+		if (error instanceof CommandTimeoutError) {
+			process.stderr.write(`change-scope.mjs: ${JSON.stringify(commandTimeoutEnvelope(error))}\n`);
+			process.exitCode = 1;
+			return;
+		}
 		const message = error instanceof Error ? error.message : String(error);
 		process.stderr.write(`change-scope.mjs: ${message}\n`);
 		if (error instanceof UsageError) {
@@ -248,4 +317,4 @@ const entryPath = process.argv[1];
 try {
 	if (entryPath !== void 0 && realpathSync(entryPath) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2), process.cwd());
 } catch {}
-export { renderChangeScope };
+export { CHANGE_SCOPE_GIT_TIMEOUT_MS, renderChangeScope };

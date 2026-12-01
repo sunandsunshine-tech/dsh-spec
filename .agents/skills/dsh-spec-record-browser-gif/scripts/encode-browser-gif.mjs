@@ -1,10 +1,396 @@
 #!/usr/bin/env node
 // Generated from package/dsh-spec-record-browser-gif/encode-browser-gif.ts by `pnpm run skill:build`; edit the source and rebuild. Bundled third-party code is covered by the skill-root THIRD_PARTY_NOTICES.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { spawn, spawnSync } from "node:child_process";
+import { setTimeout as setTimeout$1 } from "node:timers/promises";
+// ../../scripts/command.ts
+/**
+* Bounded command execution shared by repository checks and test fixtures.
+*
+* Commands run in their own process group. A timeout sends SIGTERM to the group, waits for
+* the configured grace period, sends SIGKILL if any member remains, and waits for quiescence
+* before reporting ERR_COMMAND_TIMEOUT. The synchronous entry point delegates to a short-lived
+* supervisor so synchronous callers retain the same complete teardown.
+*/
+const ERR_COMMAND_TIMEOUT = "ERR_COMMAND_TIMEOUT";
+const ERR_COMMAND_STDIN = "ERR_COMMAND_STDIN";
+const ERR_COMMAND_TERMINATION = "ERR_COMMAND_TERMINATION";
+const COMMAND_TERMINATION_WAIT_MS = 2e3;
+const WINDOWS_PROCESS_CONTROL_TIMEOUT_MS = 2e3;
+const COMMAND_CAPTURE_LIMIT = 67108864;
+/** An expected execution-budget failure with stable machine-readable identity and details. */
+var CommandTimeoutError = class extends Error {
+	code = ERR_COMMAND_TIMEOUT;
+	boundary;
+	command;
+	timeoutMs;
+	stdout;
+	stderr;
+	constructor(options) {
+		super(`${options.boundary} command exceeded ${options.timeoutMs} ms: ${options.command}`, { cause: options.cause });
+		this.name = "CommandTimeoutError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+		this.timeoutMs = options.timeoutMs;
+		this.stdout = options.stdout;
+		this.stderr = options.stderr;
+	}
+};
+/** An owned process tree did not reach quiescence after its direct command exited. */
+var CommandTerminationError = class extends Error {
+	code = ERR_COMMAND_TERMINATION;
+	boundary;
+	command;
+	constructor(options) {
+		super(`${options.boundary} command process tree did not reach quiescence: ${options.command}`, { cause: options.cause });
+		this.name = "CommandTerminationError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+	}
+};
+/** An expected stdin-transfer failure with a stable identity across synchronous supervision. */
+var CommandStdinError = class extends Error {
+	code = ERR_COMMAND_STDIN;
+	boundary;
+	command;
+	constructor(options) {
+		super(`${options.boundary} command stdin transfer failed: ${options.cause.message}`, { cause: options.cause });
+		this.name = "CommandStdinError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+	}
+};
+/** Build the foreign failure retained as the cause of a timeout. */
+function commandTimeoutCause(options) {
+	const error = new Error(options.termination, options.cause === void 0 ? void 0 : { cause: options.cause });
+	error.name = "CommandTimeoutCause";
+	error.code = "ETIMEDOUT";
+	error.status = options.status;
+	error.signal = options.signal;
+	return error;
+}
+/** Serialize the stable, portable portion of a command timeout. */
+function commandTimeoutEnvelope(error) {
+	return {
+		code: error.code,
+		boundary: error.boundary,
+		command: error.command,
+		timeoutMs: error.timeoutMs,
+		stdout: error.stdout,
+		stderr: error.stderr,
+		cause: errorCauseDetails(error.cause)
+	};
+}
+/** Serialize an error cause without exposing arbitrary Error properties. */
+function errorCauseDetails(cause) {
+	if (cause instanceof Error) {
+		const details = cause;
+		const envelope = {
+			name: cause.name,
+			message: cause.message,
+			...typeof cause.code === "string" ? { code: cause.code } : {},
+			...typeof details.status === "number" || details.status === null ? { status: details.status } : {},
+			...typeof details.signal === "string" || details.signal === null ? { signal: details.signal } : {}
+		};
+		if (cause.cause !== void 0) envelope.cause = errorCauseDetails(cause.cause);
+		if (cause instanceof AggregateError) envelope.errors = cause.errors.map(errorCauseDetails);
+		return envelope;
+	}
+	return {
+		name: typeof cause,
+		message: String(cause)
+	};
+}
+/** Run one command under a timeout and process-tree ownership. */
+async function runCommand(options) {
+	validateCommandOptions(options);
+	const command = renderCommand(options);
+	const maxBuffer = options.maxBuffer ?? COMMAND_CAPTURE_LIMIT;
+	const child = spawn(options.command, [...options.args ?? []], {
+		cwd: options.cwd,
+		env: options.env,
+		detached: process.platform !== "win32",
+		windowsHide: true,
+		stdio: [
+			"pipe",
+			"pipe",
+			"pipe"
+		]
+	});
+	try {
+		if (child.pid !== void 0) options.onSpawn?.(child.pid);
+	} catch (error) {
+		const cleanupFailure = await terminateProcessTree(child, options.graceMs, options.killWaitMs);
+		if (cleanupFailure === void 0) throw error;
+		throw new AggregateError([error, cleanupFailure], `command spawn observer failed and process-tree cleanup also failed: ${cleanupFailure.message}`);
+	}
+	let stdinError;
+	child.stdin.on("error", (error) => {
+		stdinError ??= error;
+	});
+	const stdout = new BoundedCapture(maxBuffer);
+	const stderr = new BoundedCapture(maxBuffer);
+	child.stdout.on("data", (chunk) => stdout.add(chunk));
+	child.stderr.on("data", (chunk) => stderr.add(chunk));
+	if (options.input === void 0) child.stdin.end();
+	else child.stdin.end(options.input);
+	let timedOut = false;
+	let termination;
+	let spawnError;
+	let settleTerminationFailure = () => void 0;
+	const terminationFailure = new Promise((resolve) => {
+		settleTerminationFailure = resolve;
+	});
+	const startTermination = () => {
+		termination ??= terminateProcessTree(child, options.graceMs, options.killWaitMs);
+		termination.then((error) => {
+			if (error !== void 0) {
+				child.stdin.destroy();
+				child.stdout.destroy();
+				child.stderr.destroy();
+				child.unref();
+				settleTerminationFailure(error);
+			}
+		});
+		return termination;
+	};
+	const directExit = new Promise((resolve) => {
+		child.once("exit", (status, signal) => {
+			if (!timedOut && processTreeAlive(child.pid)) startTermination();
+			resolve({
+				status,
+				signal
+			});
+		});
+	});
+	const spawnFailure = new Promise((resolve) => {
+		child.once("error", (error) => {
+			spawnError = error;
+			resolve({
+				kind: "spawn",
+				error
+			});
+		});
+	});
+	const timer = setTimeout(() => {
+		timedOut = true;
+		startTermination();
+	}, options.timeoutMs);
+	timer.unref();
+	child.once("exit", () => clearTimeout(timer));
+	const closure = new Promise((resolve, reject) => {
+		child.once("close", (status, signal) => resolve({
+			status,
+			signal
+		}));
+		child.once("error", reject);
+	}).catch((error) => {
+		if (spawnError === void 0) spawnError = error instanceof Error ? error : new Error(String(error));
+		return {
+			status: null,
+			signal: null
+		};
+	});
+	const first = await Promise.race([
+		directExit.then((result) => ({
+			kind: "exit",
+			result
+		})),
+		terminationFailure.then((error) => ({
+			kind: "termination",
+			error
+		})),
+		spawnFailure
+	]);
+	clearTimeout(timer);
+	if (first.kind === "spawn") throw first.error;
+	if (first.kind === "termination") {
+		if (timedOut) throw new CommandTimeoutError({
+			boundary: options.boundary,
+			command,
+			timeoutMs: options.timeoutMs,
+			stdout: sanitize(options, stdout.text()),
+			stderr: sanitize(options, stderr.text()),
+			cause: commandTimeoutCause({
+				status: null,
+				signal: null,
+				termination: `command exceeded its execution budget; process-tree cleanup failed: ${first.error.message}`,
+				cause: first.error
+			})
+		});
+		throw new CommandTerminationError({
+			boundary: options.boundary,
+			command,
+			cause: first.error
+		});
+	}
+	const terminationError = termination === void 0 ? void 0 : await termination;
+	if (spawnError !== void 0 && !timedOut) throw spawnError;
+	if (terminationError !== void 0 && !timedOut) throw new CommandTerminationError({
+		boundary: options.boundary,
+		command,
+		cause: terminationError
+	});
+	if (stdinError !== void 0 && !timedOut) throw new CommandStdinError({
+		boundary: options.boundary,
+		command,
+		cause: stdinError
+	});
+	const closed = await closure;
+	if (timedOut) {
+		const cause = commandTimeoutCause({
+			status: closed.status,
+			signal: closed.signal,
+			termination: terminationError === void 0 ? "command exceeded its execution budget and its process tree exited" : `command exceeded its execution budget; process-tree cleanup failed: ${terminationError.message}`,
+			...terminationError === void 0 ? {} : { cause: terminationError }
+		});
+		throw new CommandTimeoutError({
+			boundary: options.boundary,
+			command,
+			timeoutMs: options.timeoutMs,
+			stdout: sanitize(options, stdout.text()),
+			stderr: sanitize(options, stderr.text()),
+			cause
+		});
+	}
+	return {
+		command,
+		status: closed.status,
+		signal: closed.signal,
+		stdout: stdout.value(),
+		stderr: stderr.value()
+	};
+}
+function validateCommandOptions(options) {
+	if (options.boundary.trim() === "") throw new TypeError("command boundary must be non-empty");
+	if (options.command.trim() === "") throw new TypeError("command must be non-empty");
+	if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs <= 0) throw new TypeError("command timeoutMs must be a positive integer");
+	for (const [name, value] of [
+		["graceMs", options.graceMs],
+		["killWaitMs", options.killWaitMs],
+		["maxBuffer", options.maxBuffer]
+	]) if (value !== void 0 && (!Number.isSafeInteger(value) || value < 0)) throw new TypeError(`command ${name} must be a non-negative integer`);
+}
+function renderCommand(options) {
+	return options.displayCommand ?? [options.command, ...options.args ?? []].map(quoteArgument).join(" ");
+}
+function quoteArgument(value) {
+	return /^[A-Za-z0-9_./:=@+-]+$/.test(value) ? value : JSON.stringify(value);
+}
+function sanitize(options, value) {
+	return options.sanitizeOutput === void 0 ? value : options.sanitizeOutput(value);
+}
+var BoundedCapture = class {
+	chunks = [];
+	retained = 0;
+	limit;
+	constructor(limit) {
+		this.limit = limit;
+	}
+	add(chunk) {
+		if (this.retained >= this.limit) return;
+		const remaining = this.limit - this.retained;
+		const kept = chunk.length <= remaining ? chunk : chunk.subarray(0, remaining);
+		this.chunks.push(Buffer.from(kept));
+		this.retained += kept.length;
+	}
+	value() {
+		return Buffer.concat(this.chunks);
+	}
+	text() {
+		return this.value().toString("utf8");
+	}
+};
+function processTreeAlive(pid) {
+	if (pid === void 0) return false;
+	if (process.platform === "win32") {
+		const result = spawnSync("tasklist", [
+			"/FI",
+			`PID eq ${pid}`,
+			"/NH"
+		], {
+			encoding: "utf8",
+			windowsHide: true,
+			timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS
+		});
+		if (result.error !== void 0) throw result.error;
+		return result.status === 0 && result.stdout.includes(String(pid));
+	}
+	try {
+		process.kill(-pid, 0);
+		return true;
+	} catch (error) {
+		return errorCode$1(error) !== "ESRCH";
+	}
+}
+async function terminateProcessTree(child, graceMs = 500, killWaitMs = COMMAND_TERMINATION_WAIT_MS) {
+	const pid = child.pid;
+	if (pid === void 0) return void 0;
+	try {
+		if (process.platform === "win32") {
+			taskkill(pid, false);
+			if (await waitForWindowsExit(child, pid, graceMs)) return void 0;
+			taskkill(pid, true);
+			if (await waitForWindowsExit(child, pid, killWaitMs)) return void 0;
+			return /* @__PURE__ */ new Error(`process tree ${pid} remained after forced termination`);
+		}
+		if (!processTreeAlive(pid)) return void 0;
+		signalPosixGroup(pid, "SIGTERM");
+		if (await waitForPosixGroupExit(pid, graceMs)) return void 0;
+		signalPosixGroup(pid, "SIGKILL");
+		if (await waitForPosixGroupExit(pid, killWaitMs)) return void 0;
+		return /* @__PURE__ */ new Error(`process group ${pid} remained after SIGKILL`);
+	} catch (error) {
+		return error instanceof Error ? error : new Error(String(error));
+	}
+}
+function signalPosixGroup(pid, signal) {
+	try {
+		process.kill(-pid, signal);
+	} catch (error) {
+		if (errorCode$1(error) !== "ESRCH") throw error;
+	}
+}
+async function waitForPosixGroupExit(pid, timeoutMs) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (!processTreeAlive(pid)) return true;
+		await setTimeout$1(Math.min(25, Math.max(1, deadline - Date.now())));
+	}
+	return !processTreeAlive(pid);
+}
+function taskkill(pid, force) {
+	const args = [
+		"/PID",
+		String(pid),
+		"/T",
+		...force ? ["/F"] : []
+	];
+	const result = spawnSync("taskkill", args, {
+		encoding: "utf8",
+		windowsHide: true,
+		timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS
+	});
+	if (result.error !== void 0) throw result.error;
+	if (result.status !== 0 && !/not found|no running instance/i.test(`${result.stdout}${result.stderr}`)) throw new Error(result.stderr.trim() || `taskkill exited with status ${String(result.status)}`);
+}
+async function waitForWindowsExit(child, pid, timeoutMs) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (child.exitCode !== null || child.signalCode !== null || !processTreeAlive(pid)) return true;
+		await setTimeout$1(Math.min(25, Math.max(1, deadline - Date.now())));
+	}
+	return child.exitCode !== null || child.signalCode !== null || !processTreeAlive(pid);
+}
+function errorCode$1(error) {
+	if (typeof error !== "object" || error === null || !("code" in error)) return void 0;
+	const code = error.code;
+	return typeof code === "string" ? code : void 0;
+}
 // encode-browser-gif.ts
 /**
 * SPDX-License-Identifier: MIT
@@ -34,6 +420,9 @@ options:
 exit: 0 verified GIF written · 1 input, media, encoding or validation failure · 2 usage error
 `;
 const DEFAULT_MAX_BYTES = 5242880;
+const MEDIA_PREFLIGHT_TIMEOUT_MS = 3e3;
+const MEDIA_PROBE_TIMEOUT_MS = 5e3;
+const MEDIA_ENCODE_TIMEOUT_MS = 1e4;
 var UsageError = class extends Error {};
 var MediaError = class extends Error {};
 function numberValue(value, label, minimum, integer = false) {
@@ -110,25 +499,30 @@ function parseOptions(args) {
 		force: values.force === true
 	};
 }
-function run(command, args) {
-	const result = spawnSync(command, args, {
-		encoding: "buffer",
-		maxBuffer: 67108864
+async function run(command, args, boundary, timeoutMs) {
+	const result = await runCommand({
+		boundary,
+		command,
+		args,
+		timeoutMs,
+		maxBuffer: 67108864,
+		displayCommand: [command, ...args].join(" ")
 	});
-	if (result.error !== void 0) {
-		if (result.error.code === "ENOENT") throw new MediaError(`required binary ${JSON.stringify(command)} is not available on PATH`);
-		throw new MediaError(result.error.message);
-	}
 	if (result.status !== 0) throw new MediaError(result.stderr.toString("utf8").trim() || result.stdout.toString("utf8").trim() || `${command} exited with status ${String(result.status)}`);
 	return result.stdout;
 }
-function findBinary(name) {
-	const result = spawnSync(name, ["-version"], { stdio: "ignore" });
-	if (result.error !== void 0 || result.status !== 0) throw new MediaError(`required binary ${JSON.stringify(name)} is not available on PATH`);
+async function findBinary(name) {
+	try {
+		await run(name, ["-version"], `browser-gif-${name}-preflight`, MEDIA_PREFLIGHT_TIMEOUT_MS);
+	} catch (error) {
+		if (error instanceof CommandTimeoutError) throw error;
+		if (errorCode(error) === "ENOENT") throw new MediaError(`required binary ${JSON.stringify(name)} is not available on PATH`);
+		throw new MediaError(error instanceof Error ? error.message : String(error));
+	}
 	return name;
 }
-function probe(ffprobe, path) {
-	const output = run(ffprobe, [
+async function probe(ffprobe, path) {
+	const output = (await run(ffprobe, [
 		"-v",
 		"error",
 		"-select_streams",
@@ -138,7 +532,7 @@ function probe(ffprobe, path) {
 		"-of",
 		"json",
 		path
-	]).toString("utf8");
+	], "browser-gif-ffprobe", MEDIA_PROBE_TIMEOUT_MS)).toString("utf8");
 	let parsed;
 	try {
 		parsed = JSON.parse(output);
@@ -230,7 +624,7 @@ function cleanupTemporary(paths) {
 	}
 	return failures;
 }
-function encode(options) {
+async function encode(options) {
 	if (!existsSync(options.input)) throw new MediaError(`input does not exist: ${options.input}`);
 	if (extname(options.output).toLowerCase() !== ".gif") throw new UsageError("output must end in .gif");
 	if (existsSync(options.output) && !options.force) throw new MediaError(`output already exists (pass --force to replace it): ${options.output}`);
@@ -249,8 +643,8 @@ function encode(options) {
 			durations: parseDurations(options.durations ?? "2", frames.length)
 		};
 	}
-	const ffmpeg = findBinary("ffmpeg");
-	const ffprobe = findBinary("ffprobe");
+	const ffmpeg = await findBinary("ffmpeg");
+	const ffprobe = await findBinary("ffprobe");
 	const temporaryRoot = mkdtempSync(join(tmpdir(), "browser-gif-"));
 	const temporary = join(dirname(options.output), `.${basename(options.output)}.${process.pid}.${Date.now()}.tmp.gif`);
 	const cleanupPaths = [[temporaryRoot, true], [temporary, false]];
@@ -264,7 +658,7 @@ function encode(options) {
 		let hold = "";
 		if (isVideo) {
 			if (options.patternSpecified || options.durationsSpecified) throw new UsageError("--pattern and --durations require a screenshot directory");
-			const sourceDuration = formatDuration(probe(ffprobe, options.input), options.input);
+			const sourceDuration = formatDuration(await probe(ffprobe, options.input), options.input);
 			const end = options.end ?? sourceDuration;
 			if (!(options.start < end && end <= sourceDuration)) throw new UsageError(`video trim must satisfy 0 <= start < end <= ${sourceDuration.toFixed(3)}`);
 			if ((end - options.start) / options.speed < 2 / options.fps) throw new UsageError("video selection must span at least two output frames before the final hold");
@@ -282,10 +676,11 @@ function encode(options) {
 			hold = `,tpad=stop_mode=clone:stop_duration=${options.finalHold}`;
 		} else {
 			const { frames, durations } = screenshotInput;
-			const dimensions = new Set(frames.map((frame) => {
-				const stream = probe(ffprobe, frame).stream;
-				return `${positiveIntegerField(stream, "width", frame)}x${positiveIntegerField(stream, "height", frame)}`;
-			}));
+			const dimensions = /* @__PURE__ */ new Set();
+			for (const frame of frames) {
+				const stream = (await probe(ffprobe, frame)).stream;
+				dimensions.add(`${positiveIntegerField(stream, "width", frame)}x${positiveIntegerField(stream, "height", frame)}`);
+			}
 			if (dimensions.size !== 1) throw new MediaError(`all frames must have identical dimensions, got ${[...dimensions].join(", ")}`);
 			expectedDuration = durations.reduce((sum, duration) => sum + duration, 0);
 			const manifest = join(temporaryRoot, "frames.ffconcat");
@@ -302,7 +697,7 @@ function encode(options) {
 		}
 		const scale = `scale='min(${options.maxWidth},iw)':-2:flags=lanczos`;
 		const filters = `${timing}fps=${options.fps},${scale}${hold},split[base][palette_input];[palette_input]palettegen=max_colors=${options.colors}:stats_mode=full[palette];[base][palette]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle`;
-		run(ffmpeg, [
+		await run(ffmpeg, [
 			"-hide_banner",
 			"-loglevel",
 			"error",
@@ -315,8 +710,8 @@ function encode(options) {
 			expectedDuration.toFixed(6),
 			"-y",
 			temporary
-		]);
-		const encoded = probe(ffprobe, temporary);
+		], "browser-gif-ffmpeg-encode", MEDIA_ENCODE_TIMEOUT_MS);
+		const encoded = await probe(ffprobe, temporary);
 		const width = positiveIntegerField(encoded.stream, "width", temporary);
 		const height = positiveIntegerField(encoded.stream, "height", temporary);
 		const frames = positiveIntegerField(encoded.stream, "nb_frames", temporary);
@@ -357,20 +752,42 @@ function encode(options) {
 	if (cleanupFailures.length > 0) Object.assign(result, { cleanupWarnings: cleanupFailures });
 	return result;
 }
-function main() {
+async function main() {
 	try {
 		const options = parseOptions(process.argv.slice(2));
 		if (options === void 0) {
 			console.log(USAGE.trimEnd());
 			return;
 		}
-		console.log(JSON.stringify(encode(options), null, 2));
+		console.log(JSON.stringify(await encode(options), null, 2));
 	} catch (error) {
+		if (error instanceof CommandTimeoutError) {
+			console.error(`encode-browser-gif.mjs: ${JSON.stringify(commandTimeoutEnvelope(error))}`);
+			process.exitCode = 1;
+			return;
+		}
 		const usage = error instanceof UsageError;
 		console.error(`encode-browser-gif.mjs: ${error instanceof Error ? error.message : String(error)}`);
 		if (usage) console.error("run \"encode-browser-gif.mjs --help\" for usage");
 		process.exitCode = usage ? 2 : 1;
 	}
 }
-main();
-export {};
+function errorCode(error) {
+	if (typeof error !== "object" || error === null || !("code" in error)) return void 0;
+	const code = error.code;
+	return typeof code === "string" ? code : void 0;
+}
+function isMainEntry() {
+	const entry = process.argv[1];
+	if (entry === void 0) return false;
+	try {
+		const invoked = realpathSync(entry);
+		const modulePath = realpathSync(fileURLToPath(import.meta.url));
+		return process.platform === "win32" ? invoked.toLowerCase() === modulePath.toLowerCase() : invoked === modulePath;
+	} catch (error) {
+		if (errorCode(error) === "ENOENT") return false;
+		throw error;
+	}
+}
+if (isMainEntry()) await main();
+export { MEDIA_ENCODE_TIMEOUT_MS, MEDIA_PREFLIGHT_TIMEOUT_MS, MEDIA_PROBE_TIMEOUT_MS };

@@ -12,7 +12,7 @@ Execution tracking: [#230](https://github.com/sunandsunshine-tech/dsh-spec/issue
 
 ## Proposal
 
-The change will preserve both supported Node lines and both required check identities while separating metadata failures from code and media evidence.
+The change will preserve both supported Node lines and prepare both required check identities while separating metadata failures from code and media evidence.
 
 ### Metadata and required contexts
 
@@ -23,18 +23,19 @@ The change will preserve both supported Node lines and both required check ident
 
 The job has a five-minute timeout. Pull-request runs use a per-PR concurrency group and may cancel a superseded run for the same PR; each `main` SHA has its own non-cancelable group.
 
-`checks.yml` will continue to listen to `edited` because GitHub reports a base-branch retarget as an `edited` action rather than a `synchronize`. A base change runs the code and media path; a title- or body-only edit skips those jobs and reruns only the cheap `checks` aggregate in addition to `metadata`.
+`checks.yml` will continue to listen to `edited` because GitHub reports a base-branch retarget as an `edited` action rather than a `synchronize`. The required-context migration has two states. Stage 1 keeps the current ruleset safe: every pull-request event runs the complete `checks` path, including both code jobs and the compatibility DCO, while `metadata.yml` produces its separate result. Stage 2 starts only after the ruleset requires both contexts and both are green on the exact head. A title- or body-only edit then skips the code jobs, reruns `metadata` in its per-PR group, and gives the cheap checks aggregate an independent per-run group so it cannot replace a pending code run. The aggregate uses `checks-metadata-edit` so it cannot replace the required `checks` context.
 
 The `checks` workflow will own code, corpus and media evidence:
 
 - both Node 24.11 and Node 26 run baseline synchronization and the complete functional suite;
 - Node 26 alone runs corpus, static and bundle checks;
 - a separate Node 26 media job on `ubuntu-26.04` installs ffmpeg, preflights both `ffmpeg` and `ffprobe`, then runs the one real-media scenario;
-- when code evidence is required, the `checks` aggregate depends on both the matrix and media jobs and succeeds only when both succeed; when a title- or body-only edit skips both code jobs, the aggregate succeeds without running the suite;
+- in Stage 1, the `checks` aggregate depends on the matrix, media and compatibility DCO jobs and succeeds only when all three succeed, even for title- or body-only edits;
+- in Stage 2, when a title- or body-only edit skips both code jobs, the lightweight aggregate succeeds without running the suite;
 - pull-request runs may cancel an earlier run for the same PR, while every `main` SHA has an independent, non-cancelable run;
 - every job receives a named timeout derived from observed successful durations.
 
-The repository ruleset will require `checks` and `metadata` only after `metadata.yml` exists on `main`. Workflow tests will assert the trigger, concurrency, timeout, runner, matrix, media and aggregate contracts.
+The repository ruleset will require `checks` and `metadata` only after Stage 1 has landed and that exact `main` SHA has both results. Until that required-context transition is complete, the DCO remains inside the required `checks` path and every pull-request event continues to run the full path. Stage 2 then enables the lightweight edit path, and removing the duplicate DCO is a later commit after both contexts are required and green on its exact head. Workflow tests will assert both stages' trigger, concurrency, timeout, runner, matrix, media and aggregate contracts.
 
 ### Test isolation and bounds
 
@@ -44,7 +45,7 @@ The browser GIF fixture will separate server readiness, Chrome readiness, CDP ha
 
 Real-runner tests that write under the checked-in evidence root will allocate a unique `2099-...` directory with the filesystem's atomic temporary-directory operation and register cleanup immediately. Private canary paths will be allocated beneath unique temporary roots while keeping the canary values in the paths. Parser inputs and private temporary-repository paths that do not acquire a shared writable resource will not be rewritten. `stageSkillWithEvals` will register disposal before its first copy and own its temporary root rather than returning cleanup to each caller.
 
-Subprocess helpers will fail with the owning project's structured timeout identity instead of returning a success-shaped or ordinary non-zero result. The stable code `ERR_COMMAND_TIMEOUT` carries the boundary, command, timeout in milliseconds, captured streams and the original cause where one exists. Fixture-owned process trees receive a termination request, a bounded grace period, a forced-kill fallback and an exit wait before the owned temporary root is removed. Local fixture Git commands receive a short budget; production baseline Git uses separate local and network budgets; DCO Git and GitHub lookups receive bounded budgets; the media fixture bounds ffmpeg and ffprobe; the vendored submission request uses an abort signal and its workflow has an outer timeout. Every inner budget remains below its owning test or job budget.
+Subprocess helpers will fail with the owning project's structured identities instead of returning a success-shaped or ordinary non-zero result. The stable code `ERR_COMMAND_TIMEOUT` carries the boundary, command, timeout in milliseconds, captured streams and the original cause where one exists; `ERR_COMMAND_TERMINATION` carries the same command identity when an owned tree does not reach quiescence, and a timeout retains the termination failure as a nested cause. Fixture-owned process trees receive a termination request, a bounded grace period, a forced-kill fallback and an exit wait before the owned temporary root is removed. Repository-owned production checks, shared test helpers and shipped skill-local Git commands use process-tree supervision when a command can create descendants. Leaf-only skill probes use named budgets and disable external diff and textconv where a flag or repository configuration could otherwise invoke them. Repository-owned production checks and shared test helpers use named inner budgets below their owning script, test or CI job for Git and GitHub operations, media tools, submission, build, browser-capture and Windows process-control work. Direct `spawnSync` calls in test-only fixture bodies do not claim a separate inner deadline: a synchronous child blocks the test event loop, so the 30-second test timeout cannot preempt it; without the shared command helper, the CI job is the outer bound. Processes that can leave descendants are terminated and observed gone before their temporary root is removed; Agent Notes archive readiness preflights remain caller-budgeted and impose no internal deadline.
 
 The suite will prove timeout identities with deterministic delayed children and fake network transports, prove concurrent path isolation with independent processes, and verify that a normal mocked suite run leaves no `skill-evals-*` directory behind.
 
@@ -56,9 +57,9 @@ The recovery loop will treat `ENOENT` during initial planning, path refresh, sta
 
 ### Measurement and migration
 
-The measurement baseline is issue #230's successful `04e17984` main run `46598189754` on `ubuntu-latest`, together with the successful proposal-only run on the exact implementation base. After landing, the change will record successful GitHub Actions job and step durations from the same explicit runner label and compare like test counts or disclose the difference. It will not claim a speedup from queue time, canceled runs, a different test count, or a single noisy sample. The expected wall-clock gain comes from overlapping media installation and execution with the functional matrix; matrix deduplication changes runner work and must be reported separately.
+The issue baseline is successful `04e17984` main run `46598189754` on `ubuntu-latest`: 690 tests on each Node line, 124 seconds of run wall-clock and 120 seconds of job critical path. The successful `e2030c70` main run `46658617484` is the closest later baseline with the proposal's 734-test count: 145 seconds of run wall-clock, 142 seconds of job critical path and 232 job-seconds. Run `46660003935` is the successful pull-request validation of proposal head `8a3c94ff`, not a `main` run; `be401de2` has no successful `checks` run at that SHA. After the implementation head is final, its successful run will record job and step durations on the same `ubuntu-latest` label, actual image and runner version, and compare like test counts or disclose the difference. It will not treat differing events, physical runners, test counts or one sample as a causal speedup. The expected wall-clock gain comes from overlapping media installation and execution with the functional matrix; matrix deduplication changes runner work and must be reported separately.
 
-Existing commands, cache locations, supported Node lines and media entry points remain valid. Pull-request edits that only change metadata no longer rerun the code matrix. The ruleset change is an external follow-up only because the new required context must first exist on the default branch.
+Existing commands, cache locations, supported Node lines and media entry points remain valid. Stage 1 temporarily reruns the code matrix for pull-request title and body edits so the live `checks` result cannot become stale; Stage 2 removes that cost after the new required context exists and the ruleset requires it. The old required path keeps DCO coverage until that transition completes.
 
 ## Alternatives considered
 
@@ -84,7 +85,8 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 ## Acceptance criteria
 
-- Pull-request title and body edits rerun `metadata` without rerunning the code matrix; a base-branch retarget and code changes run the appropriate `checks` evidence.
+- After Stage 2, pull-request title and body edits rerun `metadata` without rerunning the code matrix; a base-branch retarget and code changes run the appropriate `checks` evidence.
+- The required-context transition leaves no interval in which a changed head can merge without a required DCO result.
 - Every landed `main` SHA retains an independent DCO and code/media result; a later landing does not cancel it.
 - Metadata validation starts without first running the complete test matrix, gives a bounded, actionable failure, and completes a successful job within 60 seconds on the selected four-core runner.
 - Both supported Node lines still run baseline synchronization and the full functional suite; version-independent corpus, static and bundle checks run once on Node 26.
@@ -92,7 +94,7 @@ Existing commands, cache locations, supported Node lines and media entry points 
 - Browser readiness, handshake and capture deadlines have distinct observable boundaries; the 250 ms case names and exercises the capture phase.
 - Real-runner evidence paths and privacy canaries use unique resources, and all normal or assertion-failure paths register cleanup before use.
 - A normal mocked suite run leaves no `skill-evals-*` directories, and independent concurrent processes do not share the changed writable paths.
-- Test, helper, Git, GitHub, media, submission and workflow execution have named bounded budgets; timeout failures expose `ERR_COMMAND_TIMEOUT` with boundary, command and budget details, preserve causes and complete owned process-tree cleanup.
+- Repository-owned production checks and shared test helpers have named inner deadlines for Git/GitHub, media, submission, build, browser-capture and Windows process-control work; the shared command helper exposes `ERR_COMMAND_TIMEOUT` and `ERR_COMMAND_TERMINATION` with preserved nested causes; Git commands that can create descendants use process-tree supervision; package-local leaf Git probes surface their timeout rather than treating it as absence; and temporary roots are removed only after owned processes are observed gone. Direct test-only fixture calls are outside this criterion unless they adopt the shared bounded helper.
 - Deterministic forge fault hooks prove concurrent recovery converges after path or state disappearance, the shipped bundle matches its source, and the existing forge decision's Verification evidence identifies the new coverage without changing its authority.
 - Translation pairs, notes, installed copies, workflow assertions, static checks, the complete functional suite, media evidence and DCO checks pass.
 - Before/after CI timings use successful runs on the same runner label and separate wall-clock gain from duplicate runner work.
@@ -102,8 +104,9 @@ Existing commands, cache locations, supported Node lines and media entry points 
 - Per-SHA non-cancelable `main` runs increase peak runner concurrency during rapid landings.
 - Pinning `ubuntu-26.04` stabilizes the OS label, but apt can still change the ffmpeg package; stronger reproducibility would require an immutable media artifact.
 - A 30-second test timeout and four workers are calibrated from observed successful runs, not a throughput guarantee; slower shared runners can still expose budgets that need evidence-backed adjustment.
-- `spawnSync` timeouts terminate the immediate child only. Job deadlines and owned process-tree teardown remain necessary for descendants.
+- A remaining direct `spawnSync` terminates only its immediate child. A command whose arguments, hooks, filters or descendants can outlive it must use process-tree supervision; job deadlines remain necessary outside the shared helper.
 - Atomic temporary directories prevent normal collisions but cannot remove residue after a hard process kill.
 - The forge recovery loop remains cooperative with other recover processes; unrelated filesystem failures are not retried, and arbitrary external mutation is outside its guarantee.
 - Moving ffmpeg to a separate job overlaps installation with tests but adds a second runner and makes the aggregate depend on both jobs.
 - The external ruleset must not require `metadata` before the workflow exists on `main`, or pull requests will wait for a context no workflow can produce.
+- Stage 1 temporarily reruns the full checks path for title and body edits; that cost remains until Stage 2 is safe to enable.

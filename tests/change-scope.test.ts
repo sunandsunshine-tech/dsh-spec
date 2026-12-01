@@ -8,16 +8,16 @@
  */
 
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { makeFixture } from './helpers/fixtures.ts'
 import { skillBundle } from './helpers/bundles.ts'
 import type { Fixture } from './helpers/fixtures.ts'
-import { runScript } from './helpers/cli.ts'
+import { runScript, SCRIPT_TIMEOUT_MS } from './helpers/cli.ts'
 import type { CliResult } from './helpers/cli.ts'
-import { renderChangeScope } from '../package/dsh-spec-pre-push-checks/change-scope.ts'
+import { CHANGE_SCOPE_GIT_TIMEOUT_MS, renderChangeScope } from '../package/dsh-spec-pre-push-checks/change-scope.ts'
 
 const bundle = skillBundle('dsh-spec-pre-push-checks', 'change-scope.mjs')
 
@@ -72,6 +72,47 @@ function outsideWorktree(check: (directory: string) => void): void {
     rmSync(directory, { recursive: true, force: true })
   }
 }
+
+function withDelayedGit(check: (directory: string) => void): void {
+  const directory = mkdtempSync(join(tmpdir(), 'change-scope-delayed-git-'))
+  try {
+    const script = join(directory, 'delayed-git.mjs')
+    writeFileSync(script, 'setInterval(() => {}, 1000)\n')
+    const git = join(directory, process.platform === 'win32' ? 'git.cmd' : 'git')
+    writeFileSync(
+      git,
+      process.platform === 'win32'
+        ? `@echo off\r\n"${process.execPath}" "${script}"\r\n`
+        : `#!/bin/sh\nexec '${process.execPath.replaceAll("'", "'\\''")}' '${script.replaceAll("'", "'\\''")}'\n`,
+    )
+    if (process.platform !== 'win32') chmodSync(git, 0o755)
+    check(directory)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+test('the change-scope Git budget stays below the owning script wait', () => {
+  assert.ok(Number.isInteger(CHANGE_SCOPE_GIT_TIMEOUT_MS) && CHANGE_SCOPE_GIT_TIMEOUT_MS > 0)
+  assert.ok(CHANGE_SCOPE_GIT_TIMEOUT_MS < SCRIPT_TIMEOUT_MS)
+})
+
+test('a hung Git command fails inside the named change-scope budget', () => {
+  withFixture((fixture) => {
+    withDelayedGit((gitDirectory) => {
+      const started = Date.now()
+      const result = runScript(bundle, ['--base', 'HEAD'], fixture.root, {
+        env: { PATH: [gitDirectory, process.env.PATH].filter(Boolean).join(delimiter) },
+      })
+      const elapsed = Date.now() - started
+
+      assert.equal(result.status, 1, result.output)
+      assert.match(result.stderr, /"code":"ERR_COMMAND_TIMEOUT"/)
+      assert.match(result.stderr, /"code":"ETIMEDOUT"/)
+      assert.ok(elapsed < SCRIPT_TIMEOUT_MS, `change-scope timeout took ${elapsed}ms`)
+    })
+  })
+})
 
 test('reports the committed, staged, unstaged and untracked path sets', () => {
   withFixture((fixture) => {

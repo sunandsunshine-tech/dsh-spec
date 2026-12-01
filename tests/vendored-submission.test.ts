@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -18,6 +18,8 @@ import { REPO_ROOT } from './helpers/fixtures.ts'
 import { runScript } from './helpers/cli.ts'
 import { discoverBundlePaths, readBundlePackages, readInlinePackages } from '../scripts/vendor-packages.ts'
 import { END, renderVendoredTable, START, syncVendoredNotices } from '../scripts/vendored-notices.ts'
+import { CommandTimeoutError } from '../scripts/command.ts'
+import { submitVendored, VENDORED_FETCH_TIMEOUT_MS } from '../scripts/submit-vendored.ts'
 
 /**
  * The payload the script would post. A dry run prints it and submits nothing, so no token is needed.
@@ -43,6 +45,105 @@ test('scanned is the instant the endpoint dates the snapshot with', () => {
   const scanned = payload().scanned
   assert.equal(typeof scanned, 'string')
   assert.equal(new Date(scanned as string).toISOString(), scanned, `not an ISO 8601 instant: ${String(scanned)}`)
+})
+
+test('the vendored submission follows a symbolic-link entrypoint', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('symbolic entrypoint creation needs an elevated Windows privilege')
+    return
+  }
+  const root = mkdtempSync(join(tmpdir(), 'vendored-submission-entrypoint-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const alias = join(root, 'submit-vendored.ts')
+  symlinkSync(join(REPO_ROOT, 'scripts/submit-vendored.ts'), alias)
+
+  const result = spawnSync(process.execPath, [alias, '--dry-run'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, (result.stdout ?? '') + (result.stderr ?? ''))
+  assert.match(result.stdout ?? '', /"version": 0/)
+  assert.match(result.stdout ?? '', /nothing was submitted/)
+})
+
+test('the submission transport is aborted with ERR_COMMAND_TIMEOUT and its original cause', async () => {
+  let observedSignal: AbortSignal | undefined
+  const fakeFetch: typeof fetch = (_input, init) => {
+    const signal = init?.signal
+    assert.ok(signal, 'the submission did not pass an abort signal')
+    observedSignal = signal
+    return new Promise<Response>((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+  }
+
+  let caught: unknown
+  try {
+    await submitVendored({
+      root: REPO_ROOT,
+      repository: 'sunandsunshine-tech/dsh-spec',
+      sha: 'a'.repeat(40),
+      ref: 'refs/heads/main',
+      token: 'fixture-token',
+      timeoutMs: 50,
+      fetchImplementation: fakeFetch,
+    })
+  } catch (error) {
+    caught = error
+  }
+  assert.ok(caught instanceof CommandTimeoutError, caught instanceof Error ? caught.stack : String(caught))
+  assert.equal(caught.code, 'ERR_COMMAND_TIMEOUT')
+  assert.equal(caught.boundary, 'vendored-submission')
+  assert.equal(
+    caught.command,
+    'POST https://api.github.com/repos/sunandsunshine-tech/dsh-spec/dependency-graph/snapshots',
+  )
+  assert.equal(caught.timeoutMs, 50)
+  assert.equal(caught.stdout, '')
+  assert.equal(caught.stderr, '')
+  assert.equal(observedSignal?.aborted, true)
+  assert.ok(caught.cause instanceof Error)
+  assert.equal(caught.cause.name, 'TimeoutError')
+  assert.ok(VENDORED_FETCH_TIMEOUT_MS > 50)
+  assert.ok(VENDORED_FETCH_TIMEOUT_MS < 20_000)
+})
+
+test('the response body shares the submission abort budget', async () => {
+  let observedSignal: AbortSignal | undefined
+  const fakeFetch: typeof fetch = async (_input, init) => {
+    const signal = init?.signal
+    assert.ok(signal, 'the submission did not pass an abort signal')
+    observedSignal = signal
+    return {
+      ok: false,
+      status: 504,
+      statusText: 'Gateway Timeout',
+      text: () =>
+        new Promise<string>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        }),
+    } as Response
+  }
+
+  let caught: unknown
+  try {
+    await submitVendored({
+      root: REPO_ROOT,
+      repository: 'sunandsunshine-tech/dsh-spec',
+      sha: 'b'.repeat(40),
+      ref: 'refs/heads/main',
+      token: 'fixture-token',
+      timeoutMs: 50,
+      fetchImplementation: fakeFetch,
+    })
+  } catch (error) {
+    caught = error
+  }
+  assert.ok(caught instanceof CommandTimeoutError, caught instanceof Error ? caught.stack : String(caught))
+  assert.equal(caught.code, 'ERR_COMMAND_TIMEOUT')
+  assert.equal(caught.timeoutMs, 50)
+  assert.equal(observedSignal?.aborted, true)
+  assert.equal(caught.cause instanceof Error ? caught.cause.name : undefined, 'TimeoutError')
 })
 
 test('the vendored table is generated from the packages the shipped bundles inline', () => {

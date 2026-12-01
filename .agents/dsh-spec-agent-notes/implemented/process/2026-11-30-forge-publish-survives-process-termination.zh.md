@@ -119,7 +119,7 @@ Status: implemented
 
 ### 相关决定
 
-[围绕精准锚点重铸锻造技能](2026-10-26-forging-dsh-spec-skill-forge.zh.md) 仍然是锻造技能正文、锚点、只读检查与声明式评审边界的权威依据。本记录部分取代其中对 staging、backup、有界 publisher 事务、规范化路径身份与 symlink 策略的不采纳；该记录的其他事实仍保持当前。[技能锻造中的声明式审查草稿](2026-10-27-forging-dsh-spec-skill-forge.zh.md) 仍然是声明、配对报告、孤儿与伴随文件排除规则的权威依据。本记录部分取代该记录的 publish 移除机制：publish 只从 staged 候选中排除伴随文件，并让它们留在 `W` 中，直到已验证的安装提交。[CI 与测试可靠性先于重复的覆盖工作](../../proposed/process/2026-12-01-ci-and-test-reliability-order.zh.md) 记录当前并发恢复实现与该权威规则的差距，以及让本记录既有的新观察规则在重叠执行下成立的确定性覆盖；它不取代本恢复决定。
+[围绕精准锚点重铸锻造技能](2026-10-26-forging-dsh-spec-skill-forge.zh.md) 仍然是锻造技能正文、锚点、只读检查与声明式评审边界的权威依据。本记录部分取代其中对 staging、backup、有界 publisher 事务、规范化路径身份与 symlink 策略的不采纳；该记录的其他事实仍保持当前。[技能锻造中的声明式审查草稿](2026-10-27-forging-dsh-spec-skill-forge.zh.md) 仍然是声明、配对报告、孤儿与伴随文件排除规则的权威依据。本记录部分取代该记录的 publish 移除机制：publish 只从 staged 候选中排除伴随文件，并让它们留在 `W` 中，直到已验证的安装提交。[CI 与测试可靠性先于重复的覆盖工作](../../proposed/process/2026-12-01-ci-and-test-reliability-order.zh.md) 记录让本记录既有的新观察规则在重叠执行下成立的确定性覆盖；它不取代本恢复决定。
 
 ## 备选方案
 
@@ -144,7 +144,7 @@ Status: implemented
 - **规范化路径身份与最终条目 symlink。** `publish` 按词法规范化 `.`/`..`、重复与尾随分隔符，把现有祖先 symlink 解析为规范化 realpath 身份，并在之后只使用这些规范化路径。相等、嵌套与规范化别名都会失败；在创建缺失父目录与 `T` 后重新校验；最终 `W`、`L`、`T`、`T/stage/` 或 `T/backup/` 是 symlink 时失败。测试覆盖词法别名、允许的祖先 symlink、最终 symlink 失败、缺失父目录，以及创建后的规范化漂移。
 - **恢复不依赖工作目录。** 对于每个进入恢复结果报告的有效结果，`recover` 对 `W` 不执行任何文件系统操作，不接受工作内容身份，并报告 `workUntouched: true` 与 `completion: "unconfirmed"`。集成 fixture（测试前置数据）演练外部 `W` 的完整、部分与缺失状态，同时断言恢复本身从不访问 `W`，且任何结果都不授权覆盖 `L`。
 - **无标记状态模型。** `T` 只包含经过校验的真实目录 `stage/` 与 `backup/` 条目；空 `T` 有效；不存在提交标记。校验顺序是路径、事务布局、`L` 类型，然后是状态行；完整状态表没有未分类的有效状态，也没有矛盾操作。
-- **并发恢复。** 两个 `recover` 进程无需额外锁即可到达一个稳定的 `L`/`T` 终止状态，在每次操作前后重新读取完整状态，并且只有在一次新读取证明预期或等价终止状态时接受 `ENOENT`。
+- **并发恢复。** 两个 `recover` 进程无需额外锁即可到达一个稳定的 `L`/`T` 终止状态。确定性故障钩子会把一个已完成规划的进程暂停在 transaction `realpath`、transaction 读取或落地目录观察处，让竞争恢复完成，证明两个子进程在屏障处同时存活，并验证被暂停进程通过一次新观察获得所选动作的操作后前缀或终态；若一次 `ENOENT` 后的新观察没有推进状态，恢复会按失败停止。初始规划与动作循环共享一个 64 次转换的预算。只有 `cause` 链中的 `ENOENT` 才授权一次新观察；`ENOENT` 之外的失败会立即停止且不重试，文件系统包装错误仍把原始错误保留为 cause。
 - **首次发布未完成时仍安全。** 如果初始不存在的落地目录在清理前已经安装，恢复会移除空 `T`、保持 `W` 与 `L` 不变、报告 `publish-outcome-unconfirmed` 并以 `1` 退出，且不会声称 `publish` 已完成。
 - **结构化 CLI（命令行界面）结果。** JSON envelope 保持 `{ command, dryRun, results }`；`recover` 的启动时无事务与无效状态失败在 stderr 上以 `1` 退出，且没有结果行；`--companion` 以 `2` 退出且没有结果行。`committed-work-retained` 以 `1` 退出；`stage`、`workUntouched` 与 `completion` 是新增的结构化字段，而不是消息文本。
 - **dry run 不做改动。** `publish --dry-run` 与 `recover --dry-run` 不创建父目录、事务、staged 副本、backup 或工作目录，也不移除任何内容。有效的恢复 dry run 以 `0` 退出，报告 `would: true` 与预测的 stage，且不声称发布完成。
@@ -160,7 +160,7 @@ Status: implemented
 | backup 后、安装前进程终止 | 状态为 `stage` 加 `backup`，且 `L` 缺失；`recover` 恢复旧 `L`，移除 `T`，并报告 `rolled-back`。 |
 | 覆盖安装后进程终止 | 状态为 `backup` 且 `L` 是真实目录；`recover` 移除 `backup` 与 `T`，保持 `W` 不变，并以 `1` 退出报告 `committed-work-retained`。 |
 | 初始不存在的安装后进程终止 | `T` 为空且 `L` 是真实目录；`recover` 移除 `T`，保持 `W` 与 `L` 不变，并以 `1` 退出报告 `publish-outcome-unconfirmed`。 |
-| 两个恢复在回滚、中止、已提交清理或未确认安装上竞态 | 两者都重新读取完整状态；失败方的 `ENOENT` 只有在等价终止状态下才被接受；`L` 绝不混合，`W` 保持不变。 |
+| 两个恢复在回滚、中止、已提交清理或未确认安装上竞态 | 确定性故障钩子在一个进程观察 transaction `realpath`、transaction 读取或落地目录时暂停它，让另一个进程完成。被暂停进程重新观察到所选动作的操作后前缀或终态；只有 `cause` 链中的 `ENOENT` 会在共享的 64 次转换预算内重试；`L` 绝不混合，`W` 保持不变。 |
 | 恢复后的外部检查发现 `W` 完整、部分或缺失 | 恢复输出仍为 `workUntouched: true` 与 `completion: "unconfirmed"`；操作者或 agent 必须先决定在之后任何发布中使用哪种 `W` 状态。 |
 | 未知条目、最终 symlink 条目、错误条目类型、`L` 既不是真实目录也不是缺失状态，或矛盾的合法布局 | 以 `1` 退出，不做任何改动，并要求检查。 |
 | `publish` 发现任何事务路径 | 在创建或改动任何 target 之前以 `1` 退出；报告确切的恢复命令。 |

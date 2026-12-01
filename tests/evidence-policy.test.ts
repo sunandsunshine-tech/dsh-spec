@@ -1086,7 +1086,8 @@ test('retained metadata uses the safe regular-file boundary and redacts absolute
     assert.match(String(fifoResult.stderr), /not a regular file/)
     rmSync(fifo, { force: true })
     if (process.getuid?.() === 0) return
-    const unsafeRoot = join(tmpdir(), 'PRIVACY_CANARY_7f6c1d-root')
+    const unsafeParent = mkdtempSync(join(tmpdir(), 'evidence-metadata-permission-'))
+    const unsafeRoot = join(unsafeParent, 'PRIVACY_CANARY_7f6c1d-root')
     try {
       mkdirSync(unsafeRoot, { recursive: true })
       const metadataPath = join(unsafeRoot, 'evidence.json')
@@ -1110,7 +1111,7 @@ test('retained metadata uses the safe regular-file boundary and redacts absolute
       )
       chmodSync(metadataPath, 0o600)
     } finally {
-      rmSync(unsafeRoot, { recursive: true, force: true })
+      rmSync(unsafeParent, { recursive: true, force: true })
     }
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -1123,9 +1124,11 @@ test('retained root and directory inspection errors redact canary-bearing paths'
     return
   }
   const canary = 'PRIVACY_CANARY_7f6c1d'
-  const inaccessibleParent = join(tmpdir(), `${canary}-parent`)
+  const privateParent = mkdtempSync(join(tmpdir(), 'evidence-permission-paths-'))
+  t.after(() => rmSync(privateParent, { recursive: true, force: true }))
+  const inaccessibleParent = join(privateParent, `${canary}-parent`)
   const unavailableRoot = join(inaccessibleParent, 'run')
-  const unreadableRoot = join(tmpdir(), `${canary}-root`)
+  const unreadableRoot = join(privateParent, `${canary}-root`)
   const lockedDirectory = join(unreadableRoot, 'locked')
   mkdirSync(unavailableRoot, { recursive: true })
   mkdirSync(lockedDirectory, { recursive: true })
@@ -1156,8 +1159,7 @@ test('retained root and directory inspection errors redact canary-bearing paths'
     chmodSync(inaccessibleParent, 0o700)
     chmodSync(unreadableRoot, 0o700)
     chmodSync(lockedDirectory, 0o700)
-    rmSync(inaccessibleParent, { recursive: true, force: true })
-    rmSync(unreadableRoot, { recursive: true, force: true })
+    rmSync(privateParent, { recursive: true, force: true })
   }
 })
 

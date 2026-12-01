@@ -31,6 +31,6 @@ Toolchain and implementation choices follow the current maintained Node lines. W
 ## Consequences
 
 - Contributors need Node 24.11+ or 26+; the primary development baseline is Node 26.
-- The CI matrix runs the complete checks on Node 24.11.0 and Node 26, trading duplicate runtime for evidence on the exact minimum and the primary development line.
+- The CI matrix runs baseline synchronization and the complete functional suite on Node 24.11.0 and Node 26, while version-independent corpus, static and bundle checks run only on Node 26. This trades duplicate runtime for evidence on the exact minimum and the primary development line.
 - Type definitions and bundle targets are part of the runtime contract and move with it.
 - Source formatting, warning-level lint and TypeScript diagnostics each reject the static gate independently; the functional suite remains `pnpm test`.

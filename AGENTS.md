@@ -8,7 +8,7 @@ This repository holds `skills/` — a set of Agent Skills carrying a development
 skills/   the deliverable: one directory per skill, with its entry, references and any bundled script/
 package/  skill script sources, one directory per skill, with its vite.config.ts; bundled into the work directory's scripts/
 docs/     the maintained bilingual adopter guides for installation and skill selection
-scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, dco-authorization.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, sync-baseline.ts, clean-baseline.ts, release-audit.ts
+scripts/  this repository's own checks and tooling, not shipped — verify-dco.ts, dco-authorization.ts, command.ts, command-supervisor.ts, submit-vendored.ts, build-skills.ts, check-bundles.ts, vendor-packages.ts, vendored-notices.ts, sync-vendored-notices.ts, refresh-skills.ts, verify-corpus.ts, verify-sibling-references.ts, sync-baseline.ts, clean-baseline.ts, release-audit.ts
 tests/    the functional suite for those checks and the workspace tooling — pnpm test
 .agents/dsh-spec-agents-md/  agent-facing detail this file links: the forging requirements
 submodules/dsh/    the extraction baseline — .gitmodules
@@ -89,7 +89,7 @@ pnpm run skill:refresh
   # copies skills/ into the installed .agents/skills/ copies
 ```
 
-The repository develops and checks on Node.js 26; shipped scripts support `^24.11.0 || >=26.0.0`, and CI covers both supported Node lines. The pnpm and Vite+ versions the root `package.json` pins are part of that toolchain. Source formatting is Oxfmt through `vp fmt`, configured in the root `vite.config.ts`; `pnpm run check:static` adds Oxlint and the `tsrs` type checker.
+The repository develops and checks on Node.js 26; shipped scripts support `^24.11.0 || >=26.0.0`, and CI covers both supported Node lines. The `metadata` workflow produces the `metadata` DCO context; until the live ruleset requires both `metadata` and `checks`, the `checks` workflow repeats DCO inside its required aggregate and every pull-request event runs its full path. The `checks` workflow runs baseline sync and the functional suite on both Node lines, runs corpus, static and bundle checks only on Node 26, and runs real media in a separate Node 26 job. The pnpm and Vite+ versions the root `package.json` pins are part of that toolchain. Source formatting is Oxfmt through `vp fmt`, configured in the root `vite.config.ts`; `pnpm run check:static` adds Oxlint and the `tsrs` type checker.
 
 ## Change metadata
 

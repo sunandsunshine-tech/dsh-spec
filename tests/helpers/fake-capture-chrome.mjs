@@ -8,6 +8,10 @@ import { spawn } from 'node:child_process'
 
 const mode = process.env.FAKE_CHROME_MODE ?? 'success'
 const eventsPath = process.env.FAKE_CHROME_EVENTS
+const startupDelayMs = Number(process.env.FAKE_CHROME_STARTUP_DELAY_MS ?? 0)
+if (!Number.isSafeInteger(startupDelayMs) || startupDelayMs < 0) {
+  throw new Error('FAKE_CHROME_STARTUP_DELAY_MS must be a non-negative integer')
+}
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nT8AAAAASUVORK5CYII=',
   'base64',
@@ -22,6 +26,7 @@ if (process.env.FAKE_CHROME_PID_FILE) {
   writeFileSync(process.env.FAKE_CHROME_PID_FILE, String(process.pid))
 }
 record('start', { argv: process.argv.slice(2), mode })
+if (startupDelayMs > 0) record('startup-delay', { delayMs: startupDelayMs })
 
 if (mode === 'exit-before-ready') {
   process.exit(Number(process.env.FAKE_CHROME_EXIT_CODE ?? 7))
@@ -186,6 +191,10 @@ const httpServer = createServer((request, response) => {
 })
 
 httpServer.on('upgrade', (request, client, head) => {
+  if (mode === 'handshake-hang') {
+    record('handshake-hang')
+    return
+  }
   socket = client
   const accept = createHash('sha1')
     .update(request.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
@@ -203,9 +212,15 @@ httpServer.on('upgrade', (request, client, head) => {
   if (head.length > 0) consume(client, head)
 })
 
-httpServer.listen(0, '127.0.0.1', () => {
-  const port = httpServer.address().port
-  console.error(`DevTools listening on ws://127.0.0.1:${port}/devtools/browser/fake`)
-})
+function startServer() {
+  httpServer.listen(0, '127.0.0.1', () => {
+    const port = httpServer.address().port
+    record('endpoint-ready')
+    console.error(`DevTools listening on ws://127.0.0.1:${port}/devtools/browser/fake`)
+  })
+}
+
+if (startupDelayMs > 0) setTimeout(startServer, startupDelayMs)
+else startServer()
 
 setInterval(() => {}, 1_000)

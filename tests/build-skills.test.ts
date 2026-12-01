@@ -22,6 +22,8 @@ test('a successful build that writes no bundle is a clean diagnostic', () => {
       mkdirSync(dirname(target), { recursive: true })
       cpSync(join(REPO_ROOT, path), target)
     }
+    copy('scripts/command.ts')
+    copy('scripts/command-supervisor.ts')
     copy('scripts/build-skills.ts')
     copy('scripts/vendored-notices.ts')
     copy('scripts/vendor-packages.ts')
@@ -57,6 +59,8 @@ test('a successful build that writes nothing is a clean diagnostic', () => {
       mkdirSync(dirname(target), { recursive: true })
       cpSync(join(REPO_ROOT, path), target)
     }
+    copy('scripts/command.ts')
+    copy('scripts/command-supervisor.ts')
     copy('scripts/build-skills.ts')
     copy('scripts/vendored-notices.ts')
     copy('scripts/vendor-packages.ts')

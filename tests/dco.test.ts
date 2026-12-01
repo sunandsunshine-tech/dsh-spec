@@ -24,6 +24,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { parse } from 'yaml'
 import { makeFixture, REPO_ROOT } from './helpers/fixtures.ts'
 import type { Fixture } from './helpers/fixtures.ts'
 import { runScript } from './helpers/cli.ts'
@@ -37,6 +38,8 @@ const BOT_TRAILER_ADDRESS = 'support@github.com'
 const BOT_NAME = 'dependabot[bot]'
 /** A person's address, which is what every other case signs with. */
 const HUMAN = 'someone@example.invalid'
+const DCO_GIT_TIMEOUT_MS = 5_000
+const DCO_GITHUB_TIMEOUT_MS = 10_000
 
 /** What GitHub reports about one commit, as the stand-in answers it. */
 interface GhFacts {
@@ -106,6 +109,43 @@ function stubGhFor(fixture: Fixture, factsBySha: Record<string, GhFacts>): Recor
 function stubGh(fixture: Fixture, facts: GhFacts): Record<string, string | undefined> {
   const sha = fixture.git('rev-parse', 'HEAD').stdout.trim()
   return stubGhFor(fixture, { [sha]: facts })
+}
+
+function stubDelayedGit(fixture: Fixture): Record<string, string> {
+  const mainPid = join(fixture.root, 'git-main.pid')
+  const descendantPid = join(fixture.root, 'git-descendant.pid')
+  const script = `#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+const mainPid = ${JSON.stringify(mainPid)}
+const descendantPid = ${JSON.stringify(descendantPid)}
+const mode = process.argv.includes('__descendant__') ? 'descendant' : 'root'
+process.on('SIGTERM', () => undefined)
+if (mode === 'descendant') {
+  writeFileSync(descendantPid, String(process.pid))
+} else {
+  writeFileSync(mainPid, String(process.pid))
+  spawn(process.execPath, [import.meta.filename, '__descendant__'], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+  console.log('delayed git stdout')
+  console.error('delayed git stderr')
+}
+setInterval(() => undefined, 1000)
+`
+  fixture.write('.stub/git', script)
+  chmodSync(join(fixture.root, '.stub/git'), 0o755)
+  return { PATH: `${join(fixture.root, '.stub')}:${process.env.PATH ?? ''}` }
+}
+
+function assertProcessGone(path: string): void {
+  const pid = Number(readFileSync(path, 'utf8'))
+  assert.ok(Number.isSafeInteger(pid) && pid > 0, `${path} does not contain a pid`)
+  assert.throws(
+    () => process.kill(pid, 0),
+    (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
+    `process ${pid} survived the DCO timeout`,
+  )
 }
 
 /**
@@ -898,6 +938,46 @@ test('a pull-request CI run without a title fails closed', () => {
   assert.match(result.stderr, /DCO_PR_TITLE needs a value/)
 })
 
+test('a delayed Git command exposes ERR_COMMAND_TIMEOUT after process-tree teardown', () => {
+  const fixture = signed('Someone <someone@example.invalid>', 'Signed-off-by: Someone <someone@example.invalid>')
+  try {
+    const result = gate(fixture, stubDelayedGit(fixture))
+
+    assert.equal(result.status, 1, result.output)
+    const line = result.stderr
+      .split('\n')
+      .find((entry) => entry.startsWith('verify-dco: {"code":"ERR_COMMAND_TIMEOUT"'))
+    assert.ok(line, result.stderr)
+    const failure = JSON.parse(line.slice('verify-dco: '.length)) as {
+      code: string
+      boundary: string
+      command: string
+      timeoutMs: number
+      stdout: string
+      stderr: string
+      cause: { name: string; message: string; code: string }
+    }
+    assert.equal(failure.code, 'ERR_COMMAND_TIMEOUT')
+    assert.equal(failure.boundary, 'dco-git-log')
+    assert.match(failure.command, /^git log /)
+    assert.equal(failure.timeoutMs, DCO_GIT_TIMEOUT_MS)
+    assert.equal(failure.stdout, 'delayed git stdout\n')
+    assert.equal(failure.stderr, 'delayed git stderr\n')
+    assert.equal(failure.cause.name, 'CommandTimeoutCause')
+    assert.equal(failure.cause.code, 'ETIMEDOUT')
+    assertProcessGone(join(fixture.root, 'git-main.pid'))
+    assertProcessGone(join(fixture.root, 'git-descendant.pid'))
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('DCO Git and GitHub budgets remain below the script and test waits', () => {
+  assert.ok(DCO_GIT_TIMEOUT_MS > 0)
+  assert.ok(DCO_GITHUB_TIMEOUT_MS > DCO_GIT_TIMEOUT_MS)
+  assert.ok(DCO_GITHUB_TIMEOUT_MS < 20_000)
+})
+
 test('Dependabot’s fixed trailer address is accepted when GitHub signs the commit as that bot', () => {
   const fixture = signed(`${BOT_NAME} <${BOT_AUTHOR}>`, `Signed-off-by: ${BOT_NAME} <${BOT_TRAILER_ADDRESS}>`)
   try {
@@ -1248,34 +1328,44 @@ test('CI checks the prospective PR commit and the landed squash commit with thei
   // The gate asks GitHub about a commit claiming a bot identity, so the step that runs it in CI
   // needs a token in its environment: `gh` reads `GITHUB_TOKEN` as well as `GH_TOKEN` and refuses
   // without either, which would redden the check for a commit the gate would otherwise accept.
-  const workflow = readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')
-  assert.match(
-    workflow,
-    /pull_request:\s*\n\s*types: \[opened, synchronize, reopened, edited\]/,
-    'title edits retrigger the pull-request workflow',
+  const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/metadata.yml'), 'utf8')) as {
+    on?: { pull_request?: { types?: string[] } }
+    jobs?: {
+      metadata?: {
+        steps?: {
+          name?: string
+          if?: unknown
+          run?: string
+          env?: Record<string, string>
+        }[]
+      }
+    }
+  }
+  assert.deepEqual(
+    workflow.on?.pull_request?.types,
+    ['opened', 'synchronize', 'reopened', 'edited'],
+    'title edits retrigger the metadata workflow',
   )
-  const steps = workflow.split(/\n(?= {6}- )/).filter((block) => block.includes('verify-dco.ts'))
+  const steps = (workflow.jobs?.metadata?.steps ?? []).filter((step) => step.run?.includes('verify-dco.ts'))
 
   assert.equal(steps.length, 2, 'pull-request and landed-squash commits each run the DCO gate')
-  const pullRequestStep = steps.find((step) => step.includes('github.event.pull_request')) ?? steps[0]!
+  const pullRequestStep = steps.find((step) => step.run?.includes('github.event.pull_request'))
   const landedStep = steps.find((step) => step !== pullRequestStep)
+  assert.ok(pullRequestStep, 'a pull request checks its exact event base and head')
   assert.ok(landedStep, 'a push to main checks the landed squash commit')
-  assert.match(pullRequestStep, /(GH_TOKEN|GITHUB_TOKEN):/)
-  assert.match(
-    pullRequestStep,
-    /DCO_PR_TITLE:\s*\$\{\{\s*github\.event\.pull_request\.title\s*\}\}/,
-    'the DCO step supplies the pull-request title',
+  assert.equal(pullRequestStep.if, "github.event_name == 'pull_request'")
+  assert.equal(pullRequestStep.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(pullRequestStep.env?.DCO_PR_TITLE, '${{ github.event.pull_request.title }}')
+  assert.equal(
+    pullRequestStep.run,
+    'node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"',
+    'the DCO step uses the exact event base and pull-request head',
   )
-  assert.match(
-    pullRequestStep,
-    /run: node scripts\/verify-dco\.ts --base="origin\/\$\{\{ github\.base_ref \}\}" --head="\$\{\{ github\.event\.pull_request\.head\.sha \}\}"/,
-    'the DCO step uses the verified base and pull-request head',
-  )
-  assert.match(landedStep, /if: github\.event_name == 'push'/)
-  assert.match(landedStep, /(GH_TOKEN|GITHUB_TOKEN):/)
-  assert.match(
-    landedStep,
-    /run: node scripts\/verify-dco\.ts --base="\$\{\{ github\.event\.before \}\}" --head="\$\{\{ github\.sha \}\}" --mode=squash-commit/,
+  assert.equal(landedStep.if, "github.event_name == 'push'")
+  assert.equal(landedStep.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(
+    landedStep.run,
+    'node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit',
     'a main push checks the exact landed squash commit',
   )
 })

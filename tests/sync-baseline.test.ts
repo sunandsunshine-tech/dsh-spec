@@ -20,14 +20,17 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   BASELINE_ERROR_CODES,
+  BASELINE_LOCAL_GIT_TIMEOUT_MS,
+  BASELINE_NETWORK_GIT_TIMEOUT_MS,
   BaselineError,
+  baselineGitBoundary,
   checkoutBaseline,
   inspectBaseline,
   readBaseline,
@@ -80,6 +83,25 @@ interface CliErrorEnvelope {
     readonly code: string
     readonly message: string
     readonly details: Record<string, unknown>
+  }
+}
+
+interface CliTimeoutEnvelope {
+  readonly ok: false
+  readonly operation: string
+  readonly dryRun: boolean
+  readonly error: {
+    readonly code: string
+    readonly boundary: string
+    readonly command: string
+    readonly timeoutMs: number
+    readonly stdout: string
+    readonly stderr: string
+    readonly cause: {
+      readonly name: string
+      readonly message: string
+      readonly code?: string
+    }
   }
 }
 
@@ -415,6 +437,56 @@ test('BASELINE_ERROR_CODES is a unique, complete stable error set', () => {
   ]
   assert.deepEqual(BASELINE_ERROR_CODES, expected)
   assert.equal(new Set(BASELINE_ERROR_CODES).size, expected.length)
+})
+
+test('baseline Git separates short local work from a bounded network transport budget', (t) => {
+  const tools = temporaryDirectory(t, 'sync-baseline-delayed-git-')
+  const repo = makeSuperproject(t, 'a'.repeat(40), join(tools, 'missing-baseline.git'))
+  const context = readBaseline(repo.root)
+  const mainPid = join(tools, 'main.pid')
+  const delayedGit = join(tools, 'git')
+  writeFileSync(
+    delayedGit,
+    `#!/usr/bin/env node
+import { writeFileSync } from 'node:fs'
+const mainPid = ${JSON.stringify(mainPid)}
+process.on('SIGTERM', () => process.exit(0))
+writeFileSync(mainPid, String(process.pid))
+console.log('delayed baseline git stdout')
+console.error('delayed baseline git stderr')
+setInterval(() => undefined, 1000)
+`,
+  )
+  chmodSync(delayedGit, 0o755)
+
+  const result = runScript('scripts/sync-baseline.ts', ['sync', '--json'], repo.root, {
+    env: { PATH: `${tools}${delimiter}${process.env.PATH ?? ''}` },
+  })
+  assert.equal(result.status, 1, result.output)
+  assert.equal(result.stdout, '')
+  const failure = JSON.parse(result.stderr) as CliTimeoutEnvelope
+  assert.equal(failure.ok, false)
+  assert.equal(failure.operation, 'sync')
+  assert.equal(failure.dryRun, false)
+  assert.equal(failure.error.code, 'ERR_COMMAND_TIMEOUT')
+  assert.equal(failure.error.boundary, 'baseline-local-git')
+  assert.equal(failure.error.timeoutMs, BASELINE_LOCAL_GIT_TIMEOUT_MS)
+  assert.equal(failure.error.stdout, 'delayed baseline git stdout')
+  assert.equal(failure.error.stderr, 'delayed baseline git stderr')
+  assert.equal(failure.error.cause.name, 'CommandTimeoutCause')
+  assert.equal(failure.error.cause.code, 'ETIMEDOUT')
+  const pid = Number(readFileSync(mainPid, 'utf8'))
+  assert.throws(
+    () => process.kill(pid, 0),
+    (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
+  )
+  assertNoCacheArtifacts(context)
+
+  assert.equal(baselineGitBoundary(['fetch', 'origin', 'HEAD']), 'baseline-network-git')
+  assert.equal(baselineGitBoundary(['ls-remote', 'origin']), 'baseline-network-git')
+  assert.equal(baselineGitBoundary(['rev-parse', 'HEAD']), 'baseline-local-git')
+  assert.ok(BASELINE_LOCAL_GIT_TIMEOUT_MS < BASELINE_NETWORK_GIT_TIMEOUT_MS)
+  assert.ok(BASELINE_NETWORK_GIT_TIMEOUT_MS < 20_000)
 })
 
 test('readBaseline reads the exact stage-zero gitlink and absolute shared paths', (t) => {

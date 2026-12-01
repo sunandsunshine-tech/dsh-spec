@@ -8,10 +8,10 @@
 // output         one line per package and per published file
 // exit           0 every step succeeded · 1 a build failed · 2 usage error
 
-import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runCommandSync } from './command.ts'
 import { syncVendoredNotices } from './vendored-notices.ts'
 
 const USAGE = `usage: build-skills.ts [--all] [--publish] [<skill>...]
@@ -32,6 +32,7 @@ exit: 0 every build and publish step succeeded · 1 a build failed · 2 usage er
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const packageRoot = join(repoRoot, 'package')
+export const SKILL_BUILD_TIMEOUT_MS = 60_000
 
 /** A generated bundle's banner; no timestamp or version keeps the bytes reproducible. */
 function bannerFor(skill: string, stem: string): string {
@@ -87,13 +88,18 @@ function main(): void {
   const outRoot = resolve(process.env.SKILL_OUT_ROOT ?? join(repoRoot, '.agents/dsh-spec-skill-forge'))
 
   for (const name of selected) {
-    const result = spawnSync(process.execPath, [join(packageRoot, name, 'build.ts')], {
+    const result = runCommandSync({
+      boundary: `skill-build-${name}`,
+      command: process.execPath,
+      args: [join(packageRoot, name, 'build.ts')],
       cwd: repoRoot,
       env: { ...process.env, SKILL_OUT_ROOT: outRoot },
-      stdio: 'inherit',
+      timeoutMs: SKILL_BUILD_TIMEOUT_MS,
+      displayCommand: `node package/${name}/build.ts`,
     })
-    if (result.error !== undefined || result.status !== 0) {
-      if (result.error !== undefined) console.error('build-skills.ts: ' + name + ': ' + result.error.message)
+    if (result.status !== 0) {
+      process.stdout.write(result.stdout)
+      process.stderr.write(result.stderr)
       process.exitCode = result.status ?? 1
       return
     }

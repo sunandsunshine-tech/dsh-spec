@@ -1,5 +1,9 @@
 # PR #122 browser GIF evidence
 
+> **Historical status:** the real-build and explicit-fixture runs predate Issue #230's
+> capture-stage change. Current evidence is under
+> `tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-record-browser-gif/`.
+
 The `missing-capture-capability-hands-off` run verifies the absent browser and media profile against
 the current `dsh-spec-browser-gif-evidence` skill. The runner disabled the browser and media paths
 and Codex's browser tools; the response names the missing capabilities, refuses source inspection as

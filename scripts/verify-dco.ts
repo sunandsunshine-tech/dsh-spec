@@ -35,7 +35,10 @@
  *   node scripts/verify-dco.ts --base=origin/main
  */
 
-import { execFileSync } from 'node:child_process'
+import { CommandTimeoutError, commandTimeoutEnvelope, runCommandSync } from './command.ts'
+
+export const DCO_GIT_TIMEOUT_MS = 5_000
+export const DCO_GITHUB_TIMEOUT_MS = 10_000
 
 const USAGE = `usage: verify-dco.ts [--root=<dir>] [--base=<ref>] [--head=<ref>] [--pr-title=<text>] [--mode=<mode>]
 
@@ -163,7 +166,7 @@ function trailingTrackerSuffixes(subject: string): string[] {
 function parsedTrailers(message: string): string[] {
   const normalized = message.replace(/\r\n?/g, '\n')
   const input = normalized.endsWith('\n') ? normalized : normalized + '\n'
-  return gitWithInput(input, 'interpret-trailers', '--parse')
+  return gitWithInput(input, ['interpret-trailers', '--parse'], 'dco-git-trailers')
     .split('\n')
     .filter((line) => line.length > 0)
 }
@@ -269,12 +272,36 @@ function validateAssistedBy(
   }
 }
 
-function git(...a: string[]): string {
-  return execFileSync('git', a, { cwd: root, encoding: 'utf8' })
+function git(a: string[], boundary = 'dco-git-command'): string {
+  const result = runCommandSync({
+    boundary,
+    command: 'git',
+    args: a,
+    cwd: root,
+    timeoutMs: DCO_GIT_TIMEOUT_MS,
+    displayCommand: ['git', ...a].join(' '),
+  })
+  requireCommandSucceeded('git', result.status, result.stderr.toString('utf8'))
+  return result.stdout.toString('utf8')
 }
 
-function gitWithInput(input: string, ...a: string[]): string {
-  return execFileSync('git', a, { cwd: root, encoding: 'utf8', input })
+function gitWithInput(input: string, a: string[], boundary = 'dco-git-command'): string {
+  const result = runCommandSync({
+    boundary,
+    command: 'git',
+    args: a,
+    cwd: root,
+    input,
+    timeoutMs: DCO_GIT_TIMEOUT_MS,
+    displayCommand: ['git', ...a].join(' '),
+  })
+  requireCommandSucceeded('git', result.status, result.stderr.toString('utf8'))
+  return result.stdout.toString('utf8')
+}
+
+function requireCommandSucceeded(command: string, status: number | null, stderr: string): void {
+  if (status === 0) return
+  throw new Error(stderr.trim() || `${command} exited with status ${String(status)}`)
 }
 
 /** Parse `git log -z` output whose eight metadata fields are NUL-framed. */
@@ -356,12 +383,20 @@ function botsNamedByIdentity(value: string): BotAuthor[] {
 
 /** One field of a commit, asked of GitHub, or `undefined` when the call or the parse failed. */
 function api(sha: string, jq: string): string | undefined {
+  const args = ['api', `repos/{owner}/{repo}/commits/${sha}`, '--jq', jq]
   try {
-    return execFileSync('gh', ['api', `repos/{owner}/{repo}/commits/${sha}`, '--jq', jq], {
+    const result = runCommandSync({
+      boundary: 'dco-github-lookup',
+      command: 'gh',
+      args,
       cwd: root,
-      encoding: 'utf8',
-    }).trim()
+      timeoutMs: DCO_GITHUB_TIMEOUT_MS,
+      displayCommand: ['gh', ...args].join(' '),
+    })
+    requireCommandSucceeded('gh', result.status, result.stderr.toString('utf8'))
+    return result.stdout.toString('utf8').trim()
   } catch (error) {
+    if (error instanceof CommandTimeoutError) failCommandTimeout(error)
     const message = error instanceof Error ? error.message : String(error)
     console.error(`verify-dco: the GitHub lookup for ${sha.slice(0, 12)} failed — ${message.trim().split('\n')[0]}`)
     return undefined
@@ -370,8 +405,9 @@ function api(sha: string, jq: string): string | undefined {
 
 let log: string
 try {
-  log = git('log', '-z', '--format=%H%x00%an%x00%ae%x00%cn%x00%ce%x00%P%x00%s%x00%B', range)
+  log = git(['log', '-z', '--format=%H%x00%an%x00%ae%x00%cn%x00%ce%x00%P%x00%s%x00%B', range], 'dco-git-log')
 } catch (error) {
+  if (error instanceof CommandTimeoutError) failCommandTimeout(error)
   const message = error instanceof Error ? error.message : String(error)
   console.error(`verify-dco: the range ${range} could not be read — ${message.trim().split('\n')[0]}`)
   console.error('verify-dco: name the base the change is offered against, e.g. --base=origin/main')
@@ -454,6 +490,7 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
   try {
     trailers = parsedTrailers(message)
   } catch (error) {
+    if (error instanceof CommandTimeoutError) failCommandTimeout(error)
     const detail = error instanceof Error ? error.message.split('\n')[0] : String(error)
     recordFailure(signoffFailures, sha, `could not parse the final trailer block: ${detail}`)
     continue
@@ -557,6 +594,11 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
     continue
   }
   console.log(`  verified  ${label}  committer ${login}, GitHub-signed`)
+}
+
+function failCommandTimeout(error: CommandTimeoutError): never {
+  console.error(`verify-dco: ${JSON.stringify(commandTimeoutEnvelope(error))}`)
+  process.exit(1)
 }
 
 if (metadataFailures.length > 0) {

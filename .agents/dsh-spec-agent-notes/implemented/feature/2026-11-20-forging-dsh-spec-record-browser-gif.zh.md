@@ -12,7 +12,7 @@ Status: implemented
 
 本包交付 `dsh-spec-record-browser-gif`，其目录位于 `skills/dsh-spec-record-browser-gif/`。该技能拥有捕获、编码、验证和可选发布；UI 是否可接受仍由 UI 评审工作流判断。用户可见的浏览器 UI 变更默认从采用者真实构建的一次隔离运行生成 GIF 证据。项目可以为具名变更选择等价证据或豁免默认要求。fixture（测试前置数据）只在用户明确要求或项目证据政策选择该形式时存在；mock transport、合成交互和测试专用 hook 需要显式替代政策。
 
-评估应用会在声明的延迟之后自行完成 `/save`。捕获流程观察保存中状态，并等待同一个请求结束；没有单独的完成端点或测试专用 hook 驱动 fixture。PR115 保留历史来源，其中真实运行的媒体后来被重新生成。PR122 携带一次自洽的同轮真实捕获和一次能力缺失运行；两者都以原来的 `dsh-spec-browser-gif-evidence` 身份记录，各自带 trace、能力档位、输入清单、产物清单与评审者认证的断言。
+评估应用会在声明的延迟之后自行完成 `/save`。捕获流程观察保存中状态，并等待同一个请求结束；没有单独的完成端点或测试专用 hook 驱动 fixture。PR115 保留历史来源，其中真实运行的媒体后来被重新生成。PR122 以原来的 `dsh-spec-browser-gif-evidence` 身份保留一次真实捕获运行和一次能力缺失运行，各自带 trace、能力档位、输入清单、产物清单与评审者认证的断言；[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把每个保留的场景定义、输入清单和经名称归一化的来源绑定到当前来源。
 
 PR115 的真实运行叶节点所报告的 origin 和 GIF 字节数与保留的产物不同，因此记录 `evidence_status: historical`、`coherence: non-coherent` 与 `current_proof: false`。
 
@@ -95,12 +95,12 @@ PR115 的真实运行叶节点所报告的 origin 和 GIF 字节数与保留的�
 | Agent Skills 结构、链接与描述预算 | Mechanical | `verify-skill-spec.mjs` |
 | 编码器的时序、trim、速度、截图、原子覆盖与大小拒绝 | Mechanical | `tests/browser-gif-encoder.media.ts`：一个共享的真实 WebM/PPM 场景在 Node 26 上使用真实 `ffmpeg` 与 `ffprobe` 运行 |
 | 不执行媒体编码时的命令约定与预检失败 | Mechanical | `tests/cli-contract.test.ts` 与 `tests/browser-gif-encoder.test.ts` |
-| 能力缺失交接与明确 fixture 披露 | Judged + Mechanical | PR115 的历史运行保留其原有 12 项断言；以原身份记录的能力缺失运行位于 `tests/skill-evals/evidence/2026-11-23-pr122/dsh-spec-browser-gif-evidence/missing-capture-capability-hands-off/` |
+| 能力缺失交接与明确 fixture 披露 | Judged + Mechanical | Issue #230 的显式 fixture 运行通过了全部四项当前断言，分别覆盖替代授权、仅 fixture 的披露、隔离捕获与检查，以及该证据所能证明范围的边界。较早的能力缺失运行仍为当前证据：其场景输入未变化，来源仅替换了名称。PR115 的历史运行保留其原有 12 项断言。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把每个保留的能力场景绑定到当前场景定义、输入清单和已记录来源。 |
 | 安装副本与语料门禁 | Mechanical | `skill:refresh`、`check:corpus`、repository-shape tests |
 | 既有媒体分支 | Dissolved | 不分发 DSH 资产分支政策 |
-| 在真实浏览器中捕获真实 UI | Judged | 以原身份记录的 PR122 证据构建 fixture，通过一个 headless Chrome 会话捕获三个状态，使用随附编码器编码，保留同轮 GIF、报告与帧并目视检查代表帧，然后清理服务器与浏览器 |
+| 在真实浏览器中捕获真实 UI | Judged + Mechanical | Issue #230 的真实构建运行先完成构建，捕获一次全新的本地浏览器会话，完成 GIF 编码与解码，并将媒体留在受跟踪路径之外，随后通过了全部四项当前断言。一次独立的只读评审验证了 37,449 字节的产物、其 720x480 / 65 帧 / 6.5 秒的元数据、每一个保留的哈希、最终消息与 trace 一致、隐私扫描和进程清理。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把该运行绑定到发生变化的捕获阶段输入和当前技能树。 |
 | 发布行为与分片完整性 | Judged + Mechanical | Issue #151 在 `tests/skill-evals/evidence/2026-11-26-issue151/` 下的五次当前模型运行通过全部 20 项评审者认证的断言：无 PR 时保留本地证据、被演示 head 移动后停止附件、准确报告部分上传失败、上传文件未进入正文时按失败处理，以及拒绝临时生成的 5,263,479 字节完整 GIF 且不保留其内容，并按顺序使用两个独立验证的分片。`tests/browser-gif-publication.test.ts` 在临时目录生成超限 fixture，在每次暂存使用前清除先前的忽略输出，拒绝单次调用中的重复附件，并固定 fake client 的字节、顺序与远端状态转换。PR115 的显式 fixture 运行仍只是历史来源，不是当前发布行为的证明。 |
-| 模型行为与发现质量 | Judged + Mechanical | 当前对齐名称下三个正例和五个近邻反例在 `tests/skill-evals/evidence/2026-11-24-pr126/dsh-spec-record-browser-gif/trigger-matrix.tsv` 全部通过。PR122 以原身份保留 8/8 行为证据，其当前修订由仅替换名称的哈希归一化证明；历史 PR115 提供三次较早的行为运行。 |
+| 模型行为与发现质量 | Judged + Mechanical | 当前对齐名称下三个正例和五个近邻反例在 `tests/skill-evals/evidence/2026-11-24-pr126/dsh-spec-record-browser-gif/trigger-matrix.tsv` 全部通过。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把保留的行为证据绑定到当前场景定义、输入清单和仅替换名称的来源规则；历史 PR115 提供三次较早的行为运行。 |
 
 ## Alternatives considered
 

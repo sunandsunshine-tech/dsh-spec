@@ -13,6 +13,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync, type Dir
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { ARCHIVE, DEFAULT_ROOT, MANIFEST } from './constants.ts'
 
+export const NOTES_GIT_TIMEOUT_MS = 5_000
+
 /**
  * One rule violation: the exact text the CLI prints after its `  - ` marker. A check builds the
  * whole diagnostic where it knows the rule, so this type carries no structure.
@@ -87,7 +89,11 @@ export function safeReadFile(path: string, errors: Violation[], label: string): 
 }
 
 export function git(projectRoot: string, args: readonly string[]): string {
-  const result = spawnSync('git', args, { cwd: projectRoot, encoding: 'utf8' })
+  const result = spawnSync('git', args, {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    timeout: NOTES_GIT_TIMEOUT_MS,
+  })
   if (result.error !== undefined) throw result.error
   if (result.status !== 0) throw new Error(result.stderr.trim() || `git exited with status ${result.status}`)
   return result.stdout
@@ -96,19 +102,28 @@ export function git(projectRoot: string, args: readonly string[]): string {
 export function gitDirectory(cwd: string): string | undefined {
   try {
     return realpathSync(resolve(cwd, git(cwd, ['rev-parse', '--absolute-git-dir']).trim()))
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ETIMEDOUT') throw error
     return undefined
   }
 }
 
 export function detectProjectRoot(): string | undefined {
-  const result = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
+  const result = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+    timeout: NOTES_GIT_TIMEOUT_MS,
+  })
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') throw result.error
   if (result.status === 0 && result.stdout.trim() !== '') return realpathSync(result.stdout.trim())
   return undefined
 }
 
 export function isBareRepository(): boolean {
-  const result = spawnSync('git', ['rev-parse', '--is-bare-repository'], { encoding: 'utf8' })
+  const result = spawnSync('git', ['rev-parse', '--is-bare-repository'], {
+    encoding: 'utf8',
+    timeout: NOTES_GIT_TIMEOUT_MS,
+  })
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') throw result.error
   return result.status === 0 && result.stdout.trim() === 'true'
 }
 

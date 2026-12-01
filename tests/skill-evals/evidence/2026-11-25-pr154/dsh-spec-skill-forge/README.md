@@ -3,8 +3,8 @@
 > **Historical behavior status:** the behavior run below binds
 > `dsh-spec-skill-forge` at `ec6ce658…`, before the current description/body
 > routing boundary and capability result. Current behavior evidence is under
-> `2026-11-27-issue185/dsh-spec-skill-forge/`, where both scenarios pass against
-> the final post-#193 skill and scripts. The trigger evidence in this directory
+> `2026-12-01-issue230/dsh-spec-skill-forge/`, where all three scenarios pass
+> against the current skill and scripts. The trigger evidence in this directory
 > remains current until the trigger surface changes.
 
 The selected behavior scenario ran through `tests/skill-evals/run-model-eval.mjs` with the historical

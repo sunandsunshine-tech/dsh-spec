@@ -1,14 +1,26 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { appendFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
 const mode = process.env.FAKE_CDP_MODE ?? 'success'
+const eventsPath = process.env.FAKE_CDP_EVENTS
 const websocketGuid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   'base64',
 )
+
+function record(event, details = {}) {
+  if (eventsPath) appendFileSync(eventsPath, JSON.stringify({ event, ...details }) + '\n')
+}
+
+record('start', { mode })
+const startupDelayMs = Number(process.env.FAKE_CDP_STARTUP_DELAY_MS ?? 0)
+if (!Number.isSafeInteger(startupDelayMs) || startupDelayMs < 0) {
+  throw new Error('FAKE_CDP_STARTUP_DELAY_MS must be a non-negative integer')
+}
+if (startupDelayMs > 0) record('startup-delay', { delayMs: startupDelayMs })
 
 if (process.env.FAKE_CDP_BROWSER_PID_FILE) {
   writeFileSync(process.env.FAKE_CDP_BROWSER_PID_FILE, String(process.pid))
@@ -92,6 +104,10 @@ const server = createServer((request, response) => {
 })
 
 server.on('upgrade', (request, socket) => {
+  if (mode === 'handshake-hang') {
+    record('handshake-hang')
+    return
+  }
   const key = request.headers['sec-websocket-key']
   if (typeof key !== 'string') {
     socket.destroy()
@@ -108,6 +124,7 @@ server.on('upgrade', (request, socket) => {
   )
   socket.setNoDelay(true)
   decodeFrames(socket)
+  record('websocket-open')
 
   let disconnected = false
   let screenshotCount = 0
@@ -122,12 +139,13 @@ server.on('upgrade', (request, socket) => {
   }
 
   socket.on('cdp-message', (text) => {
+    const message = JSON.parse(text)
+    record('command', { method: message.method })
     if (mode === 'disconnect') {
       disconnect()
       return
     }
     if (mode === 'hang') return
-    const message = JSON.parse(text)
     if (message.method === 'Page.navigate') {
       send({ method: 'Page.loadEventFired', params: {} })
       send({ id: message.id, result: { frameId: 'fake' } })
@@ -166,8 +184,14 @@ server.on('upgrade', (request, socket) => {
   })
 })
 
-server.listen(0, '127.0.0.1', () => {
-  const address = server.address()
-  if (!address || typeof address !== 'object') throw new Error('fake Chrome did not bind a port')
-  process.stderr.write(`DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/fake\n`)
-})
+function startServer() {
+  server.listen(0, '127.0.0.1', () => {
+    const address = server.address()
+    if (!address || typeof address !== 'object') throw new Error('fake Chrome did not bind a port')
+    record('endpoint-ready')
+    process.stderr.write(`DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/fake\n`)
+  })
+}
+
+if (startupDelayMs > 0) setTimeout(startServer, startupDelayMs)
+else startServer()

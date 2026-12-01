@@ -1,7 +1,8 @@
 name: checks
 
-# The gate a pull request owes, and the same gate over main after a merge. The
-# token is read-only: nothing here writes to the repository.
+# Code and media evidence for a pull request or landed main commit. Metadata
+# has its own workflow. During the required-context transition, every pull
+# request event still runs this full path so the live `checks` rule remains safe.
 
 on:
   pull_request:
@@ -13,13 +14,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Supersede older pull-request runs while every landed main SHA keeps its own evidence.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  validate:
-    name: checks (Node ${{ matrix.node }})
+  test:
+    name: test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -30,8 +33,8 @@ jobs:
           fetch-depth: 0
           submodules: false
 
-      # One step provides pnpm and Node. `version` stays explicit because CONTRIBUTING records the
-      # pinned pnpm version in three places; `require-lockfile` keeps the workspace install frozen.
+      # One step provides pnpm and Node. `version` stays explicit because both workflows and the
+      # lockfile record it; `require-lockfile` keeps the workspace install frozen.
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.21.0
@@ -40,54 +43,56 @@ jobs:
           require-lockfile: true
 
       - name: the shipped corpus
+        if: matrix.node == '26'
         env:
           # The notes archive baseline is the commit the change is offered against, not the change's
           # own tip: reading HEAD would trust a manifest the change itself rewrote.
-          NOTES_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          NOTES_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: pnpm run check:corpus
+
+      - name: source formatting, lint and types
+        if: matrix.node == '26'
+        run: pnpm run check:static
+
+      - name: the shipped script bundles
+        if: matrix.node == '26'
+        run: pnpm run skill:verify-bundles
 
       - name: the extraction baseline
         run: pnpm run baseline:sync
 
-      - name: source formatting, lint and types
-        run: pnpm run check:static
-
-      - name: the shipped script bundles
-        run: pnpm run skill:verify-bundles
-
       - name: the functional suite
         run: pnpm test
 
-      - name: the browser GIF media dependency
-        if: matrix.node == '26'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ffmpeg
+  # Transitional compatibility: the live ruleset still requires `checks` as its
+  # only DCO-capable context. This job runs for every event until the ruleset
+  # requires `metadata`; a later change removes it with the full-path fallback.
+  dco:
+    name: dco (compatibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
 
-      - name: the browser GIF media scenario
-        if: matrix.node == '26'
-        run: pnpm run test:browser-gif
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          version: 12.21.0
+          runtime: node@26
+          cache: true
+          require-lockfile: true
 
       - name: the DCO auto-signoff roster
         run: node scripts/dco-authorization.ts check
 
-      # `github.sha` on a pull_request is the merge commit GitHub creates, whose author is whoever
-      # pushed and which carries no sign-off, so the range would name a commit the change never
-      # wrote. The branch's own tip is the thing a contributor signed. A push to main checks the
-      # landed squash commit instead, because GitHub writes the final repository commit after the
-      # pull-request check and can alter its trailer-block parsing.
-      #
-      # A commit claiming a bot identity is verified against GitHub as well, which is why this step
-      # carries a token: `gh` reads `GITHUB_TOKEN` and refuses without it, and a refusal is not a
-      # pass. `COMMIT_OR_PR_TITLE` makes a PR with one non-merge commit use that commit subject and
-      # every other count use the title; the gate rejects suffixes in both branch inputs.
-      # `contents: read` is the only scope it needs, and a range of human commits never asks.
-      - name: the Developer Certificate of Origin
+      - name: the pull request's Developer Certificate of Origin
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DCO_PR_TITLE: ${{ github.event.pull_request.title }}
-        run: node scripts/verify-dco.ts --base="origin/${{ github.base_ref }}" --head="${{ github.event.pull_request.head.sha }}"
+        run: node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"
 
       - name: the landed squash commit's Developer Certificate of Origin
         if: github.event_name == 'push'
@@ -95,13 +100,53 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit
 
+  media:
+    name: media (Node 26)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          version: 12.21.0
+          runtime: node@26
+          cache: true
+          require-lockfile: true
+
+      - name: install the browser GIF media dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+
+      - name: preflight the media binaries
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+          ffmpeg -version
+          ffprobe -version
+
+      - name: the browser GIF media scenario
+        run: pnpm run test:browser-gif
+
   checks:
+    # The live ruleset requires this context during the transition, so every event publishes it.
     name: checks
     if: always()
-    needs: validate
+    needs: [test, media, dco]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: require every matrix check
+      - name: require the code, media and transitional DCO evidence
         env:
-          MATRIX_RESULT: ${{ needs.validate.result }}
-        run: test "$MATRIX_RESULT" = "success"
+          TEST_RESULT: ${{ needs.test.result }}
+          MEDIA_RESULT: ${{ needs.media.result }}
+          DCO_RESULT: ${{ needs.dco.result }}
+        run: |
+          if [ "$TEST_RESULT" = "success" ] && [ "$MEDIA_RESULT" = "success" ] && [ "$DCO_RESULT" = "success" ]; then
+            exit 0
+          fi
+          exit 1

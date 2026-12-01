@@ -157,7 +157,13 @@ export function modelRuntimeFailure(stderr, trace = '') {
       return { kind: 'structured trace', detail: `trace line ${index + 1} is not JSON` }
     }
     if (event?.type === 'error' || event?.type === 'turn.failed') {
-      return { kind: 'structured trace', detail: `trace event ${event.type}` }
+      const message = [event.message, event.error?.message, event.item?.message].find(
+        (candidate) => typeof candidate === 'string' && candidate.length > 0,
+      )
+      return {
+        kind: 'structured trace',
+        detail: `trace event ${event.type}${message === undefined ? '' : `: ${message}`}`,
+      }
     }
     if (event?.type === 'item.completed' && event.item?.type === 'collab_tool_call' && event.item.status === 'failed') {
       return { kind: 'subagent tool', detail: `failed ${String(event.item.tool ?? 'collab')} tool call` }

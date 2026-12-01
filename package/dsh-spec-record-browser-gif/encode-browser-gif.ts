@@ -7,7 +7,6 @@
  * THIRD_PARTY_NOTICES names the source and relation.
  */
 
-import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -21,7 +20,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { CommandTimeoutError, commandTimeoutEnvelope, runCommand } from '../../scripts/command.ts'
 
 const USAGE = `usage: encode-browser-gif.mjs <input> <output.gif> [options]
 
@@ -45,6 +46,9 @@ exit: 0 verified GIF written Â· 1 input, media, encoding or validation failure Â
 `
 
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024
+export const MEDIA_PREFLIGHT_TIMEOUT_MS = 3_000
+export const MEDIA_PROBE_TIMEOUT_MS = 5_000
+export const MEDIA_ENCODE_TIMEOUT_MS = 10_000
 
 class UsageError extends Error {}
 class MediaError extends Error {}
@@ -153,17 +157,15 @@ function parseOptions(args: string[]): Options | undefined {
   }
 }
 
-function run(command: string, args: string[]): Buffer {
-  const result = spawnSync(command, args, {
-    encoding: 'buffer',
+async function run(command: string, args: string[], boundary: string, timeoutMs: number): Promise<Buffer> {
+  const result = await runCommand({
+    boundary,
+    command,
+    args,
+    timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
+    displayCommand: [command, ...args].join(' '),
   })
-  if (result.error !== undefined) {
-    if ((result.error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new MediaError(`required binary ${JSON.stringify(command)} is not available on PATH`)
-    }
-    throw new MediaError(result.error.message)
-  }
   if (result.status !== 0) {
     const detail = result.stderr.toString('utf8').trim() || result.stdout.toString('utf8').trim()
     throw new MediaError(detail || `${command} exited with status ${String(result.status)}`)
@@ -171,26 +173,38 @@ function run(command: string, args: string[]): Buffer {
   return result.stdout
 }
 
-function findBinary(name: string): string {
-  const result = spawnSync(name, ['-version'], { stdio: 'ignore' })
-  if (result.error !== undefined || result.status !== 0) {
-    throw new MediaError(`required binary ${JSON.stringify(name)} is not available on PATH`)
+async function findBinary(name: string): Promise<string> {
+  try {
+    await run(name, ['-version'], `browser-gif-${name}-preflight`, MEDIA_PREFLIGHT_TIMEOUT_MS)
+  } catch (error) {
+    if (error instanceof CommandTimeoutError) throw error
+    if (errorCode(error) === 'ENOENT') {
+      throw new MediaError(`required binary ${JSON.stringify(name)} is not available on PATH`)
+    }
+    throw new MediaError(error instanceof Error ? error.message : String(error))
   }
   return name
 }
 
-function probe(ffprobe: string, path: string): Probe {
-  const output = run(ffprobe, [
-    '-v',
-    'error',
-    '-select_streams',
-    'v:0',
-    '-show_entries',
-    'stream=width,height,nb_frames,duration,r_frame_rate,codec_name:format=duration',
-    '-of',
-    'json',
-    path,
-  ]).toString('utf8')
+async function probe(ffprobe: string, path: string): Promise<Probe> {
+  const output = (
+    await run(
+      ffprobe,
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height,nb_frames,duration,r_frame_rate,codec_name:format=duration',
+        '-of',
+        'json',
+        path,
+      ],
+      'browser-gif-ffprobe',
+      MEDIA_PROBE_TIMEOUT_MS,
+    )
+  ).toString('utf8')
   let parsed: unknown
   try {
     parsed = JSON.parse(output)
@@ -309,7 +323,7 @@ function cleanupTemporary(paths: readonly (readonly [string, boolean])[]): strin
   return failures
 }
 
-function encode(options: Options): Record<string, unknown> {
+async function encode(options: Options): Promise<Record<string, unknown>> {
   if (!existsSync(options.input)) throw new MediaError(`input does not exist: ${options.input}`)
   if (extname(options.output).toLowerCase() !== '.gif') throw new UsageError('output must end in .gif')
   if (existsSync(options.output) && !options.force) {
@@ -335,8 +349,8 @@ function encode(options: Options): Record<string, unknown> {
     }
     screenshotInput = { frames, durations: parseDurations(options.durations ?? '2', frames.length) }
   }
-  const ffmpeg = findBinary('ffmpeg')
-  const ffprobe = findBinary('ffprobe')
+  const ffmpeg = await findBinary('ffmpeg')
+  const ffprobe = await findBinary('ffprobe')
 
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'browser-gif-'))
   const temporary = join(dirname(options.output), `.${basename(options.output)}.${process.pid}.${Date.now()}.tmp.gif`)
@@ -357,7 +371,7 @@ function encode(options: Options): Record<string, unknown> {
       if (options.patternSpecified || options.durationsSpecified) {
         throw new UsageError('--pattern and --durations require a screenshot directory')
       }
-      const sourceProbe = probe(ffprobe, options.input)
+      const sourceProbe = await probe(ffprobe, options.input)
       const sourceDuration = formatDuration(sourceProbe, options.input)
       const end = options.end ?? sourceDuration
       if (!(options.start < end && end <= sourceDuration)) {
@@ -380,12 +394,13 @@ function encode(options: Options): Record<string, unknown> {
       hold = `,tpad=stop_mode=clone:stop_duration=${options.finalHold}`
     } else {
       const { frames, durations } = screenshotInput as { frames: string[]; durations: number[] }
-      const dimensions = new Set(
-        frames.map((frame) => {
-          const stream = probe(ffprobe, frame).stream
-          return `${positiveIntegerField(stream, 'width', frame)}x${positiveIntegerField(stream, 'height', frame)}`
-        }),
-      )
+      const dimensions = new Set<string>()
+      for (const frame of frames) {
+        const stream = (await probe(ffprobe, frame)).stream
+        dimensions.add(
+          `${positiveIntegerField(stream, 'width', frame)}x${positiveIntegerField(stream, 'height', frame)}`,
+        )
+      }
       if (dimensions.size !== 1) {
         throw new MediaError(`all frames must have identical dimensions, got ${[...dimensions].join(', ')}`)
       }
@@ -401,22 +416,27 @@ function encode(options: Options): Record<string, unknown> {
       `${timing}fps=${options.fps},${scale}${hold},split[base][palette_input];` +
       `[palette_input]palettegen=max_colors=${options.colors}:stats_mode=full[palette];` +
       '[base][palette]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle'
-    run(ffmpeg, [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      ...inputs,
-      '-vf',
-      filters,
-      '-loop',
-      '0',
-      '-t',
-      expectedDuration.toFixed(6),
-      '-y',
-      temporary,
-    ])
+    await run(
+      ffmpeg,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        ...inputs,
+        '-vf',
+        filters,
+        '-loop',
+        '0',
+        '-t',
+        expectedDuration.toFixed(6),
+        '-y',
+        temporary,
+      ],
+      'browser-gif-ffmpeg-encode',
+      MEDIA_ENCODE_TIMEOUT_MS,
+    )
 
-    const encoded = probe(ffprobe, temporary)
+    const encoded = await probe(ffprobe, temporary)
     const width = positiveIntegerField(encoded.stream, 'width', temporary)
     const height = positiveIntegerField(encoded.stream, 'height', temporary)
     const frames = positiveIntegerField(encoded.stream, 'nb_frames', temporary)
@@ -464,15 +484,20 @@ function encode(options: Options): Record<string, unknown> {
   return result
 }
 
-function main(): void {
+async function main(): Promise<void> {
   try {
     const options = parseOptions(process.argv.slice(2))
     if (options === undefined) {
       console.log(USAGE.trimEnd())
       return
     }
-    console.log(JSON.stringify(encode(options), null, 2))
+    console.log(JSON.stringify(await encode(options), null, 2))
   } catch (error) {
+    if (error instanceof CommandTimeoutError) {
+      console.error(`encode-browser-gif.mjs: ${JSON.stringify(commandTimeoutEnvelope(error))}`)
+      process.exitCode = 1
+      return
+    }
     const usage = error instanceof UsageError
     console.error(`encode-browser-gif.mjs: ${error instanceof Error ? error.message : String(error)}`)
     if (usage) console.error('run "encode-browser-gif.mjs --help" for usage')
@@ -480,4 +505,25 @@ function main(): void {
   }
 }
 
-main()
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
+  const code = (error as { code?: unknown }).code
+  return typeof code === 'string' ? code : undefined
+}
+
+function isMainEntry(): boolean {
+  const entry = process.argv[1]
+  if (entry === undefined) return false
+  try {
+    const invoked = realpathSync(entry)
+    const modulePath = realpathSync(fileURLToPath(import.meta.url))
+    return process.platform === 'win32' ? invoked.toLowerCase() === modulePath.toLowerCase() : invoked === modulePath
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false
+    throw error
+  }
+}
+
+if (isMainEntry()) {
+  await main()
+}

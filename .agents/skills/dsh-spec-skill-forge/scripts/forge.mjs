@@ -6594,6 +6594,7 @@ const DEFAULT_FORGE = ".agents/dsh-spec-skill-forge";
 const RESERVED = /* @__PURE__ */ new Set(["record"]);
 const STAGE = "stage";
 const BACKUP = "backup";
+const RECOVERY_TRANSITION_LIMIT = 64;
 const USAGE = `usage: forge.mjs <command> [options]
 
 Forge a skill in one work directory, keep its declared review drafts, publish through a bounded
@@ -6633,7 +6634,11 @@ exit: 0 the requested recovery completed Â· 1 an action or precondition failed Â
 With --json, the summary is printed after the run; usage and precondition failures print an error to stderr.`;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const COMPANION = /^\.[A-Za-z0-9._-]*[A-Za-z0-9]$/;
-var ForgeError = class extends Error {};
+var ForgeError = class extends Error {
+	constructor(message, options) {
+		super(message, options);
+	}
+};
 var UsageError = class extends Error {};
 /** Longest suffix first, so overlapping declarations never depend on argument order. */
 function orderedCompanions(companions) {
@@ -6705,13 +6710,21 @@ const usageError = (message) => {
 const relativeToCwd = (path) => relative(process.cwd(), path) || ".";
 function fileSystemError(error, operation, path) {
 	const detail = error instanceof Error ? error.message : String(error);
-	return new ForgeError(`${operation} ${relativeToCwd(path)}: ${detail}`);
+	return new ForgeError(`${operation} ${relativeToCwd(path)}: ${detail}`, { cause: error });
 }
 function isMissing(error) {
 	return hasErrorCode(error, "ENOENT");
 }
 function hasErrorCode(error, code) {
-	return typeof error === "object" && error !== null && "code" in error && error.code === code;
+	const seen = /* @__PURE__ */ new Set();
+	let current = error;
+	while (typeof current === "object" && current !== null) {
+		if (seen.has(current)) return false;
+		seen.add(current);
+		if ("code" in current && current.code === code) return true;
+		current = "cause" in current ? current.cause : void 0;
+	}
+	return false;
 }
 /** The kind of the path itself: a symlink is a symlink, not its target. Only ENOENT is absence. */
 function entryKind(path) {
@@ -7267,12 +7280,6 @@ function assertRecoveryTopology(options, paths) {
 	if (dirname(paths.landing) !== paths.landingParent || dirname(paths.transaction) !== paths.landingParent) throw new ForgeError("the landing and transaction directories must share the canonical landing parent");
 	if (pathsOverlap(paths.landing, paths.transaction)) throw new ForgeError("the landing and transaction directories must be distinct and non-nested");
 }
-function refreshRecoveryPaths(plan) {
-	const fresh = resolveRecoveryPaths(plan.options);
-	assertRecoveryTopology(plan.options, fresh);
-	if (fresh.landingParent !== plan.paths.landingParent || fresh.landing !== plan.paths.landing || fresh.transaction !== plan.paths.transaction) throw new ForgeError("a canonical recovery path changed after inspection; stop and inspect the paths");
-	return fresh;
-}
 function classifyRecovery(paths) {
 	const transactionKind = entryKind(paths.transaction);
 	if (transactionKind === "missing") return void 0;
@@ -7317,19 +7324,45 @@ function selectRecoveryOutcome(state) {
 		detail: "the old landing is backed up and the new landing is absent; restore the old landing"
 	};
 }
-function planRecovery(options) {
+function observeRecovery(options) {
 	const paths = resolveRecoveryPaths(options);
 	assertRecoveryTopology(options, paths);
-	const state = classifyRecovery(paths);
-	if (state === void 0) throw new ForgeError(`no interrupted publication at ${relativeToCwd(paths.transaction)}`);
-	const selected = selectRecoveryOutcome(state);
-	if (selected === void 0) throw new ForgeError(`invalid recovery state at ${relativeToCwd(paths.transaction)}: stage=${state.layout.stage}, backup=${state.layout.backup}, landing=${state.landing}`);
 	return {
-		options,
 		paths,
-		stage: selected.stage,
-		detail: selected.detail
+		state: classifyRecovery(paths)
 	};
+}
+function recoveryBudgetExceeded(cause) {
+	const message = `recovery did not reach a terminal state after ${RECOVERY_TRANSITION_LIMIT} state transitions`;
+	return cause === void 0 ? new ForgeError(message) : new ForgeError(message, { cause });
+}
+function consumeRecoveryObservation(budget, cause) {
+	if (budget.remaining <= 0) throw recoveryBudgetExceeded(cause);
+	budget.remaining -= 1;
+}
+function planRecovery(options) {
+	const budget = { remaining: RECOVERY_TRANSITION_LIMIT };
+	let lastMissing;
+	while (true) {
+		consumeRecoveryObservation(budget, lastMissing);
+		try {
+			const { paths, state } = observeRecovery(options);
+			if (state === void 0) throw new ForgeError(`no interrupted publication at ${relativeToCwd(paths.transaction)}`);
+			const selected = selectRecoveryOutcome(state);
+			if (selected === void 0) throw new ForgeError(`invalid recovery state at ${relativeToCwd(paths.transaction)}: stage=${state.layout.stage}, backup=${state.layout.backup}, landing=${state.landing}`);
+			return {
+				options,
+				paths,
+				initialState: state,
+				stage: selected.stage,
+				detail: selected.detail,
+				budget
+			};
+		} catch (error) {
+			if (!isMissing(error)) throw error;
+			lastMissing = error;
+		}
+	}
 }
 function nextRecoveryAction(plan, state) {
 	const { stage, backup } = state.layout;
@@ -7350,13 +7383,65 @@ function nextRecoveryAction(plan, state) {
 	if (stage && !backup && state.landing === "directory") return { kind: "remove-transaction" };
 	if (!stage && !backup && state.landing === "directory") return { kind: "remove-transaction" };
 }
+/**
+* A finite position within the selected outcome's intermediate states. A fresh
+* observation after ENOENT must advance past the state that preceded the
+* contested operation; repeated snapshots of that state do not prove progress.
+*/
+function recoveryProgressPosition(stage, state) {
+	const { stage: hasStage, backup } = state.layout;
+	if (stage === "aborted") {
+		if (backup || state.landing === "other") return void 0;
+		return hasStage ? 0 : 1;
+	}
+	if (stage === "publish-outcome-unconfirmed") return !hasStage && !backup && state.landing === "directory" ? 0 : void 0;
+	if (stage === "committed-work-retained") {
+		if (hasStage || state.landing !== "directory") return void 0;
+		return backup ? 0 : 1;
+	}
+	if (hasStage && backup && state.landing === "missing") return 0;
+	if (hasStage && !backup && state.landing === "directory") return 1;
+	if (!hasStage && !backup && state.landing === "directory") return 2;
+}
+function isRecoveryPostActionPrefix(stage, before, after) {
+	if (after === void 0) return true;
+	const beforePosition = recoveryProgressPosition(stage, before);
+	const afterPosition = recoveryProgressPosition(stage, after);
+	return beforePosition !== void 0 && afterPosition !== void 0 && afterPosition > beforePosition;
+}
+function incompatibleRecovery(paths, state) {
+	return new ForgeError(`recovery state became incompatible at ${relativeToCwd(paths.transaction)}: stage=${state.layout.stage}, backup=${state.layout.backup}, landing=${state.landing}`);
+}
 function runRecovery(plan) {
-	for (let iteration = 0; iteration < 64; iteration += 1) {
-		const paths = refreshRecoveryPaths(plan);
-		const state = classifyRecovery(paths);
+	let previous = plan.initialState;
+	let lastMissing;
+	let incompatible;
+	while (true) {
+		consumeRecoveryObservation(plan.budget, lastMissing);
+		let observation;
+		try {
+			observation = observeRecovery(plan.options);
+		} catch (error) {
+			if (!isMissing(error)) throw error;
+			lastMissing = error;
+			continue;
+		}
+		const { paths, state } = observation;
+		if (lastMissing !== void 0) {
+			if (!isRecoveryPostActionPrefix(plan.stage, previous, state)) throw new ForgeError(`recovery accepted ENOENT without a post-action prefix or terminal state at ${relativeToCwd(paths.transaction)}`, { cause: lastMissing });
+			lastMissing = void 0;
+		}
+		if (paths.landingParent !== plan.paths.landingParent || paths.landing !== plan.paths.landing || paths.transaction !== plan.paths.transaction) throw new ForgeError("a canonical recovery path changed after inspection; stop and inspect the paths");
 		if (state === void 0) return;
 		const action = nextRecoveryAction(plan, state);
-		if (action === void 0) throw new ForgeError(`recovery state became incompatible at ${relativeToCwd(paths.transaction)}: stage=${state.layout.stage}, backup=${state.layout.backup}, landing=${state.landing}`);
+		if (action === void 0) {
+			if (incompatible !== void 0) throw incompatibleRecovery(paths, state);
+			incompatible = state;
+			previous = state;
+			continue;
+		}
+		incompatible = void 0;
+		previous = state;
 		try {
 			if (action.kind === "rename-backup") renameSync(join(paths.transaction, BACKUP), paths.landing);
 			else if (action.kind === "remove-backup") rmSync(join(paths.transaction, BACKUP), {
@@ -7368,11 +7453,13 @@ function runRecovery(plan) {
 				force: false
 			});
 		} catch (error) {
-			if (isMissing(error)) continue;
+			if (isMissing(error)) {
+				lastMissing = error;
+				continue;
+			}
 			throw error;
 		}
 	}
-	throw new ForgeError("recovery did not reach a terminal state after 64 state transitions");
 }
 function execute(actions, dryRun) {
 	const results = [];

@@ -20,7 +20,7 @@ import {
   watch,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { runScript } from './helpers/cli.ts'
@@ -109,7 +109,7 @@ function seedRecovery(
   }
 }
 
-function recoveryJson(result: CliResult): {
+function recoveryJson(result: Pick<CliResult, 'stdout' | 'stderr'>): {
   command: string
   dryRun: boolean
   results: {
@@ -122,7 +122,7 @@ function recoveryJson(result: CliResult): {
     completion?: string
   }[]
 } {
-  assert.notEqual(result.stdout.trim(), '', result.output)
+  assert.notEqual(result.stdout.trim(), '', result.stderr || result.stdout)
   return JSON.parse(result.stdout) as ReturnType<typeof recoveryJson>
 }
 
@@ -550,15 +550,13 @@ interface RecoveryChild {
   readonly result: Promise<ChildResult>
 }
 
-function spawnRecovery(ws: Workspace, barrier: string, fault: string, guard: string): RecoveryChild {
+function spawnRecoveryWithEnv(ws: Workspace, extra: Record<string, string>): RecoveryChild {
   let child!: ChildProcess
   const result = new Promise<ChildResult>((resolveResult, reject) => {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       NODE_OPTIONS: [process.env.NODE_OPTIONS, faultImport].filter(Boolean).join(' '),
-      DSH_FORGE_TEST_FAULT: fault,
-      DSH_FORGE_TEST_BARRIER_DIR: join(ws.root, barrier),
-      DSH_FORGE_TEST_GUARD_WORK: guard,
+      ...extra,
     }
     child = spawn(process.execPath, [cliPath, 'recover', 'alpha', '--into', 'skills/alpha', '--json'], {
       cwd: ws.root,
@@ -580,6 +578,45 @@ function spawnRecovery(ws: Workspace, barrier: string, fault: string, guard: str
     child.once('close', (status, signal) => resolveResult({ status, signal, stdout, stderr }))
   })
   return { process: child, result }
+}
+
+function spawnRecovery(ws: Workspace, barrier: string, fault: string, guard: string): RecoveryChild {
+  return spawnRecoveryWithEnv(ws, {
+    DSH_FORGE_TEST_FAULT: fault,
+    DSH_FORGE_TEST_BARRIER_DIR: join(ws.root, barrier),
+    DSH_FORGE_TEST_GUARD_WORK: guard,
+  })
+}
+
+async function waitForPath(path: string, timeoutMs = 5_000): Promise<void> {
+  await new Promise<void>((resolvePath, rejectPath) => {
+    let settled = false
+    let watcher: ReturnType<typeof watch> | undefined
+    let timer: NodeJS.Timeout | undefined
+    const finish = (error?: Error): void => {
+      if (settled) return
+      settled = true
+      watcher?.close()
+      if (timer !== undefined) clearTimeout(timer)
+      if (error) rejectPath(error)
+      else resolvePath()
+    }
+    const inspect = (): void => {
+      try {
+        if (existsSync(path)) finish()
+      } catch (error) {
+        finish(error instanceof Error ? error : new Error(String(error)))
+      }
+    }
+    watcher = watch(dirname(path), () => inspect())
+    watcher.once('error', (error) => finish(error))
+    timer = setTimeout(() => finish(new Error(`sentinel was not written: ${path}`)), timeoutMs)
+    inspect()
+  })
+}
+
+function releasePath(path: string): void {
+  writeFileSync(path, 'released\n')
 }
 
 async function releaseBarrier(ws: Workspace, barrier: string, timeoutMs = 5_000): Promise<void> {
@@ -687,6 +724,188 @@ test('concurrent recover processes reach one stable equivalent terminal state', 
       ws.dispose()
     }
   }
+})
+
+test('held recovery observes a completed competing transaction at every contested read', async () => {
+  const observations = [
+    { name: 'transaction realpath', fault: 'recover-transaction-realpath:before:pause', skip: '1' },
+    { name: 'transaction read', fault: 'recover-transaction-read:before:pause', skip: '1' },
+    // The landing path is inspected once during canonical resolution and again in planning.
+    { name: 'landing observation', fault: 'recover-landing-observe:before:pause', skip: '2' },
+  ] as const
+  for (const [index, observation] of observations.entries()) {
+    const ws = makeWorkspace()
+    const children: RecoveryChild[] = []
+    const holderReady = join(ws.root, `holder-ready-${index}`)
+    const holderRelease = join(ws.root, `holder-release-${index}`)
+    const competitorReady = join(ws.root, `competitor-ready-${index}`)
+    const competitorRelease = join(ws.root, `competitor-release-${index}`)
+    try {
+      seedRecovery(ws, 'stage+backup', 'missing', 'partial')
+      const guard = join(ws.root, FORGE, 'alpha')
+      const holder = spawnRecoveryWithEnv(ws, {
+        DSH_FORGE_TEST_FAULT: observation.fault,
+        DSH_FORGE_TEST_FAULT_SKIP: observation.skip,
+        DSH_FORGE_TEST_PAUSE_READY: holderReady,
+        DSH_FORGE_TEST_PAUSE_RELEASE: holderRelease,
+        DSH_FORGE_TEST_LANDING_OBSERVATION: join(ws.root, 'skills/alpha'),
+        DSH_FORGE_TEST_GUARD_WORK: guard,
+      })
+      children.push(holder)
+      await waitForPath(holderReady)
+
+      const competitor = spawnRecoveryWithEnv(ws, {
+        DSH_FORGE_TEST_FAULT: 'transaction-cleanup:before:pause',
+        DSH_FORGE_TEST_PAUSE_READY: competitorReady,
+        DSH_FORGE_TEST_PAUSE_RELEASE: competitorRelease,
+        DSH_FORGE_TEST_GUARD_WORK: guard,
+      })
+      children.push(competitor)
+      await waitForPath(competitorReady)
+
+      assert.equal(holder.process.exitCode, null, `${observation.name}: holder exited before overlap`)
+      assert.equal(holder.process.signalCode, null, `${observation.name}: holder was signalled before overlap`)
+      assert.equal(competitor.process.exitCode, null, `${observation.name}: competitor exited before overlap`)
+      assert.equal(competitor.process.signalCode, null, `${observation.name}: competitor was signalled before overlap`)
+      assert.equal(readFileSync(holderReady, 'utf8'), String(holder.process.pid))
+      assert.equal(readFileSync(competitorReady, 'utf8'), String(competitor.process.pid))
+
+      releasePath(competitorRelease)
+      const competitorResult = await competitor.result
+      assert.equal(competitorResult.signal, null)
+      assert.equal(competitorResult.status, 0, competitorResult.stderr || competitorResult.stdout)
+      assert.equal(holder.process.exitCode, null, `${observation.name}: holder did not remain held`)
+
+      releasePath(holderRelease)
+      const holderResult = await holder.result
+      assert.equal(holderResult.signal, null)
+      assert.equal(holderResult.status, 0, holderResult.stderr || holderResult.stdout)
+      assert.equal(recoveryJson(holderResult).results[0]?.stage, 'rolled-back')
+      assert.equal(ws.exists(TXN), false)
+      assert.equal(ws.read('skills/alpha/old.txt'), 'old landing\n')
+    } finally {
+      releasePath(competitorRelease)
+      releasePath(holderRelease)
+      await reapRecoveryChildren(children)
+      ws.dispose()
+    }
+  }
+})
+
+test('recovery re-observes an initial-planning ENOENT before reporting the transaction absent', async () => {
+  const ws = makeWorkspace()
+  const children: RecoveryChild[] = []
+  const holderReady = join(ws.root, 'holder-initial-ready')
+  const holderRelease = join(ws.root, 'holder-initial-release')
+  const competitorReady = join(ws.root, 'competitor-initial-ready')
+  const competitorRelease = join(ws.root, 'competitor-initial-release')
+  try {
+    seedRecovery(ws, 'stage+backup', 'missing', 'partial')
+    const guard = join(ws.root, FORGE, 'alpha')
+    const holder = spawnRecoveryWithEnv(ws, {
+      DSH_FORGE_TEST_FAULT: 'recover-transaction-realpath:before:pause',
+      DSH_FORGE_TEST_PAUSE_READY: holderReady,
+      DSH_FORGE_TEST_PAUSE_RELEASE: holderRelease,
+      DSH_FORGE_TEST_GUARD_WORK: guard,
+    })
+    children.push(holder)
+    await waitForPath(holderReady)
+
+    const competitor = spawnRecoveryWithEnv(ws, {
+      DSH_FORGE_TEST_FAULT: 'transaction-cleanup:before:pause',
+      DSH_FORGE_TEST_PAUSE_READY: competitorReady,
+      DSH_FORGE_TEST_PAUSE_RELEASE: competitorRelease,
+      DSH_FORGE_TEST_GUARD_WORK: guard,
+    })
+    children.push(competitor)
+    await waitForPath(competitorReady)
+    assert.equal(holder.process.exitCode, null)
+    assert.equal(competitor.process.exitCode, null)
+
+    releasePath(competitorRelease)
+    const competitorResult = await competitor.result
+    assert.equal(competitorResult.status, 0, competitorResult.stderr || competitorResult.stdout)
+    assert.equal(holder.process.exitCode, null)
+
+    releasePath(holderRelease)
+    const holderResult = await holder.result
+    assert.equal(holderResult.signal, null)
+    assert.equal(holderResult.status, 1)
+    assert.equal(holderResult.stdout, '')
+    assert.match(holderResult.stderr, /no interrupted publication/)
+    assert.doesNotMatch(holderResult.stderr, /cannot resolve transaction directory/)
+    assert.equal(ws.exists(TXN), false)
+    assert.equal(ws.read('skills/alpha/old.txt'), 'old landing\n')
+  } finally {
+    releasePath(competitorRelease)
+    releasePath(holderRelease)
+    await reapRecoveryChildren(children)
+    ws.dispose()
+  }
+})
+
+test('recovery classifies cause-chain codes and shares one 64-transition budget', () => {
+  withWorkspace((ws) => {
+    seedRecovery(ws, 'stage+backup', 'missing', 'partial')
+    const count = join(ws.root, 'fault-count-enoent')
+    const result = forgeFault(
+      ws,
+      ['recover', 'alpha', '--into', 'skills/alpha', '--json'],
+      'recover-transaction-realpath:before:cause-enoent',
+      {
+        DSH_FORGE_TEST_FAULT_COUNT: count,
+        DSH_FORGE_TEST_FAULT_LIMIT: '63',
+      },
+    )
+    assert.equal(result.status, 1, result.output)
+    assert.equal(
+      recoveryJson(result).results[0]?.detail,
+      'recovery did not reach a terminal state after 64 state transitions',
+    )
+    assert.equal(readFileSync(count, 'utf8'), '64')
+    assert.deepEqual(ws.entries(TXN), ['backup', 'stage'])
+    assert.equal(ws.exists('skills/alpha'), false)
+  })
+  withWorkspace((ws) => {
+    seedRecovery(ws, 'stage+backup', 'missing', 'partial')
+    const count = join(ws.root, 'fault-count-eacces')
+    const result = forgeFault(
+      ws,
+      ['recover', 'alpha', '--into', 'skills/alpha', '--json'],
+      'recover-transaction-realpath:before:cause-eacces',
+      { DSH_FORGE_TEST_FAULT_COUNT: count },
+    )
+    assert.equal(result.status, 1, result.output)
+    assert.equal(result.stdout, '')
+    assert.match(result.stderr, /injected non-missing failure through the cause chain/)
+    assert.equal(readFileSync(count, 'utf8'), '1')
+    assert.deepEqual(ws.entries(TXN), ['backup', 'stage'])
+  })
+})
+
+test('recovery rejects an isolated cause ENOENT when the selected state did not advance', () => {
+  withWorkspace((ws) => {
+    seedRecovery(ws, 'stage+backup', 'missing', 'partial')
+    const count = join(ws.root, 'fault-count-isolated-enoent')
+    const result = forgeFault(
+      ws,
+      ['recover', 'alpha', '--into', 'skills/alpha', '--json'],
+      'recover-transaction-realpath:before:cause-enoent',
+      {
+        DSH_FORGE_TEST_FAULT_COUNT: count,
+        DSH_FORGE_TEST_FAULT_LIMIT: '1',
+        DSH_FORGE_TEST_FAULT_SKIP: '1',
+      },
+    )
+    assert.equal(result.status, 1, result.output)
+    assert.equal(
+      recoveryJson(result).results[0]?.detail,
+      'recovery accepted ENOENT without a post-action prefix or terminal state at skills/.dsh-spec-forge-alpha.txn',
+    )
+    assert.equal(readFileSync(count, 'utf8'), '3')
+    assert.deepEqual(ws.entries(TXN), ['backup', 'stage'])
+    assert.equal(ws.exists('skills/alpha'), false)
+  })
 })
 
 test('a barrier timeout reaps both recovery children before workspace disposal', async () => {

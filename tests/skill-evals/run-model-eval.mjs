@@ -230,7 +230,13 @@ function stageScenario(skill, scenario, project, arm) {
   return installedSkills
 }
 
+export const MODEL_EVAL_PROBE_TIMEOUT_MS = 5_000
+export const MODEL_EVAL_GIT_TIMEOUT_MS = 15_000
+
 function run(command, args, options) {
+  if (!Number.isSafeInteger(options.timeout) || options.timeout <= 0) {
+    throw new TypeError('model-eval command timeout must be a positive integer')
+  }
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     input: '',
@@ -665,11 +671,11 @@ function isolatedCodexCommand(
   args,
 ) {
   const codexBinary = process.env.CODEX_BIN ?? 'codex'
-  const codexPath = run('which', [codexBinary], {}).stdout.trim()
+  const codexPath = run('which', [codexBinary], { timeout: MODEL_EVAL_PROBE_TIMEOUT_MS }).stdout.trim()
   if (!codexPath) throw new Error(`cannot find Codex binary: ${codexBinary}`)
   const codexRuntimeSha256 = hashFileNoFollow(realpathSync(codexPath))
   const codexHomeBytes = modelCodexHomeBytes(allowSubagents)
-  const pnpmPath = run('which', ['pnpm'], {}).stdout.trim()
+  const pnpmPath = run('which', ['pnpm'], { timeout: MODEL_EVAL_PROBE_TIMEOUT_MS }).stdout.trim()
   if (!pnpmPath) throw new Error('cannot find pnpm')
   const nodeRuntimeRoot = dirname(dirname(realpathSync(process.execPath)))
   const pnpmRuntimeRoot = dirname(realpathSync(pnpmPath))
@@ -798,6 +804,9 @@ function isolatedCodexCommand(
             'CHROME_PATH=/opt/chrome/chrome',
             'LD_LIBRARY_PATH=/opt/browser-libs/usr/lib/x86_64-linux-gnu',
             'EVAL_CHROME_NO_SANDBOX=1',
+            'EVAL_CHROME_SINGLE_PROCESS=1',
+            'EVAL_CHROME_NO_ZYGOTE=1',
+            'EVAL_CHROME_DISABLE_CRASHPAD_FOR_TESTING=1',
           ]
         : systemBrowser && browserEnabled
           ? [`CHROME_PATH=${systemBrowser}`]
@@ -844,6 +853,7 @@ function git(project, args, allowFailure = false, extraEnvironment = {}, gitDire
     : ['-c', 'core.hooksPath=/dev/null', ...args]
   const result = run('git', commandArgs, {
     cwd: project,
+    timeout: MODEL_EVAL_GIT_TIMEOUT_MS,
     env: {
       ...modelEnvironment(),
       ...extraEnvironment,

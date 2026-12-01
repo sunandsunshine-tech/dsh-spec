@@ -24,10 +24,14 @@ test('the pinned pnpm version agrees across package.json, the workflow and the l
   assert.ok(pinnedMatch, 'package.json must pin pnpm with packageManager')
   const pinned = pinnedMatch[1]
 
-  const workflow = readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')
-  const action = /pnpm\/setup[\s\S]*?version:\s*['"]?([0-9][^'"\s]*)['"]?/.exec(workflow)
-  assert.ok(action, 'the checks workflow must pin the pnpm action version')
-  assert.equal(action[1], pinned, 'the workflow pnpm action version must match packageManager')
+  for (const file of ['checks.yml', 'metadata.yml']) {
+    const workflow = readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')
+    const versions = [...workflow.matchAll(/pnpm\/setup[\s\S]*?version:\s*['"]?([0-9][^'"\s]*)['"]?/g)].map(
+      (action) => action[1],
+    )
+    assert.ok(versions.length > 0, `${file} must pin the pnpm action version`)
+    assert.deepEqual(new Set(versions), new Set([pinned]), `${file}'s pnpm action version must match packageManager`)
+  }
 
   const lock = readFileSync(join(REPO_ROOT, 'pnpm-lock.yaml'), 'utf8')
   const managed = /packageManagerDependencies:\n\s+pnpm:\n\s+specifier: ([^\n]+)\n\s+version: ([^\n]+)/.exec(lock)
@@ -71,21 +75,26 @@ test('the root Node engine and direct toolchain pins agree with the installed Vi
 test('the development gate checks the minimum and primary Node lines', () => {
   const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
     jobs: {
-      validate: { strategy: { matrix: { node: unknown } }; steps: { run?: string; with?: Record<string, string> }[] }
-      checks: { name?: string; needs?: string; steps: { run?: string }[] }
+      test: {
+        strategy: { matrix: { node: unknown } }
+        steps: { if?: unknown; run?: string; with?: Record<string, string> }[]
+      }
+      checks: { name?: string; needs?: string[] }
     }
   }
-  assert.deepEqual(workflow.jobs.validate.strategy.matrix.node, ['24.11.0', '26'])
-  assert.ok(workflow.jobs.validate.steps.some((step) => step.with?.runtime === 'node@${{ matrix.node }}'))
-  assert.ok(workflow.jobs.validate.steps.some((step) => step.run === 'pnpm run check:static'))
+  assert.deepEqual(workflow.jobs.test.strategy.matrix.node, ['24.11.0', '26'])
+  assert.ok(workflow.jobs.test.steps.some((step) => step.with?.runtime === 'node@${{ matrix.node }}'))
+  assert.ok(
+    workflow.jobs.test.steps.some((step) => step.run === 'pnpm run check:static' && step.if === "matrix.node == '26'"),
+  )
   assert.equal(workflow.jobs.checks.name, 'checks')
-  assert.equal(workflow.jobs.checks.needs, 'validate')
-  assert.equal(workflow.jobs.checks.steps[0]?.run, 'test "$MATRIX_RESULT" = "success"')
+  assert.deepEqual(workflow.jobs.checks.needs, ['test', 'media', 'dco'])
 
   const vendored = parse(readFileSync(join(REPO_ROOT, '.github/workflows/vendored.yml'), 'utf8')) as {
-    jobs: { submit: { steps: { with?: Record<string, string> }[] } }
+    jobs: { submit: { 'timeout-minutes'?: number; steps: { with?: Record<string, string> }[] } }
   }
   assert.ok(vendored.jobs.submit.steps.some((step) => step.with?.['node-version'] === '26'))
+  assert.equal(vendored.jobs.submit['timeout-minutes'], 5)
 
   const tsconfig = JSON.parse(readFileSync(join(REPO_ROOT, 'tsconfig.json'), 'utf8')) as {
     compilerOptions?: Record<string, unknown>
@@ -100,12 +109,12 @@ test('the development gate checks the minimum and primary Node lines', () => {
 test('the checks workflow fetches full superproject history and a shared extraction baseline', () => {
   const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
     jobs: {
-      validate: {
+      test: {
         steps: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[]
       }
     }
   }
-  const steps = workflow.jobs.validate.steps
+  const steps = workflow.jobs.test.steps
   const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'))
   assert.ok(checkout, 'the checks workflow must check out the superproject')
   assert.equal(checkout.with?.['fetch-depth'], 0)

@@ -21,6 +21,8 @@ const CAPTURE_SOURCE = join(
   'tests/skill-evals/dsh-spec-client-ui-ux/evals/files/shared-widget-project/capture-browser.mjs',
 )
 const HELPER_ROOT = join(REPO_ROOT, 'tests/helpers')
+const CAPTURE_PROCESS_STOP_TIMEOUT_MS = 2_000
+const CAPTURE_RUN_TIMEOUT_MS = 5_000
 
 export interface CaptureFixture {
   readonly root: string
@@ -68,18 +70,33 @@ export function createCaptureFixture(t: TestContext, prefix: string): CaptureFix
   const descendantPidFile = join(root, 'descendant.pid')
   const chromeEvents = join(root, 'chrome-events.jsonl')
   const serverEvents = join(root, 'server-events.jsonl')
+  t.after(async () => {
+    const descendantPid = readPid(descendantPidFile)
+    const chromePid = readPid(chromePidFile)
+    const serverPid = readPid(serverPidFile)
+    killRecordedProcess(descendantPidFile)
+    killRecordedProcess(chromePidFile)
+    killRecordedProcess(serverPidFile)
+    const remaining: string[] = []
+    for (const [label, pid] of [
+      ['browser descendant', descendantPid],
+      ['browser', chromePid],
+      ['capture server', serverPid],
+    ] as const) {
+      if (!(await waitForProcessGone(pid, CAPTURE_PROCESS_STOP_TIMEOUT_MS))) {
+        remaining.push(`${label} process ${String(pid)}`)
+      }
+    }
+    if (remaining.length > 0) {
+      throw new Error(`${remaining.join(', ')} still existed after SIGKILL; retained ${root}`)
+    }
+    rmSync(root, { recursive: true, force: true })
+  })
   cpSync(CAPTURE_SOURCE, join(root, 'capture-browser.mjs'))
   cpSync(join(HELPER_ROOT, 'fake-capture-chrome.mjs'), join(root, 'fake-chrome'))
   chmodSync(join(root, 'fake-chrome'), 0o755)
   cpSync(join(HELPER_ROOT, 'fake-capture-descendant.mjs'), join(root, 'fake-capture-descendant.mjs'))
   cpSync(join(HELPER_ROOT, 'fake-capture-server.mjs'), join(root, 'fake-capture-server.mjs'))
-
-  t.after(() => {
-    killRecordedProcess(descendantPidFile)
-    killRecordedProcess(chromePidFile)
-    killRecordedProcess(serverPidFile)
-    rmSync(root, { recursive: true, force: true })
-  })
 
   return {
     root,
@@ -120,7 +137,7 @@ export function createCaptureFixture(t: TestContext, prefix: string): CaptureFix
         cwd: root,
         env: childEnv,
         encoding: 'utf8',
-        timeout: 5_000,
+        timeout: CAPTURE_RUN_TIMEOUT_MS,
       })
     },
     captureRunDirectories() {

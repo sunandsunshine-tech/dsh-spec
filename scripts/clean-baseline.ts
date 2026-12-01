@@ -7,12 +7,12 @@
 // output         a cache-only cleanup plan, or an applied cleanup summary
 // exit           0 success or dry-run plan · 1 execution failure · 2 usage error
 
-import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runCommandSync } from './command.ts'
 import {
   BaselineError,
   inspectBaseline,
@@ -33,6 +33,7 @@ const CLEANUP_NAME_PATTERN =
 const STALE_AGE_MS = 60 * 60 * 1_000
 const MAX_GIT_CAPTURE = 64 * 1024 * 1024
 const STDERR_SUMMARY_LIMIT = 1_200
+export const BASELINE_CLEAN_GIT_TIMEOUT_MS = 5_000
 
 const USAGE = `usage: clean-baseline.ts [--apply] [--dry-run] [--json] [--help|-h]
 
@@ -1330,21 +1331,23 @@ function runGit(cwd: string, args: readonly string[]): GitRun {
   delete env.GIT_QUARANTINE_PATH
   delete env.GIT_WORK_TREE
 
-  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+  const result = runCommandSync({
+    boundary: 'baseline-clean-git',
+    command: 'git',
+    args: ['-c', 'core.hooksPath=/dev/null', ...args],
     cwd,
-    encoding: 'utf8',
     env,
     maxBuffer: MAX_GIT_CAPTURE,
-    windowsHide: true,
+    timeoutMs: BASELINE_CLEAN_GIT_TIMEOUT_MS,
+    displayCommand: ['git', ...args].join(' '),
   })
   return {
     args,
     command: ['git', ...args].join(' '),
     status: result.status,
     signal: result.signal,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
-    ...(result.error === undefined ? {} : { error: result.error.message }),
+    stdout: result.stdout.toString('utf8'),
+    stderr: result.stderr.toString('utf8'),
   }
 }
 

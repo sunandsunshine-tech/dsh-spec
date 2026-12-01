@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, TextDecoder } from 'node:util'
+import { CommandTimeoutError, commandTimeoutEnvelope } from '../../scripts/command.ts'
 
 const USAGE = `usage: change-scope.mjs --base <ref> [--head <ref>] [--help]
 
@@ -31,6 +32,7 @@ The report is JSON on stdout; diagnostics go to stderr.
 
 const FORMAT_VERSION = 1
 const MAX_GIT_OUTPUT = 64 * 1024 * 1024
+export const CHANGE_SCOPE_GIT_TIMEOUT_MS = 5_000
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true })
 
 interface ChangeScopeReport {
@@ -83,10 +85,23 @@ function executeGit(cwd: string, args: string[], context: string): GitCommandRes
 }
 
 function executeGitBytes(cwd: string, args: string[]): GitBytesCommandResult {
-  const result = spawnSync('git', ['-C', cwd, '-c', 'core.fsmonitor=false', ...args], {
+  const commandArgs = ['-C', cwd, '-c', 'core.fsmonitor=false', ...args]
+  const result = spawnSync('git', commandArgs, {
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LANG: 'C', LC_ALL: 'C' },
     maxBuffer: MAX_GIT_OUTPUT,
+    timeout: CHANGE_SCOPE_GIT_TIMEOUT_MS,
   })
+  const timeoutError = result.error as NodeJS.ErrnoException | undefined
+  if (timeoutError?.code === 'ETIMEDOUT') {
+    throw new CommandTimeoutError({
+      boundary: 'change-scope-git',
+      command: ['git', ...commandArgs].join(' '),
+      timeoutMs: CHANGE_SCOPE_GIT_TIMEOUT_MS,
+      stdout: (result.stdout ?? Buffer.alloc(0)).toString('utf8'),
+      stderr: (result.stderr ?? Buffer.alloc(0)).toString('utf8'),
+      cause: timeoutError,
+    })
+  }
   return {
     status: result.status,
     stdout: result.stdout,
@@ -289,6 +304,11 @@ function main(argv: string[], cwd: string): void {
   try {
     process.stdout.write(renderChangeScope(argv, cwd))
   } catch (error) {
+    if (error instanceof CommandTimeoutError) {
+      process.stderr.write(`change-scope.mjs: ${JSON.stringify(commandTimeoutEnvelope(error))}\n`)
+      process.exitCode = 1
+      return
+    }
     const message = error instanceof Error ? error.message : String(error)
     process.stderr.write(`change-scope.mjs: ${message}\n`)
     if (error instanceof UsageError) {
