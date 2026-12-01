@@ -1,5 +1,5 @@
-e3f6eedea040fdf9a2cf8db82694fc522245d00dfd89eef8d169a20fe5b9e76e  skills/dsh-spec-agent-notes/SKILL.md  mode=0644
+78f26fe69239cce480c0657b40f3b56f58fc9be8ef3e4ce8c7ccce002a25d674  skills/dsh-spec-agent-notes/SKILL.md  mode=0644
 4e754ff86b006fe24c625be9d5c3965aec731cc6036f36ed6ffd1cae3b04ac16  skills/dsh-spec-agent-notes/THIRD_PARTY_NOTICES  mode=0644
 b9611213b7d6fbabc74b3eb7f22d944a6ac785b17993bd881fd465b6246fa18f  skills/dsh-spec-agent-notes/references/archive-contract.md  mode=0644
-9f080ce57431cfd5fc669213ac26f435488e737cca1e9d0bfb29c95d577fb733  skills/dsh-spec-agent-notes/references/notes-contract.md  mode=0644
+f3d657f538e475b69b0b7e6fa87ffdc9ba4cd1859d371f17e07bd890c230a930  skills/dsh-spec-agent-notes/references/notes-contract.md  mode=0644
 9fcba4662620dcd020c3347433851a939c151f2a46d391ab7a4b4cd1a2086e81  skills/dsh-spec-agent-notes/scripts/notes.mjs  mode=0755

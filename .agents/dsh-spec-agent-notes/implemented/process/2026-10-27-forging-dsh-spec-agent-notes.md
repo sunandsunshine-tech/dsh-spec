@@ -41,7 +41,7 @@ Read as source from the upstream tree (the pinned `submodules/dsh` and tag `dsh-
 
 The current archive-readiness ruling was checked on 2026-11-25 against `deepseek-ai/deepseek-harness` tag `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`): the archive workflow requires complete companions before sealing, and `archived-agent-notes.ts` validates the complete triplet. The Agent Skills pages read the same day were [the index](https://agentskills.io/llms.txt), [best practices](https://agentskills.io/skill-creation/best-practices.md), [the specification](https://agentskills.io/specification.md), and [using scripts](https://agentskills.io/skill-creation/using-scripts.md).
 
-The proposal workflow is partially superseded by [The proposal workflow preserves unfinished designs](2026-12-01-proposal-workflow-preserves-unfinished-designs.md). Its current text is `SKILL.md` § Proposal workflow. The upstream source supplies the notes and archive mechanism; the current request and the earlier [Substantial work starts as a proposal](2026-11-25-substantial-work-starts-as-a-proposal.md) supplied the former execution-tracker and proposal-only delivery rules. The current proposal workflow is owned by the successor record; those former rules remain historical evidence in W1-W10 and the verification rows.
+The proposal workflow is partially superseded by [The proposal workflow preserves unfinished designs](2026-12-01-proposal-workflow-preserves-unfinished-designs.md). Its current text is `SKILL.md` § Proposal workflow. The upstream source supplies the notes and archive mechanism; the current request and the earlier [Substantial work starts as a proposal](2026-11-25-substantial-work-starts-as-a-proposal.md) supplied the former universal execution-tracker and proposal-only delivery rules. The successor owns their current scope: atomic work may complete in one change, while cross-context work retains the complete proposal and requires a bidirectionally linked execution tracker. The former universal rules remain historical evidence in W1-W10 and the verification rows.
 
 Not read as upstream source: the repository's own notes-related skills and its earlier archive port (the `dsh-archive-agent-notes` skill and the `dsh-spec-manager` scripts, both removed), and earlier repository decision records. The current proposal workflow record is project authority where this record names it, not evidence of an upstream constraint. The adopter's notes mechanism supplies the decision-record format used here — a workspace instruction for where the record lives — while the local workflow decides when a proposal must be retained.
 
@@ -195,9 +195,9 @@ Dispositions use the forge skill's values: **Keep** carries the original wording
 | M3 | `archived-agent-notes.ts` | The rendered manifest is two-space JSON with sorted paths and a trailing newline, so a reseal is a no-op when nothing changed. | Keep | gate `renderManifest`; test | upstream text; sorting is code-point based |
 | M4 | `verify-archived-agent-notes.ts` | The baseline commit is read from Git; the manifest is absent at that commit or is parsed strictly. | Keep | AC § Frozen guarantee; gate | upstream text |
 
-### Proposal-first workflow (historical)
+### Proposal-first workflow
 
-W1-W10 preserve the former execution-tracker and proposal-only delivery decision. The current proposal workflow is owned by [The proposal workflow preserves unfinished designs](2026-12-01-proposal-workflow-preserves-unfinished-designs.md); these rows do not define current behavior.
+W1-W10 preserve the earlier universal execution-tracker and proposal-only delivery decision. The current proposal workflow is owned by [The proposal workflow preserves unfinished designs](2026-12-01-proposal-workflow-preserves-unfinished-designs.md), which removes that scope from atomic work and retains it for cross-context work; these rows do not define the current scope.
 
 | # | Source | Constraint | Disposition | Home | Basis |
 |---|---|---|---|---|---|
@@ -290,7 +290,7 @@ Each forged requirement has one anchor at the most precise level available. Mech
 | 37 | Candidate prose is derived from the upstream source, not from the adopter's notes tree | Judged | § Source and revision; the prose is re-derived from the upstream files; the scoped 5/6-gram scans report no adopter-only shingle; the upstream root instruction files are included as source for the trigger wording |
 ### Historical proposal-first requirement anchors
 
-H38-H48 preserve the verification record for the former execution-tracker and proposal-only workflow. They are historical after the 2026-12-01 successor; the current proposal workflow is verified by its own entry, tests and model evidence.
+H38-H48 preserve the verification record for the earlier universal execution-tracker and proposal-only workflow. Their tracker and retention requirements survive only for cross-context work under the 2026-12-01 successor; the current proposal workflow is verified by its own entry, tests and model evidence.
 
 | # | Former requirement | Historical evidence |
 |---|---|---|
@@ -362,6 +362,6 @@ H38-H48 preserve the verification record for the former execution-tracker and pr
 - **Classification relies on model semantics.** The upstream six classes are software-flavoured, so a general-domain agent must map its own decisions onto them; the mapping is an assumption (R18), and the adopter's own corpus is the evidence.
 - **Git is a hard prerequisite.** A project without Git cannot use any command; the compatibility line states the install/init requirement, and the narrowed adopter set is intended (R11).
 - **The archive half is a partial mechanism for some adopters.** The active lifecycle works in any decision domain; sealing additionally requires Git, the prepared member set and whatever external readiness command the companion owners require (R2).
-- **Proposal workflow ownership is partially superseded.** The upstream source supplies the notes and archive mechanism. The former execution-tracker and proposal-only rules remain historical in W1-W10; [the current record](2026-12-01-proposal-workflow-preserves-unfinished-designs.md) owns design-before-implementation and shared retention. A work-record reintroduction remains bounded by the earlier decision's measured condition.
+- **Proposal workflow ownership is partially superseded.** The upstream source supplies the notes and archive mechanism. The former universal execution-tracker and proposal-only rules remain historical in W1-W10; [the current record](2026-12-01-proposal-workflow-preserves-unfinished-designs.md) owns the atomic exemption and the cross-context tracker during shared retention. A work-record reintroduction remains bounded by the earlier decision's measured condition.
 - **The corpus compatibility result is a recorded run, not an automated test.** A later source revision could invalidate a format assumption, so the corpus checks are re-run against the pinned submodule before a gate change.
 - **A bundled script and its test suite are maintenance cost.** The script mirrors a small, named gate surface, the identity invariants are few, and the tests live in the repository's suite rather than in the shipped skill.

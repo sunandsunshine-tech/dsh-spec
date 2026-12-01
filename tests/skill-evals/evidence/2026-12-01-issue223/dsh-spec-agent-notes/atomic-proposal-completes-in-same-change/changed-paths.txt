@@ -8,7 +8,7 @@
 .agents/dsh-spec-agent-notes/implemented/bug-fix/.gitkeep
 .agents/dsh-spec-agent-notes/implemented/feature/.gitkeep
 .agents/dsh-spec-agent-notes/implemented/process/.gitkeep
-.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-releases-at-noon-utc.md
+.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md
 .agents/dsh-spec-agent-notes/implemented/simplification/.gitkeep
 .agents/dsh-spec-agent-notes/implemented/testing/.gitkeep
 .agents/dsh-spec-agent-notes/proposed/architecture/.gitkeep

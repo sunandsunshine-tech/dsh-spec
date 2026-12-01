@@ -28,31 +28,32 @@ index 0000000..e69de29
 diff --git a/.agents/dsh-spec-agent-notes/implemented/process/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/process/.gitkeep
 new file mode 100644
 index 0000000..e69de29
-diff --git a/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-releases-at-noon-utc.md b/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-releases-at-noon-utc.md
+diff --git a/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md b/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md
 new file mode 100644
-index 0000000..3915080
+index 0000000..005ec64
 --- /dev/null
-+++ b/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-releases-at-noon-utc.md
-@@ -0,0 +1,19 @@
++++ b/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md
+@@ -0,0 +1,20 @@
 +# Agent Note: Production releases start at 12:00 UTC
 +
 +Status: implemented
 +
 +## Problem
 +
-+The release guide previously tied production release starts to each engineer's local business hours. That rule did not identify a single shared start time, so release timing varied with the engineer and location involved.
++A shared operational milestone needs a single start time that engineers can coordinate across locations. Engineer-local business hours vary by location and can move with daylight-saving changes, which makes "business hours" an ambiguous reference for a production release.
 +
 +## Decision
 +
-+Every production release starts at 12:00 UTC. The release guide states this policy directly and no longer describes engineer-local business hours.
++Production releases start at 12:00 UTC. The [release guide](../../../../docs/releases.md) states the policy directly, while this process note preserves the rationale and consequences beyond the guide.
 +
 +## Alternatives considered
 +
-+**Retain each engineer's local business hours.** Rejected because it provided no single unambiguous start instant across locations and left the applicable local schedule implicit.
++**Continue using each engineer's local business hours.** This keeps releases inside the releasing engineer's usual working hours, but it does not provide one shared, unambiguous start time across locations, so it loses to the fixed UTC start.
 +
 +## Consequences
 +
-+The project now has one predictable, location-independent release start that is unambiguous in documentation. A 12:00 UTC start can fall outside ordinary business hours for some engineers; this is accepted in exchange for a shared release time.
++- Every release now uses one globally consistent, daylight-saving-independent start time.
++- 12:00 UTC falls outside business hours in some locations. The policy knowingly trades local-hours convenience for a shared start time, and release teams in affected locations must account for the fixed start when planning participation.
 diff --git a/.agents/dsh-spec-agent-notes/implemented/simplification/.gitkeep b/.agents/dsh-spec-agent-notes/implemented/simplification/.gitkeep
 new file mode 100644
 index 0000000..e69de29

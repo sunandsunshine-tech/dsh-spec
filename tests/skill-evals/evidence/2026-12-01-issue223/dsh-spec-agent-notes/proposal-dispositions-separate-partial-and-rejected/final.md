@@ -1,6 +1,8 @@
-Kept [Resume exports from checkpoints](/workspace/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-resume-exports-from-checkpoints.md) in `proposed/` because its cancellation criterion remains outstanding.
+Applied the Agent Notes lifecycle dispositions:
 
-Moved [Share the cache without locking](/workspace/.agents/dsh-spec-agent-notes/rejected/process/2026-12-01-share-cache-without-locking.md) to `rejected/` with the verdict `lock-free writers can corrupt shared entries`. Its alternatives and risk rationale remain intact as a guardrail. Neither proposal was implemented.
+- Kept [Resume exports from checkpoints](/workspace/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-resume-exports-from-checkpoints.md:1) under `proposed/`. Its cancellation-cleaning acceptance criterion remains outstanding.
+- Moved [Share the cache without locking](/workspace/.agents/dsh-spec-agent-notes/rejected/process/2026-12-01-share-cache-without-locking.md:3) to `rejected/` with the verdict: `rejected — lock-free writers can corrupt shared entries`. Its rationale and reintroduction condition remain intact.
+- No proposal was implemented, and no supersession or companion changes were needed.
 
 Active-tree check passed:
 

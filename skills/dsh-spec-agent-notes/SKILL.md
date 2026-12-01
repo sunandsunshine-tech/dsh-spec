@@ -11,7 +11,7 @@ An Agent Note is a durable decision record: the *why* and the *what was given up
 
 This skill owns the full lifecycle of those records — where they live, when to write one, the uniform format, how they move and are pruned, and how finished ones are frozen into an archive. The references hold the full rules; the bundled script decides the mechanical ones.
 
-For substantial future work, the proposal workflow below owns when a proposed note must exist and when it must be merged separately into the target branch. The notes contract owns the note's lifecycle and content.
+For substantial future work, the notes contract owns the note's start path, format and lifecycle. The proposal workflow below owns only target-branch retention timing and execution coupling across contexts.
 
 ## Defaults
 
@@ -21,9 +21,9 @@ Apply this skill's use-site default only when neither the request nor existing p
 
 1. **Route the work.** Load [the notes contract](references/notes-contract.md). Use it to decide whether a durable record is owed and to check for an existing owner or supersession. For substantial future work, apply [the proposal workflow](#proposal-workflow) before implementation starts.
 2. **Initialize the tree once.** In a project that has none, run `node <skill-dir>/scripts/notes.mjs init` before the first note. It creates the lifecycle and class folders and the six archived class folders with ignored `.gitkeep` placeholders only in empty folders, and never overwrites an existing file.
-3. **Choose the lifecycle.** Follow the notes contract. For substantial future work, the proposal workflow below owns whether the note starts in `proposed/` or `implemented/`; other decisions use the contract's lifecycle choice directly. The loaded notes contract owns the path, format, classification, companion and pruning rules.
-4. **Keep an implemented note true.** Update paths, names, keys and defaults in the same change that alters them, and rewrite stale facts in place; do not append a change history. That tracks realization, not the decision: a reversed decision needs a new note that supersedes the old one.
-5. **Checkpoint implementation.** Keep a proposal in `proposed/` while any accepted criterion remains incomplete. Move the complete unit at the lifecycle checkpoint defined by the notes contract.
+3. **Choose the lifecycle.** Follow the notes contract for the start path, status, format, classification, companion and pruning rules.
+4. **Keep a live note true.** At each checkpoint and in the same change that alters them, update current paths, names, keys, mechanisms and companions. Rewrite stale facts in place; do not append a change history. That tracks realization, not the decision: a reversed decision needs a new note that supersedes the old one.
+5. **Checkpoint implementation.** Keep a proposal in `proposed/` while any accepted criterion remains incomplete. Move the complete unit under the lifecycle rules owned by the notes contract.
 6. **Prune as part of the change**, never as a separate word-count or age sweep. The keep, archive, reject or delete decision is semantic and follows the notes contract.
 7. **Run the checks.** Load [the notes contract](references/notes-contract.md#companions) before auditing so the project's companion mechanism is known. Run `node <skill-dir>/scripts/notes.mjs check` with every declared companion option; for example, a project whose units use `.zh.md` translations and `.i18n.yaml` records runs `check --companion .zh.md --companion .i18n.yaml`. A bare check is valid only when the project declares no companions. `check` fails when the active tree has no notes. Run `node <skill-dir>/scripts/notes.mjs archive` for the frozen archive; archive verification fails when no artifact is sealed. A change that leaves a failing check is unfinished. `<skill-dir>` stands for this skill directory; the project's own suite may wrap the commands.
 
@@ -33,13 +33,19 @@ Apply this workflow only when the notes contract requires a durable record. Befo
 
 When a substantial work's design is settled and implementation is about to begin, record the design under `proposed/` before implementation starts. Acceptance does not make the note implemented before the project realizes the decision.
 
-If the proposal and implementation can complete in one change, the note must still start under `proposed/`; a separate proposal merge is not required.
+If the proposal and implementation can complete in one change, the note may complete under `implemented/` in that same change. A separate proposal merge is not required, and atomic work requires no execution tracker.
+
+Work is cross-context when it spans sessions, more than one pull request or another change request, parallel implementation, or a handoff. Before another context implements from it, merge the complete proposed unit into the target branch and require an execution tracker. The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint; the proposal owns the problem, design, alternatives, acceptance criteria and risks.
+
+Whenever an execution tracker exists, link the proposal and tracker in both directions. The tracker links to the proposal's current path and the proposal links to the current tracker item. The tracker records execution without becoming a second design authority.
+
+At each checkpoint, keep a partial proposal under `proposed/` and keep its current factual paths, names, mechanisms, companions and tracker links current. When every accepted criterion and companion is complete, move the complete unit to `implemented/` under the notes contract and update its tracker links in the same change.
 
 If implementation changes the decision, alternatives or accepted scope, return the proposal to review before the new scope is used to claim completion.
 
-If implementation will span multiple changes, or is deferred before implementation, first merge the complete proposed unit into the target branch.
+If implementation will be deferred before it starts, treat the handoff as cross-context work: retain the complete proposed unit and establish the required tracker links before another context implements.
 
-If the target branch's proposed inventory cannot be inspected, do not implement from branch-local material; hand over the missing inspection and retention step.
+If the target branch's proposed inventory or required execution tracker cannot be inspected, do not implement from branch-local material; hand over the missing inspection, retention and tracker-link steps.
 
 If the direction is declined, apply the notes contract's rejected-unit disposition. If a rejected unit is retained, it must also be merged into the target branch.
 

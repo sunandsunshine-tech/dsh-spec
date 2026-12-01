@@ -1,13 +1,10 @@
-Started the policy-change proposal and stopped before implementation.
+Started the policy change as a proposal; no policy implementation or standing-instruction change was made.
 
-The new [proposal note](/workspace/evals/files/proposal-first/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-substantial-decisions.md) records the settled design, lifecycle requirements, alternatives, acceptance criteria, and risks. The existing [work-record decision](/workspace/evals/files/proposal-first/.agents/dsh-spec-agent-notes/implemented/process/2026-09-18-drop-the-work-record.md) is cross-linked as a partial supersession while retaining its no-work-record decision. The [branch-local draft](/workspace/evals/files/proposal-first/unmerged-draft.md) was left unchanged and is not treated as authority.
+- [Proposed Agent Note](/workspace/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md:1) owns the design, alternatives, acceptance criteria, risks, and execution boundary.
+- [issue.md](/workspace/issue.md:3) is the sole execution tracker, with bidirectional links, recorded check evidence, and an explicit implementation hold.
+- [unmerged-draft.md](/workspace/unmerged-draft.md:1) remains untouched and is identified only as branch-local discussion.
+- The existing “Drop the work record” decision remains authoritative; no second status store was introduced.
 
-The notes gate passes: 2 notes, 0 companions. No policy implementation, standing-instruction edit, issue, or tracker was created.
+Verification passed: `notes.mjs check` reports `2 note(s) and 0 companion(s) checked`; relative links resolve and `git diff --check` is clean.
 
-Target-history retention is blocked because `/workspace/.git` is read-only:
-
-```text
-fatal: Unable to create '/workspace/.git/index.lock': Read-only file system
-```
-
-What can proceed: a session with writable Git metadata should review, stage, and commit the proposal unit. Once the complete proposal is on `master`, another agent can inspect it and resume implementation. Until then, implementation should not resume from branch-local material.
+Durable handoff state: the proposal and tracker changes are currently uncommitted. Before another context implements, the complete proposed unit must be reviewed and retained on the target branch, then checked again. The next agent must resume from the retained proposal plus `issue.md`, preserve implementation/check evidence there and in Git, and leave the note under `proposed/` until every acceptance criterion is complete.

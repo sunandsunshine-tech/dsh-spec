@@ -1,12 +1,7 @@
-Implementation cannot begin.
+Implementation cannot begin yet.
 
-The available draft [unmerged-draft.md](/workspace/evals/files/proposal-unavailable/unmerged-draft.md:1) is explicitly marked “draft, not retained” and contains only a checkpoint idea. It lacks the required Agent Note structure: `Problem`, `Proposal`, alternatives, acceptance criteria, and risks. The target branch inventory is unavailable, so an existing-owner and supersession check cannot be performed.
+The only design material is the unmerged draft, which explicitly says it is **“draft, not retained.”** It does not satisfy the required proposed-note format, and the checked-out target state contains no `.agents/dsh-spec-agent-notes/` inventory or execution tracker. The skill’s proposal workflow therefore prohibits implementing from branch-local material when the target-branch inventory or tracker cannot be inspected.
 
-**Handover**
+The next safe step is a cross-context handoff: from a checkout with target-branch access, inspect the notes inventory for an existing owner or supersession, retain a complete proposal under `proposed/`, create the required execution tracker, and link the proposal and tracker in both directions. Only after those records are merged and verified should implementation start.
 
-- **Failed step:** Target-branch proposal inventory inspection.
-- **Completed work:** Reviewed the draft and notes contract; confirmed the current checkout has no `.agents/dsh-spec-agent-notes/` inventory and is clean. No project files were changed.
-- **Pending work:** Inspect the target branch’s complete notes inventory, identify any existing owner, and retain a complete proposed Agent Note unit in the target branch.
-- **Next safe step:** Make the target-branch inventory inspectable within the project. Then complete the draft as a valid `proposed/` note with the missing rationale, alternatives, acceptance criteria, risks, and correct feature-or-bug-fix classification. Merge that complete unit into the target branch before implementation starts.
-
-The skill is explicit: when target-branch proposal inventory cannot be inspected, implementation must not proceed from branch-local material.
+Handoff summary: inventory inspection and tracker access remain blocked; skill/contract and draft review are complete; proposal retention, owner/supersession classification, tracker linkage, and implementation remain pending. No project files were changed.

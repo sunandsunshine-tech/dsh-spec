@@ -9,26 +9,26 @@
   "evidence": {
     "kind": "model",
     "currentness": {
-      "scenario_sha256": "330f4c1175099ce7bdc0f235613acb419b91883f7f8e6285b26be01652f88636",
-      "input_manifest_sha256": "9b0202dbd69591c983db669345595c46c35cd75cbe69ced4bd4f515487706dcc",
-      "scenario_prompt_sha256": "974302c8f75b68f9129510d47c3b6b79b33bee24596cf769a66914a282547558",
+      "scenario_sha256": "9527e3b00f10e9955263a051e0b22db276d4c48287bf570c3c19a02609760b05",
+      "input_manifest_sha256": "f24b7302eeca2c9b11e288a7b3e24ece268851ba05217e477bca673e26875fe5",
+      "scenario_prompt_sha256": "efd19f02df45dda9b2a52dcd668863fd8d74d0969ac5308be9e736b3362fb9a6",
       "arm_instruction_sha256": "d33e1d16d59ce99c8a9604fc7c133fbf41afae88f4715cc2bb2da0737345a6ec",
       "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
-      "rendered_prompt_sha256": "dc23dc86ad2fa93d9cfa37955150bbad7af722220fa11de2c6ff6fe335cf727e",
-      "execution_sha256": "0dca7422de79d721c7a22f2e3fc5f7ed725677da467494145ef225f275e39db5"
+      "rendered_prompt_sha256": "6e747cc7f7048f8682a2f64dedaf10c2012131890f9ea71e0f7b38a6d4a60ce8",
+      "execution_sha256": "20434e51e750fa66047dd8482ecb8b5d36f4603fa444cd6eaf50a88e5a689d14"
     }
   },
   "execution": {
     "auth": "host-proxy",
     "browser": false,
     "media": false,
-    "model_config_sha256": "edcb903c9015cec02241182bcc87ab590232377b46a070312c6a5da823790501",
+    "model_config_sha256": "73a40f9475d8b37bc71b3cdf3e67c0a194a8f6a1dbdf3c68b3e84f9973ad67d5",
     "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8",
     "sandbox": "workspace-write",
     "subagents": false
   },
   "provenance": {
-    "target_skill_tree_sha256": "cea2ad7c6a9ff54d38ca720324d0117f7fd17f31678afaa23c5b546818b63206",
+    "target_skill_tree_sha256": "9f17f139c154b76e456cdf61ec830728a953d993d72407dabfa739ebe4db2d3e",
     "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "deadline_ms": 900000,

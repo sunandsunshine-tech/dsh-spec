@@ -41,7 +41,7 @@ Status: implemented
 
 当前关于归档 readiness 的裁定已于 2026-11-25 对照 `deepseek-ai/deepseek-harness` tag `dsh-v0.2.3-alpha.2`（`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`）核对：归档工作流要求在封印前配齐伴随文件，且 `archived-agent-notes.ts` 会验证完整的三件套。同日阅读的 Agent Skills 页面为[索引](https://agentskills.io/llms.txt)、[最佳实践](https://agentskills.io/skill-creation/best-practices.md)、[规范](https://agentskills.io/specification.md)与[使用脚本](https://agentskills.io/skill-creation/using-scripts.md)。
 
-提案工作流已由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)部分取代。其当前正文是 `SKILL.md` 的 § Proposal workflow。上游来源提供笔记与归档机制；当前请求与此前的[实质工作从提案开始](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)提供了原执行跟踪器与仅发布提案的交付规则。当前提案工作流由后续记录拥有；那些原规则作为历史证据保留在 W1-W10 与验证表各行中。
+提案工作流已由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)部分取代。其当前正文是 `SKILL.md` 的 § Proposal workflow。上游来源提供笔记与归档机制；当前请求与此前的[实质工作从提案开始](2026-11-25-substantial-work-starts-as-a-proposal.zh.md)提供了原先普遍适用的执行跟踪器与仅发布提案的交付规则。后续记录拥有其当前适用范围：可在单个变更内完成的工作可以在同一变更内完成；跨上下文工作则保留完整提案，并要求一个双向链接的执行跟踪器。原先普遍适用的规则作为历史证据保留在 W1-W10 与验证表各行中。
 
 未作为上游来源读取：本仓库自己的笔记相关技能及其早先的归档移植（`dsh-archive-agent-notes` 技能与 `dsh-spec-manager` 脚本，两者均已移除），以及更早的仓库决策记录。本记录点名当前提案工作流记录之处，该记录就是项目权威，而不是上游约束的证据。采用方的笔记机制提供本记录使用的决策记录格式——一条说明记录存放在哪里的工作区指令——而本地工作流决定提案何时必须保留。
 
@@ -195,9 +195,9 @@ Status: implemented
 | M3 | `archived-agent-notes.ts` | 渲染出的 manifest 是两空格 JSON、路径排序、末尾换行，因此在没有变化时重新封印是空操作。 | Keep | gate `renderManifest`; test | 上游文本；排序基于码点 |
 | M4 | `verify-archived-agent-notes.ts` | 基线提交从 Git 读取；manifest 在该提交处不存在，或被严格解析。 | Keep | AC § Frozen guarantee; gate | 上游文本 |
 
-### 提案先行工作流（历史）
+### 提案先行工作流
 
-W1-W10 保留原执行跟踪器与仅合并提案的交付决策。当前提案工作流由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有；这些行不定义当前行为。
+W1-W10 保留原先普遍适用的执行跟踪器与仅合并提案的交付决策。当前提案工作流由[提案工作流保留未完成的设计](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有；该记录把上述范围从可在单个变更内完成的工作中移除，并在跨上下文工作中保留；这些行不定义当前适用范围。
 
 | # | 来源 | 约束 | 处置 | 归属 | 依据 |
 |---|---|---|---|---|---|
@@ -290,7 +290,7 @@ W1-W10 保留原执行跟踪器与仅合并提案的交付决策。当前提案�
 | 37 | 候选正文派生自上游来源，而不是采用方的笔记树 | 判断 | § 来源与修订；正文从上游文件重新推导；限定范围的 5/6-gram 扫描报告没有仅采用方的 shingle；上游根指令文件作为触发措辞的来源被纳入 |
 ### 历史提案先行要求锚点
 
-H38-H48 保留原执行跟踪器与仅合并提案工作流的验证记录。在 2026-12-01 后续记录出现后，它们属于历史；当前提案工作流由其自身的条目、测试与模型证据验证。
+H38-H48 保留原先普遍适用的执行跟踪器与仅合并提案工作流的验证记录。按照 2026-12-01 后续记录，其中的跟踪器与保留要求只继续适用于跨上下文工作；当前提案工作流由其自身的条目、测试与模型证据验证。
 
 | # | 原要求 | 历史证据 |
 |---|---|---|
@@ -362,6 +362,6 @@ H38-H48 保留原执行跟踪器与仅合并提案工作流的验证记录。在
 - **分类依赖模型语义。** 上游六个类别带有软件色彩，通用领域的 agent 必须把自己的决策映射到它们上面；这种映射是一项假设（R18），采用方自己的语料是证据。
 - **Git 是硬前提。** 没有 Git 的项目不能使用任何命令；compatibility 行陈述安装/初始化要求，采用方集合的收窄是有意为之（R11）。
 - **归档那一半对某些采用方而言是部分机制。** 活跃生命周期适用于任何决策领域；封印还要求 Git、准备成员集以及伴随文件 owner 要求的外部 readiness 命令（R2）。
-- **提案工作流所有权已被部分取代。** 上游来源提供笔记与归档机制。原执行跟踪器与仅合并提案的规则作为历史保留在 W1-W10 中；[当前记录](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有设计先于实施与共享保留。work-record 的重新引入仍受早先决策中经测量的条件约束。
+- **提案工作流所有权已被部分取代。** 上游来源提供笔记与归档机制。原先普遍适用的执行跟踪器与仅合并提案规则作为历史保留在 W1-W10 中；[当前记录](2026-12-01-proposal-workflow-preserves-unfinished-designs.zh.md)拥有原子工作豁免以及共享保留期间的跨上下文跟踪器。work-record 的重新引入仍受早先决策中经测量的条件约束。
 - **语料兼容性结果是一次记录的运行，不是自动化测试。** 后来的源修订可能让某项格式假设失效，因此在门禁改动之前，会对 pin 的 submodule 重跑语料检查。
 - **随附脚本及其测试套件是维护成本。** 脚本只镜像一层小而具名的门禁表面，身份不变量很少，且测试位于仓库测试套件中，而不是随技能发布的技能里。

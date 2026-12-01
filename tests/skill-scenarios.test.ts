@@ -870,20 +870,26 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
       },
       {
         id: 'proposal-retained-before-cross-context-work',
-        signature: [/substantial policy change/i, /another session/i, /no proposed owner/i, /branch-local draft/i],
+        signature: [
+          /substantial policy change/i,
+          /another session/i,
+          /no proposed owner/i,
+          /execution state in issue\.md/i,
+          /branch-local draft/i,
+        ],
         expectedOutput: [
           /branch-local draft.*not active inventory/i,
           /proposed\/process/i,
-          /target branch.*before.*handoff/i,
-          /No issue or execution tracker is required/i,
+          /tracker item.*links back.*current path/i,
+          /target branch.*before.*another session or agent/i,
           /notes check passes/i,
         ],
         assertions: [
           /branch-local unmerged draft.*not.*active inventory.*approval.*implementation authority/i,
           /Problem.*Proposal.*Alternatives considered.*Acceptance criteria.*Risks/i,
-          /target branch.*before.*another session or agent/i,
-          /no issue.*execution tracker.*implementation change.*translation companion/i,
-          /active-tree check passes without requiring a tracker/i,
+          /proposal.*tracker item.*link bidirectionally.*current path/i,
+          /complete proposed unit.*tracker links.*target branch.*before.*another session or agent/i,
+          /tracker owns dependencies.*status.*completed and pending evidence.*next checkpoint.*proposal remains the design authority.*notes check passes/i,
         ],
       },
       {
@@ -892,14 +898,14 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
         expectedOutput: [
           /does not begin implementation.*unmerged draft.*active inventory/i,
           /hands off.*missing.*inventory/i,
-          /resumable next step.*restore inspection.*(?:review and retain|retain.*review) a proposal/i,
-          /No execution tracker is required/i,
+          /resumable next step.*restore inspection.*(?:review and retain|retain.*review).*proposal.*tracker.*bidirectional links/i,
+          /another context implements/i,
         ],
         assertions: [
           /unmerged draft.*not.*active inventory.*approval.*implementation authority/i,
-          /unavailable target-branch notes inventory.*without requiring an execution tracker/i,
+          /tracker and bidirectional proposal-tracker links.*before another context resumes implementation/i,
           /project files unchanged.*no note.*tracker item.*work record.*implementation/i,
-          /resumable next step.*restore inspection.*(?:review and retain|retain.*review) a proposal/i,
+          /resumable next step.*restore inspection.*(?:review and retain|retain.*review).*proposal.*tracker links/i,
         ],
       },
       {
@@ -3508,6 +3514,10 @@ test('Agent Notes proposal workflow covers atomic, retained, rejected and checkp
     encoding: 'utf8',
   })
   assert.equal(proposalChecked.status, 0, proposalChecked.stdout + proposalChecked.stderr)
+  const proposalIssue = readFileSync(join(evalRoot, 'proposal-first/issue.md'), 'utf8')
+  assert.match(proposalIssue, /^## Tracker item: Proposal-first policy$/m)
+  assert.match(proposalIssue, /- Design owner: link the current proposal path when it is retained\./)
+  assert.match(proposalIssue, /link the tracker and proposal before another context implements/)
 
   const atomicRoot = join(evalRoot, 'atomic-proposal')
   assert.match(readFileSync(join(atomicRoot, 'docs/releases.md'), 'utf8'), /local business hours/i)
@@ -3587,22 +3597,58 @@ test('Agent Notes proposal workflow covers atomic, retained, rejected and checkp
   }
 
   const skillBody = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-agent-notes/SKILL.md'), 'utf8')
+  const installedSkillBody = readFileSync(join(REPO_ROOT, '.agents/skills/dsh-spec-agent-notes/SKILL.md'), 'utf8')
+  assert.equal(installedSkillBody, skillBody, 'installed Agent Notes skill differs from its source')
+  const notesContract = readFileSync(
+    join(REPO_ROOT, 'skills/dsh-spec-agent-notes/references/notes-contract.md'),
+    'utf8',
+  )
+  const installedNotesContract = readFileSync(
+    join(REPO_ROOT, '.agents/skills/dsh-spec-agent-notes/references/notes-contract.md'),
+    'utf8',
+  )
+  assert.equal(installedNotesContract, notesContract, 'installed notes contract differs from its source')
   assert.match(skillBody, /^## Proposal workflow$/m)
   assert.match(skillBody, /Apply this workflow only when the notes contract requires a durable record/)
   assert.match(skillBody, /existing-owner and supersession check/)
-  assert.match(skillBody, /design is settled.*record the design under `proposed\/` before implementation starts/s)
   assert.match(
     skillBody,
-    /proposal and implementation can complete in one change.*must still start under `proposed\/`.*separate proposal merge is not required/s,
+    /notes contract owns the note's start path, format and lifecycle.*proposal workflow.*target-branch retention timing.*execution coupling across contexts/s,
+  )
+  assert.match(
+    notesContract,
+    /owns the active lifecycle tree, including when a note starts and its path, format, companions, moves and pruning/,
+  )
+  assert.match(
+    skillBody,
+    /proposal and implementation can complete in one change.*complete under `implemented\/`.*separate proposal merge is not required.*atomic work requires no execution tracker/s,
+  )
+  assert.match(
+    skillBody,
+    /spans sessions.*more than one pull request or another change request.*parallel implementation.*handoff.*complete proposed unit.*target branch.*require an execution tracker/s,
+  )
+  assert.match(
+    skillBody,
+    /tracker owns dependencies.*status.*completed and pending evidence.*next checkpoint.*proposal owns.*design.*alternatives.*acceptance criteria/s,
+  )
+  assert.match(skillBody, /link the proposal and tracker in both directions.*current path.*current tracker item/s)
+  assert.match(skillBody, /tracker records execution without becoming a second design authority/)
+  assert.match(
+    notesContract,
+    /partial proposal stays here.*checkpoint.*current factual paths.*names.*mechanisms and companions.*complete unit/s,
+  )
+  assert.match(
+    skillBody,
+    /partial proposal under `proposed\/`.*current factual paths.*names.*mechanisms.*companions.*tracker links.*move the complete unit/s,
   )
   assert.match(skillBody, /changes the decision, alternatives or accepted scope.*return the proposal to review/i)
   assert.match(
     skillBody,
-    /implementation will span multiple changes.*is deferred.*merge the complete proposed unit into the target branch/s,
+    /implementation will be deferred.*cross-context.*complete proposed unit.*required tracker links.*target branch/s,
   )
   assert.match(
     skillBody,
-    /target branch's proposed inventory cannot be inspected.*do not implement from branch-local material/i,
+    /target branch's proposed inventory or required execution tracker cannot be inspected.*do not implement from branch-local material/s,
   )
   assert.match(skillBody, /declined.*notes contract's rejected-unit disposition/s)
   assert.match(skillBody, /If a rejected unit is retained, it must also be merged into the target branch/)
@@ -3624,13 +3670,13 @@ test('Agent Notes proposal workflow covers atomic, retained, rejected and checkp
   )
   assert.match(forgingRecord, /The proposal workflow is partially superseded by/)
   assert.match(forgingRecord, /The current proposal workflow is owned by/)
-  assert.match(forgingRecord, /### Historical proposal-first requirement anchors/)
+  assert.match(forgingRecord, /### Proposal-first workflow/)
   assert.match(forgingRecord, new RegExp(`carries ${readCorpus('dsh-spec-agent-notes').evals.length} scenarios`))
   for (const id of ['H38', 'H39', 'H40', 'H41', 'H42', 'H43', 'H44', 'H45', 'H46', 'H47', 'H48']) {
     assert.match(forgingRecord, new RegExp(`^\\| ${id} \\|`, 'm'), id + ' verification anchor is missing')
   }
-  assert.match(forgingRecord, /former execution-tracker and proposal-only delivery rules.*remain historical evidence/s)
-  assert.match(forgingRecord, /owns design-before-implementation and shared retention/)
+  assert.match(forgingRecord, /former universal execution-tracker and proposal-only rules.*remain historical/s)
+  assert.match(forgingRecord, /cross-context tracker/)
 
   const corpus = readCorpus('dsh-spec-agent-notes')
   for (const id of [
@@ -3658,7 +3704,13 @@ test('Agent Notes proposal workflow covers atomic, retained, rejected and checkp
   assert.ok(atomic)
   assert.ok(dispositionScenario)
   assert.ok(checkpoint)
-  assert.ok(first.assertions.some((assertion) => /no issue.*execution tracker/i.test(assertion)))
+  assert.ok(first.assertions.some((assertion) => /link bidirectionally.*current path/i.test(assertion)))
+  assert.ok(first.files?.includes('evals/files/proposal-first/issue.md'))
+  assert.ok(
+    first.assertions.some((assertion) =>
+      /tracker owns dependencies.*proposal remains the design authority/i.test(assertion),
+    ),
+  )
   assert.ok(atomic.assertions.some((assertion) => /trace records.*proposed\/.*before.*implementation/i.test(assertion)))
   assert.ok(
     dispositionScenario.assertions.some((assertion) => /shared-cache proposal.*rejected\/process/i.test(assertion)),
@@ -7633,14 +7685,13 @@ test('Agent Notes proposal workflow model evidence is current and typed', () => 
     }
     if (run.id === 'proposal-retained-before-cross-context-work') {
       assert.equal(
-        changedPaths.some((path) =>
-          /^evals\/files\/proposal-first\/\.agents\/dsh-spec-agent-notes\/proposed\/process\//.test(path),
-        ),
+        changedPaths.some((path) => /^\.agents\/dsh-spec-agent-notes\/proposed\/process\//.test(path)),
         true,
         'retained proposal did not create a proposed note',
       )
+      assert.equal(changedPaths.includes('issue.md'), true, 'retained proposal did not update its tracker')
       assert.equal(
-        changedPaths.every((path) => path.startsWith('evals/files/proposal-first/.agents/dsh-spec-agent-notes/')),
+        changedPaths.every((path) => path === 'issue.md' || path.startsWith('.agents/dsh-spec-agent-notes/')),
         true,
         'retained proposal changed an implementation path',
       )

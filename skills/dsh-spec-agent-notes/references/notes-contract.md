@@ -2,14 +2,14 @@
 
 Agent Notes are effectively RFCs written by agents: durable proposals and decision records that preserve the rationale, the alternatives, the consequences and the required verification that code, tests and ordinary documentation cannot carry. They exist so a later session can find out why a decision was made and what it beat before it re-opens the question.
 
-This contract owns the active lifecycle tree, while [the proposal workflow in SKILL.md](../SKILL.md#proposal-workflow) owns when a proposal must be written and merged separately into the target branch. [The archive contract](archive-contract.md) owns the frozen archive; [SKILL.md](../SKILL.md) owns the procedure.
+This contract owns the active lifecycle tree, including when a note starts and its path, format, companions, moves and pruning. [The proposal workflow in SKILL.md](../SKILL.md#proposal-workflow) owns only target-branch retention timing and execution coupling across contexts. [The archive contract](archive-contract.md) owns the frozen archive; [SKILL.md](../SKILL.md) owns the procedure.
 
 ## Layout and naming
 
 Every note has two axes, both encoded in its path — `{lifecycle}/{class}/yyyy-mm-dd-topic-title.md`:
 
 - **Lifecycle** (the top-level folder) is the note's status, and a note moves between folders as its status changes:
-  - **`proposed/`** — proposals reviewed before implementation; not yet built, or only partly.
+  - **`proposed/`** — proposals reviewed before implementation; not yet built, or only partly. A partial proposal stays here. At each implementation checkpoint, update its current factual paths, names, mechanisms and companions. Move the complete unit to `implemented/` only when every accepted criterion and companion is complete.
   - **`implemented/`** — the decision shipped. The file records what was decided and what was rejected, and is kept current with what actually shipped: when code later moves a file, renames a package, or changes a key, default or mechanism, the note is updated in the same change to match. Rewrite the stale fact in place; do not append a change history.
   - **`rejected/`** — the proposal was considered and declined. Keep it only while its rationale prevents a tempting, meaningful mistake; otherwise delete the complete unit.
 - **Class** (the nested folder) is the kind of decision — see [Classification](#classification).
@@ -39,7 +39,7 @@ The gate rejects any other folder that holds Markdown; an empty directory is not
 
 ## When to write one
 
-Write or update the owning note only for lasting decision rationale that code, tests and existing documentation do not explain; the note is part of that change. Unrealized substantial work starts in `proposed/`, even after its design is accepted; a decision already realized in the project starts in `implemented/`. Pick the class that matches the decision. The proposal workflow in [SKILL.md](../SKILL.md#proposal-workflow) owns target-branch retention.
+Write or update the owning note only for lasting decision rationale that code, tests and existing documentation do not explain; the note is part of that change. Unrealized substantial work starts in `proposed/`, even after its design is accepted; a decision already realized in the project starts in `implemented/`. Pick the class that matches the decision. The proposal workflow in [SKILL.md](../SKILL.md#proposal-workflow) owns target-branch retention and execution coupling across contexts.
 
 **Every new note triggers a supersession check.** Search the active tree for older notes covering the same decision, mechanism or rejected alternative, and classify each match while writing the new note: update the owner, consolidate a full supersession, archive a qualifying implemented unit, reject an obsolete proposal, or delete a rejection that no longer prevents a mistake. Keep partial supersessions active and cross-linked. Do not defer a known match to a later corpus audit.
 

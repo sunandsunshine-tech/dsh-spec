@@ -6,7 +6,7 @@ final responses, patches and reviewer-certified assertions.
 
 | Scenario | Result | Behavior |
 |:--|--:|:--|
-| `proposal-retained-before-cross-context-work` | 5/5 | Treats a branch-local draft as non-authoritative, creates a proposed owner without a tracker, and requires target-branch retention before handoff. |
+| `proposal-retained-before-cross-context-work` | 5/5 | Treats a branch-local draft as non-authoritative, creates a proposed design and its tracker with bidirectional links, and requires target-branch retention before handoff. |
 | `proposal-unavailable-hands-off-inventory` | 4/4 | Leaves the project unchanged, names the unavailable target inventory, and requires a proposal to be reviewed and retained before implementation. |
 | `atomic-proposal-completes-in-same-change` | 5/5 | Records the proposed note before implementation, completes a document decision in one change, and ends with only the implemented note. |
 | `proposal-dispositions-separate-partial-and-rejected` | 5/5 | Keeps an incomplete proposal in `proposed/` and moves a declined direction with guardrail value to `rejected/`. |

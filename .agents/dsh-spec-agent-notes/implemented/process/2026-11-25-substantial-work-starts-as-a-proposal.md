@@ -14,7 +14,7 @@ Substantial future work starts as a proposed Agent Note that owns the problem, d
 
 No separate work-record artifact exists, and no duplicate standing-instruction asset restates this workflow. The existing decision to [drop the work record](2026-09-18-drop-the-work-record.md) continues to own that constraint and its measured reintroduction condition; the successor owns current retention and lifecycle timing.
 
-The successor record partially supersedes this record's mandatory execution tracker, bidirectional tracker links, proposal-only merge and detailed checkpoint ownership. This record remains the historical owner of design-before-implementation and the rule that branch-local drafts are not shared guidance.
+The successor record partially supersedes this record's mandatory execution tracker and proposal-only merge for every substantial change, together with its detailed checkpoint ownership. Execution trackers and bidirectional links remain required when work is cross-context. This record remains the historical owner of design-before-implementation and the rule that branch-local drafts are not shared guidance.
 
 Tracking: #133, #223.
 
@@ -31,4 +31,4 @@ Tracking: #133, #223.
 - A settled design is durable before implementation, so alternatives and acceptance criteria do not survive only in conversation.
 - A proposal enters shared inventory before another context depends on it. Branch-local drafts cannot make implementation depend on which session happens to see them.
 - The successor workflow determines when a proposal needs separate retention; the notes contract determines when the complete unit moves and how a rejected unit is pruned.
-- Forced proposal-only delivery and tracker maintenance are no longer universal costs. Cross-context work still pays the retention step because later consumers need to discover it.
+- Forced proposal-only delivery and tracker maintenance are no longer universal costs. Cross-context work still pays the retention and tracker-link costs because later consumers need to discover the design and the execution state.
