@@ -16,6 +16,20 @@ Commit subjects use the same shape and describe the resulting change rather than
 
 Draft intermediate pushes use `[skip ci]` in the commit message unless remote CI on that exact head is currently needed as evidence. A skipped head has no complete remote-check evidence. Before marking the pull request ready, push a new head without `[skip ci]` and wait for full CI to succeed on that exact commit. Do not use skip to bypass known failures, CI configuration changes, or integration boundaries.
 
+## Squash merge messages
+
+GitHub's default squash-message construction can put a blank line before `Signed-off-by:`, which leaves earlier `Assisted-by:` lines outside the final trailer block. The landed commit then fails the post-squash DCO gate even though its pull-request head passed.
+
+Supply the final subject and body explicitly:
+
+```sh
+gh pr merge <pr> --squash \
+  --subject '<type(scope): summary> (#<pr>)' \
+  --body-file <body-file>
+```
+
+The subject contains the one canonical space-prefixed pull-request suffix. The body ends with an uninterrupted trailer block containing every `Assisted-by:` and `Signed-off-by:` line. The checks run on `main` validate that landed commit with `node scripts/verify-dco.ts --mode=squash-commit`.
+
 ## Gates to run
 
 Each command below runs from the repository root and prints what it checked.
