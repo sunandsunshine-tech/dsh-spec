@@ -1,0 +1,19 @@
+# Pairing consistency record for 2026-12-01-goal-guidance-has-one-skill-owner.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-goal-guidance-has-one-skill-owner.md --target <lang>
+/agent-note-goal-guidance-has-one-skill-owner:
+  en: 1f951cd85fb6e340
+  zh: 7f396e9596be6770
+/agent-note-goal-guidance-has-one-skill-owner/problem:
+  en: 140a6d3e2f7f0847
+  zh: 5e667cf1f45498e5
+/agent-note-goal-guidance-has-one-skill-owner/decision:
+  en: 677b6d0063ce04d5
+  zh: 05e343b43669d688
+/agent-note-goal-guidance-has-one-skill-owner/alternatives-considered:
+  en: 0716e3c2a68430e2
+  zh: e0ebf5d8832637cd
+/agent-note-goal-guidance-has-one-skill-owner/consequences:
+  en: 357826f4f8ff0cc4
+  zh: b58acfe07fa2a05f
