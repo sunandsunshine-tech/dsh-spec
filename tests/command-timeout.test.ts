@@ -161,6 +161,32 @@ test('synchronous command timeouts use the same identity and complete teardown',
   assertTreeGone(root)
 })
 
+test('a completed synchronous timeout does not resend signals from the parent', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the assertion observes POSIX process-group signals')
+    return
+  }
+  const root = temporaryRoot(t)
+  const actualKill = process.kill.bind(process)
+  const terminationSignals: Array<[number, NodeJS.Signals]> = []
+  process.kill = (pid, signal) => {
+    if (signal === 'SIGTERM' || signal === 'SIGKILL') terminationSignals.push([pid, signal])
+    return actualKill(pid, signal)
+  }
+  let caught: unknown
+  try {
+    runCommandSync(commandOptions(root))
+  } catch (error) {
+    caught = error
+  } finally {
+    process.kill = actualKill
+  }
+
+  assert.ok(caught instanceof CommandTimeoutError, caught instanceof Error ? caught.stack : String(caught))
+  assert.deepEqual(terminationSignals, [], 'the parent signaled the supervisor-owned process group after cleanup')
+  assertTreeGone(root)
+})
+
 test('spawn failures reject in async and synchronous calls instead of waiting for exit', (t) => {
   const root = temporaryRoot(t)
   const options = {
@@ -271,6 +297,49 @@ test('synchronous process-tree cleanup failures cross the supervisor with their 
   assert.equal(caught.boundary, 'command-cleanup-sync-test')
   assert.equal((caught.cause as NodeJS.ErrnoException).code, 'EACCES')
   assertTreeGone(root)
+})
+
+test('synchronous timeout cleanup failures retain the control root and nested causes', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the injected signal denial uses POSIX process groups')
+    return
+  }
+  const workspace = temporaryRoot(t)
+  const controlRoot = mkdtempSync(join(workspace, 'control-'))
+  const previousTmpdir = process.env.TMPDIR
+  const previousNodeOptions = process.env.NODE_OPTIONS
+  const previousDenial = process.env.DSH_TEST_DENY_COMMAND_CLEANUP
+  const preload = join(REPO_ROOT, 'tests/helpers/deny-command-cleanup.cjs')
+  process.env.TMPDIR = controlRoot
+  process.env.NODE_OPTIONS = `${previousNodeOptions === undefined ? '' : previousNodeOptions + ' '}--require=${preload}`
+  process.env.DSH_TEST_DENY_COMMAND_CLEANUP = '1'
+  const restoreKill = denyCommandCleanup()
+  let caught: unknown
+  try {
+    runCommandSync({ ...commandOptions(workspace, 100), graceMs: 50, killWaitMs: 50 })
+  } catch (error) {
+    caught = error
+  } finally {
+    restoreKill()
+    if (previousTmpdir === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previousTmpdir
+    if (previousNodeOptions === undefined) delete process.env.NODE_OPTIONS
+    else process.env.NODE_OPTIONS = previousNodeOptions
+    if (previousDenial === undefined) delete process.env.DSH_TEST_DENY_COMMAND_CLEANUP
+    else process.env.DSH_TEST_DENY_COMMAND_CLEANUP = previousDenial
+  }
+
+  assert.ok(caught instanceof CommandTimeoutError, caught instanceof Error ? caught.stack : String(caught))
+  assert.equal(caught.code, ERR_COMMAND_TIMEOUT)
+  assert.ok(caught.cause instanceof AggregateError)
+  assert.match(caught.cause.message, /retained /)
+  assert.equal((caught.cause.errors[0] as NodeJS.ErrnoException).code, 'ETIMEDOUT')
+  assert.equal(((caught.cause.errors[0] as Error).cause as NodeJS.ErrnoException).code, 'EACCES')
+  assert.equal((caught.cause.errors[1] as NodeJS.ErrnoException).code, 'EACCES')
+  assert.equal(readdirSync(controlRoot).length, 1, 'the failed cleanup should retain its control root')
+
+  await reapRecordedTree(workspace)
+  assertTreeGone(workspace)
 })
 
 test('the test script helper throws instead of returning a success-shaped timeout', async (t) => {

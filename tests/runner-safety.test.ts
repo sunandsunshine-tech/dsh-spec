@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import http from 'node:http'
@@ -195,6 +195,10 @@ test('zero-exit rollout and subagent failures remain runner failures', () => {
   assert.deepEqual(safety.modelRuntimeFailure('', structuredFailure), {
     kind: 'subagent tool',
     detail: 'failed wait tool call',
+  })
+  assert.deepEqual(safety.modelRuntimeFailure('', JSON.stringify({ type: 'error', message: 'provider unavailable' })), {
+    kind: 'structured trace',
+    detail: 'trace event error: provider unavailable',
   })
   assert.equal(safety.modelRuntimeFailure('2026-11-27T04:57:02Z WARN codex_core: ordinary warning'), undefined)
   assert.throws(() => safety.modelRuntimeFailure(null as unknown as string), /stderr must be a string/)
@@ -577,6 +581,63 @@ test('trigger runner rejects scenario mode, comparison options and writable work
     assert.notEqual(mismatched.status, 0)
     assert.match(String(mismatched.stderr), /query id must match expected parallel-port-collision/)
     assert.equal(existsSync(neverRun.marker), false, 'a rejected invocation started the Codex executable')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the model runner bounds a hung synchronous executable probe', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the fake executable uses a POSIX shebang')
+    return
+  }
+  const repository = dirname(import.meta.dirname)
+  const root = mkdtempSync(join(tmpdir(), 'runner-which-timeout-'))
+  const evidence = createEvidenceRoot(t, 'runner-which-timeout')
+  const output = join(evidence, 'dsh-spec-error-handling', 'hung-which')
+  try {
+    const { codexHome, bin } = createFakeCodexHarness(root)
+    const codex = join(bin, 'codex')
+    writeFakeCodex(codex, ['process.exit(91)'])
+    const script = join(bin, 'hung-which.mjs')
+    writeFileSync(script, 'setInterval(() => {}, 1000)\n')
+    const which = join(bin, 'which')
+    writeFileSync(which, `#!/bin/sh\nexec '${process.execPath}' '${script}'\n`)
+    chmodSync(which, 0o755)
+
+    const started = Date.now()
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(repository, 'tests/skill-evals/run-model-eval.mjs'),
+        '--skill',
+        'dsh-spec-error-handling',
+        '--scenario',
+        'outcome-classification-and-extensible-codes',
+        '--output',
+        output,
+        '--sandbox',
+        'workspace-write',
+        '--deadline-ms',
+        '30000',
+      ],
+      {
+        cwd: repository,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          CODEX_BIN: codex,
+          CODEX_HOME: codexHome,
+          PATH: [bin, process.env.PATH].filter(Boolean).join(delimiter),
+        },
+        maxBuffer: 8 * 1024 * 1024,
+        timeout: 10_000,
+      },
+    )
+
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr ?? '', /ETIMEDOUT/)
+    assert.ok(Date.now() - started < 8_000, 'the synchronous executable probe exceeded its inner budget')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

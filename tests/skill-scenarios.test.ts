@@ -7118,6 +7118,14 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
         item.skill + '/' + item.run + ' capability profile differs',
       )
     }
+    if (current && item.skill === 'dsh-spec-record-browser-gif' && item.evidenceRoot === issue230EvidenceRoot) {
+      assertCurrentSkillFiles(root, [
+        'skills/dsh-spec-record-browser-gif/SKILL.md',
+        'skills/dsh-spec-record-browser-gif/THIRD_PARTY_NOTICES',
+        'skills/dsh-spec-record-browser-gif/references/publication.md',
+        'skills/dsh-spec-record-browser-gif/scripts/encode-browser-gif.mjs',
+      ])
+    }
     if (current && renamedEvidence && item.historicalSkillRevision !== true) {
       assert.equal(
         item.skill,

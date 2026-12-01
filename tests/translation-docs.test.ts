@@ -16,6 +16,7 @@ import { makeFixture, REPO_ROOT } from './helpers/fixtures.ts'
 import { skillBundlePath } from './helpers/bundles.ts'
 import type { Fixture } from './helpers/fixtures.ts'
 import { FUNCTIONAL_TEST_TIMEOUT_MS } from './helpers/cli.ts'
+import { waitForProcessGone } from './helpers/capture-browser-fixture.ts'
 import { bindTarget } from '../package/dsh-spec-translate-docs/signature.ts'
 import type { PairCorpus } from '../package/dsh-spec-translate-docs/corpus.ts'
 import { buildCorpus, discoverPairs, pairLanguages } from '../package/dsh-spec-translate-docs/corpus.ts'
@@ -137,9 +138,10 @@ test('the translation Git budget stays below the owning test wait', () => {
   assert.ok(TRANSLATION_GIT_TIMEOUT_MS < FUNCTIONAL_TEST_TIMEOUT_MS)
 })
 
-test('a hung Git command stops a brief inside the translation budget', () => {
+test('a hung Git command stops a brief inside the translation budget', async () => {
   const fixture = makeFixture()
   const gitDirectory = mkdtempSync(join(tmpdir(), 'translation-delayed-git-'))
+  const recordedPids: number[] = []
   try {
     pair(fixture, 'docs/foo.md', 'English', 'Guide', 'Intro.', [zh()])
     terminology(fixture, '')
@@ -147,8 +149,21 @@ test('a hung Git command stops a brief inside the translation budget', () => {
     fixture.commit('pair')
     fixture.write('docs/foo.md', fixture.read('docs/foo.md').replace('Intro.', 'Intro changed.'))
 
+    const mainPidFile = join(gitDirectory, 'main.pid')
+    const descendantPidFile = join(gitDirectory, 'descendant.pid')
     const script = join(gitDirectory, 'delayed-git.mjs')
-    writeFileSync(script, 'setInterval(() => {}, 1000)\n')
+    writeFileSync(
+      script,
+      [
+        "import { spawn } from 'node:child_process'",
+        "import { writeFileSync } from 'node:fs'",
+        `writeFileSync(${JSON.stringify(mainPidFile)}, String(process.pid))`,
+        `const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })`,
+        `writeFileSync(${JSON.stringify(descendantPidFile)}, String(child.pid))`,
+        'setInterval(() => {}, 1000)',
+        '',
+      ].join('\n'),
+    )
     const delayedGit = join(gitDirectory, process.platform === 'win32' ? 'git.cmd' : 'git')
     writeFileSync(
       delayedGit,
@@ -169,11 +184,93 @@ test('a hung Git command stops a brief inside the translation budget', () => {
 
     assert.equal(brief.status, 1, brief.output)
     assert.equal(brief.stdout, '')
-    assert.match(brief.stderr, /ETIMEDOUT/)
+    assert.match(brief.stderr, /"code":"ERR_COMMAND_TIMEOUT"/)
+    assert.match(brief.stderr, /"code":"ETIMEDOUT"/)
     assert.ok(Date.now() - started < FUNCTIONAL_TEST_TIMEOUT_MS)
+    for (const path of [mainPidFile, descendantPidFile]) {
+      assert.equal(existsSync(path), true, `${path} was not recorded`)
+      recordedPids.push(Number(readFileSync(path, 'utf8')))
+    }
+    for (const pid of recordedPids) {
+      assert.equal(await waitForProcessGone(pid, 1_000), true, `translation Git process ${pid} survived cleanup`)
+    }
   } finally {
+    for (const pid of recordedPids) {
+      try {
+        process.kill(-pid, 'SIGKILL')
+      } catch {
+        // The observed process may already have exited.
+      }
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // The observed process may already have exited.
+      }
+      await waitForProcessGone(pid, 1_000)
+    }
     fixture.dispose()
     rmSync(gitDirectory, { recursive: true, force: true })
+  }
+})
+
+test('translation Git operations disable external-diff descendants', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the external-diff helper uses a POSIX shell')
+    return
+  }
+  const fixture = makeFixture()
+  const helperRoot = mkdtempSync(join(tmpdir(), 'translation-external-diff-'))
+  const pidFile = join(helperRoot, 'descendant.pid')
+  const externalDiff = join(helperRoot, 'external-diff')
+  const descendantPids: number[] = []
+  try {
+    pair(fixture, 'docs/foo.md', 'English', 'Guide', 'Intro.', [zh()])
+    terminology(fixture, '')
+    assert.equal(writeRecord(fixture, 'docs/foo.md').status, 0)
+    fixture.commit('pair')
+    fixture.write('docs/foo.md', fixture.read('docs/foo.md').replace('Intro.', 'Intro changed.'))
+    writeFileSync(
+      externalDiff,
+      [
+        '#!/bin/sh',
+        `"${process.execPath}" -e 'setInterval(() => {}, 1000)' >/dev/null 2>&1 &`,
+        `printf '%s\\n' "$!" >> '${pidFile.replaceAll("'", "'\\''")}'`,
+        'exit 0',
+        '',
+      ].join('\n'),
+    )
+    chmodSync(externalDiff, 0o755)
+
+    const brief = runWithEnv(
+      fixture.root,
+      { GIT_EXTERNAL_DIFF: externalDiff },
+      'brief',
+      'docs/foo.md',
+      '--target',
+      'zh=中文',
+    )
+
+    assert.equal(brief.status, 0, brief.output)
+    if (existsSync(pidFile)) {
+      descendantPids.push(...readFileSync(pidFile, 'utf8').split(/\s+/u).filter(Boolean).map(Number))
+    }
+    assert.deepEqual(descendantPids, [], 'git diff invoked the external diff helper')
+  } finally {
+    for (const pid of descendantPids) {
+      try {
+        process.kill(-pid, 'SIGKILL')
+      } catch {
+        // The descendant may already have exited.
+      }
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // The descendant may already have exited.
+      }
+      await waitForProcessGone(pid, 1_000)
+    }
+    fixture.dispose()
+    rmSync(helperRoot, { recursive: true, force: true })
   }
 })
 

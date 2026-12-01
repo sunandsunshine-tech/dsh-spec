@@ -10,7 +10,7 @@
     "kind": "model",
     "currentness": {
       "scenario_sha256": "f0c177e1ae75946549c1e5b0698c1be20e203a2af416c215d8ab95bb13c19770",
-      "input_manifest_sha256": "a124bf48e3d576383a2be5a920264a211e1d578cfd917c9d5057c60a9ed090b1",
+      "input_manifest_sha256": "3736c2cb7eb2b97697aa442d2bc096ff126869ad33effe8bb69eb6306ddc0294",
       "scenario_prompt_sha256": "9ea2584d368224c3ba2eba3f57da3553d03ff3d9b8626963beb4771d5ad3ab86",
       "arm_instruction_sha256": "2307f593502e7665fef3364b039b256310b8c56177fdc457aad50beaf097758b",
       "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
@@ -28,7 +28,7 @@
     "subagents": false
   },
   "provenance": {
-    "target_skill_tree_sha256": "5a295608a52236db1c9a43d793e436c99ce66469a5ea0cd0ea52b3e985919a0f",
+    "target_skill_tree_sha256": "7b9cd01538fc9f67b7b88432495b75605a1d5c4d0bcc940c78604377e08b1ce1",
     "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "deadline_ms": 1800000,

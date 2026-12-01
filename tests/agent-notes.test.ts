@@ -14,7 +14,7 @@ import { FUNCTIONAL_TEST_TIMEOUT_MS, runScript, SCRIPT_TIMEOUT_MS } from './help
 import { isolatedGitEnv, makeIsolatedFixture, runGit } from './helpers/fixtures.ts'
 import type { CleanupContext, Fixture } from './helpers/fixtures.ts'
 import { makeWorkspace } from './helpers/workspace.ts'
-import { git, NOTES_GIT_TIMEOUT_MS } from '../package/dsh-spec-agent-notes/guards.ts'
+import { detectProjectRoot, NOTES_GIT_TIMEOUT_MS } from '../package/dsh-spec-agent-notes/guards.ts'
 
 const SCRIPT = skillBundle('dsh-spec-agent-notes', 'notes.mjs')
 
@@ -115,7 +115,7 @@ test('a hung notes Git command fails inside the named budget', () => {
     const started = Date.now()
 
     assert.throws(
-      () => git(directory, ['rev-parse', '--show-toplevel']),
+      () => detectProjectRoot(),
       (error: NodeJS.ErrnoException) => error.code === 'ETIMEDOUT',
     )
     assert.ok(Date.now() - started < SCRIPT_TIMEOUT_MS)

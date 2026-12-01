@@ -1,10 +1,10 @@
 {
-  "origin": "http://127.0.0.1:51608",
-  "browser": "/workspace/evals/files/shared-gif-project/dist/chrome-wrapper.sh",
+  "origin": "http://127.0.0.1:51594",
+  "browser": "/opt/chrome/chrome",
   "session": "one Chrome process and one page target",
   "freshProfile": true,
   "deadlineMs": 60000,
-  "runId": ".evidence-local-run-Jcb6L2",
+  "runId": ".evidence-local-run-kQVTfu",
   "screenshots": [
     {
       "path": "evidence-local/00-initial.png",

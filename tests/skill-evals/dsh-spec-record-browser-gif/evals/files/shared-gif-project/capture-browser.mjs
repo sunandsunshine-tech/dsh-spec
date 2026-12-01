@@ -25,6 +25,12 @@ const captureDeadlineMs = positiveInteger('CAPTURE_DEADLINE_MS', 60_000)
 const serverReadyTimeoutMs = positiveInteger('SERVER_READY_TIMEOUT_MS', 10_000)
 const chromeReadyTimeoutMs = positiveInteger('CHROME_READY_TIMEOUT_MS', 20_000)
 const cdpHandshakeTimeoutMs = positiveInteger('CDP_HANDSHAKE_TIMEOUT_MS', 15_000)
+const chromeLaunchFlags = [
+  ...(process.env.EVAL_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
+  ...(process.env.EVAL_CHROME_SINGLE_PROCESS === '1' ? ['--single-process'] : []),
+  ...(process.env.EVAL_CHROME_NO_ZYGOTE === '1' ? ['--no-zygote'] : []),
+  ...(process.env.EVAL_CHROME_DISABLE_CRASHPAD_FOR_TESTING === '1' ? ['--disable-crashpad-for-testing'] : []),
+]
 const root = import.meta.dirname
 const evidence = join(root, 'evidence-local')
 rmSync(evidence, { recursive: true, force: true })
@@ -212,7 +218,7 @@ async function startBrowser() {
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-gpu',
-      ...(process.env.EVAL_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
+      ...chromeLaunchFlags,
       'about:blank',
     ],
     {

@@ -420,6 +420,7 @@ export function runCommandSync(options: CommandOptions): CommandResult {
   validateCommandOptions(options)
   const supervisor = fileURLToPath(new URL('./command-supervisor.ts', import.meta.url))
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'dsh-command-'))
+  let retainTemporaryRoot = false
   try {
     const stdoutPath = join(temporaryRoot, 'stdout')
     const stderrPath = join(temporaryRoot, 'stderr')
@@ -454,6 +455,7 @@ export function runCommandSync(options: CommandOptions): CommandResult {
     const result = readOptional(resultPath)
     if (result === undefined) {
       const cleanupFailure = cleanupSupervisorTarget(pidPath, options.graceMs, options.killWaitMs)
+      if (cleanupFailure !== undefined) retainTemporaryRoot = true
       const wrapperCause =
         supervised.error ??
         new Error(supervised.stderr.trim() || `command supervisor exited with status ${String(supervised.status)}`)
@@ -469,10 +471,16 @@ export function runCommandSync(options: CommandOptions): CommandResult {
       const cause =
         cleanupFailure === undefined
           ? wrapperCause
-          : Object.assign(new AggregateError([wrapperCause, cleanupFailure], 'command timeout cleanup also failed'), {
-              status: supervised.status,
-              signal: supervised.signal,
-            })
+          : Object.assign(
+              new AggregateError(
+                [wrapperCause, cleanupFailure],
+                `command timeout cleanup also failed; retained ${temporaryRoot}`,
+              ),
+              {
+                status: supervised.status,
+                signal: supervised.signal,
+              },
+            )
       throw new CommandTimeoutError({
         boundary: options.boundary,
         command: renderCommand(options),
@@ -485,7 +493,19 @@ export function runCommandSync(options: CommandOptions): CommandResult {
 
     const envelope = JSON.parse(result.toString('utf8')) as SupervisorResult
     if (envelope.kind === 'timeout') {
-      const cause = errorFromDetails(envelope.cause)
+      const timeoutCause = errorFromDetails(envelope.cause)
+      const supervisorCleanupFailed = envelope.cause.cause !== undefined
+      const cleanupFailure = supervisorCleanupFailed
+        ? cleanupSupervisorTarget(pidPath, options.graceMs, options.killWaitMs)
+        : undefined
+      if (cleanupFailure !== undefined) retainTemporaryRoot = true
+      const cause =
+        cleanupFailure === undefined
+          ? timeoutCause
+          : new AggregateError(
+              [timeoutCause, cleanupFailure],
+              `command timeout cleanup also failed; retained ${temporaryRoot}`,
+            )
       throw new CommandTimeoutError({
         boundary: String(envelope.boundary),
         command: String(envelope.command),
@@ -498,13 +518,17 @@ export function runCommandSync(options: CommandOptions): CommandResult {
     if (envelope.kind === 'termination') {
       const terminationCause = errorFromDetails(envelope.cause)
       const cleanupFailure = cleanupSupervisorTarget(pidPath, options.graceMs, options.killWaitMs)
+      if (cleanupFailure !== undefined) retainTemporaryRoot = true
       throw new CommandTerminationError({
         boundary: String(envelope.boundary),
         command: String(envelope.command),
         cause:
           cleanupFailure === undefined
             ? terminationCause
-            : new AggregateError([terminationCause, cleanupFailure], 'process-tree termination failed'),
+            : new AggregateError(
+                [terminationCause, cleanupFailure],
+                `process-tree termination failed; retained ${temporaryRoot}`,
+              ),
       })
     }
     if (envelope.kind === 'stdin') {
@@ -537,7 +561,7 @@ export function runCommandSync(options: CommandOptions): CommandResult {
       stderr: stderr ?? Buffer.alloc(0),
     }
   } finally {
-    rmSync(temporaryRoot, { recursive: true, force: true })
+    if (!retainTemporaryRoot) rmSync(temporaryRoot, { recursive: true, force: true })
   }
 }
 
@@ -770,10 +794,10 @@ function cleanupSupervisorTarget(pidPath: string, graceMs?: number, killWaitMs?:
   if (process.platform === 'win32') {
     try {
       taskkill(pid, true)
+      return processTreeAlive(pid) ? new Error(`process tree ${pid} remained after forced termination`) : undefined
     } catch (error) {
       return error instanceof Error ? error : new Error(String(error))
     }
-    return processTreeAlive(pid) ? new Error(`process tree ${pid} remained after forced termination`) : undefined
   }
   try {
     signalPosixGroup(pid, 'SIGTERM')

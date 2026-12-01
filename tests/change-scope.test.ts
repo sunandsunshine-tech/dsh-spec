@@ -107,7 +107,8 @@ test('a hung Git command fails inside the named change-scope budget', () => {
       const elapsed = Date.now() - started
 
       assert.equal(result.status, 1, result.output)
-      assert.match(result.stderr, /ETIMEDOUT/)
+      assert.match(result.stderr, /"code":"ERR_COMMAND_TIMEOUT"/)
+      assert.match(result.stderr, /"code":"ETIMEDOUT"/)
       assert.ok(elapsed < SCRIPT_TIMEOUT_MS, `change-scope timeout took ${elapsed}ms`)
     })
   })

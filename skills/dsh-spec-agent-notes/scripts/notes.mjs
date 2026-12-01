@@ -94,7 +94,8 @@ function git(projectRoot, args) {
 function gitDirectory(cwd) {
 	try {
 		return realpathSync(resolve(cwd, git(cwd, ["rev-parse", "--absolute-git-dir"]).trim()));
-	} catch {
+	} catch (error) {
+		if (error instanceof Error && "code" in error && error.code === "ETIMEDOUT") throw error;
 		return;
 	}
 }
@@ -103,6 +104,7 @@ function detectProjectRoot() {
 		encoding: "utf8",
 		timeout: NOTES_GIT_TIMEOUT_MS
 	});
+	if (result.error?.code === "ETIMEDOUT") throw result.error;
 	if (result.status === 0 && result.stdout.trim() !== "") return realpathSync(result.stdout.trim());
 }
 function isBareRepository() {
@@ -110,6 +112,7 @@ function isBareRepository() {
 		encoding: "utf8",
 		timeout: NOTES_GIT_TIMEOUT_MS
 	});
+	if (result.error?.code === "ETIMEDOUT") throw result.error;
 	return result.status === 0 && result.stdout.trim() === "true";
 }
 /**

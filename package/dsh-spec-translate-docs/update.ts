@@ -12,11 +12,11 @@
  * change is confined to fenced code. Adapted from the upstream briefing CLI.
  */
 
-import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Nodes } from 'mdast'
+import { CommandTerminationError, CommandTimeoutError, runCommand } from '../../scripts/command.ts'
 import {
   changedSpanIndices,
   computeMechanicalUpdate,
@@ -48,6 +48,17 @@ export const TRANSLATION_GIT_TIMEOUT_MS = 5_000
 /** The canonical command label printed in briefings; the skill directory is known to the agent. */
 export const COMMAND = 'node <skill-dir>/scripts/translate-pair.mjs'
 
+async function runGit(root: string, args: string[]) {
+  const commandArgs = ['-C', root, ...args]
+  return runCommand({
+    boundary: 'translation-git',
+    command: 'git',
+    args: commandArgs,
+    maxBuffer: 1 << 26,
+    timeoutMs: TRANSLATION_GIT_TIMEOUT_MS,
+  })
+}
+
 /** Quote one shell argument so a copied command runs in the same shell. */
 function shellQuote(value: string): string {
   return "'" + value.replace(/'/g, "'\\''") + "'"
@@ -67,29 +78,23 @@ function commandFlags(corpus: PairCorpus): string {
 }
 
 /** Run one Git subprocess against the project root, or undefined when Git cannot answer. */
-function tryGit(root: string, args: string[]): string | undefined {
-  const result = spawnSync('git', ['-C', root, ...args], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 26,
-    timeout: TRANSLATION_GIT_TIMEOUT_MS,
-  })
-  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') throw result.error
-  if (result.error !== undefined || result.status !== 0) return undefined
-  return result.stdout ?? ''
+async function tryGit(root: string, args: string[]): Promise<string | undefined> {
+  try {
+    const result = await runGit(root, args)
+    return result.status === 0 ? result.stdout.toString('utf8') : undefined
+  } catch (error) {
+    if (error instanceof CommandTimeoutError || error instanceof CommandTerminationError) throw error
+    return undefined
+  }
 }
 
 /** Run one Git subprocess that must succeed. */
-function git(root: string, args: string[], allowedExitCodes: number[] = [0]): string {
-  const result = spawnSync('git', ['-C', root, ...args], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 26,
-    timeout: TRANSLATION_GIT_TIMEOUT_MS,
-  })
-  if (result.error) throw result.error
+async function git(root: string, args: string[], allowedExitCodes: number[] = [0]): Promise<string> {
+  const result = await runGit(root, args)
   if (!allowedExitCodes.includes(result.status ?? -1)) {
-    throw new Error('git ' + args.join(' ') + ' failed: ' + (result.stderr ?? ''))
+    throw new Error('git ' + args.join(' ') + ' failed: ' + result.stderr.toString('utf8'))
   }
-  return result.stdout ?? ''
+  return result.stdout.toString('utf8')
 }
 
 /**
@@ -136,18 +141,18 @@ function alignRegions(current: string, last: string): string {
 }
 
 /** Both sides at the newest commit whose contents produce the confirmed record. */
-function lastConfirmed(
+async function lastConfirmed(
   corpus: PairCorpus,
   paths: PairPaths,
   recordText: string,
-): { source: string; counterpart: string } | undefined {
+): Promise<{ source: string; counterpart: string } | undefined> {
   const record = parseTranslationPairingRecord(recordText)
   if (record === undefined) return undefined
-  const log = tryGit(corpus.root, ['log', '--format=%H', '--', paths.source, paths.counterpart])
+  const log = await tryGit(corpus.root, ['log', '--format=%H', '--', paths.source, paths.counterpart])
   if (log === undefined) return undefined
   for (const commit of log.split('\n').filter(Boolean)) {
-    const source = tryGit(corpus.root, ['show', commit + ':' + paths.source])
-    const counterpart = tryGit(corpus.root, ['show', commit + ':' + paths.counterpart])
+    const source = await tryGit(corpus.root, ['show', commit + ':' + paths.source])
+    const counterpart = await tryGit(corpus.root, ['show', commit + ':' + paths.counterpart])
     if (source === undefined || counterpart === undefined || source === '' || counterpart === '') continue
     if (!recordMatches(record, corpus, paths, source, counterpart)) continue
     return { source, counterpart }
@@ -156,14 +161,34 @@ function lastConfirmed(
 }
 
 /** Unified diff between two texts, headers stripped, via git diff --no-index. */
-function diffTexts(root: string, before: string, after: string): string {
+function commandCleanupFailed(error: unknown): boolean {
+  if (error instanceof CommandTerminationError) return true
+  return error instanceof CommandTimeoutError && error.cause instanceof Error && error.cause.cause !== undefined
+}
+
+function annotateRetainedRoot(error: unknown, root: string): void {
+  if (!(error instanceof Error)) return
+  error.message += `; retained ${root}`
+  if (error.cause instanceof Error) error.cause.message += `; retained ${root}`
+}
+
+async function diffTexts(root: string, before: string, after: string): Promise<string> {
   const directory = mkdtempSync(join(tmpdir(), 'translate-brief-'))
+  let retainDirectory = false
   try {
     writeFileSync(join(directory, 'last-confirmed.md'), before)
     writeFileSync(join(directory, 'current.md'), after)
-    const raw = git(
+    const raw = await git(
       root,
-      ['diff', '--no-index', '--unified=2', join(directory, 'last-confirmed.md'), join(directory, 'current.md')],
+      [
+        'diff',
+        '--no-index',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--unified=2',
+        join(directory, 'last-confirmed.md'),
+        join(directory, 'current.md'),
+      ],
       [0, 1],
     )
     return raw
@@ -177,8 +202,14 @@ function diffTexts(root: string, before: string, after: string): string {
       )
       .join('\n')
       .trim()
+  } catch (error) {
+    if (commandCleanupFailed(error)) {
+      retainDirectory = true
+      annotateRetainedRoot(error, directory)
+    }
+    throw error
   } finally {
-    rmSync(directory, { recursive: true, force: true })
+    if (!retainDirectory) rmSync(directory, { recursive: true, force: true })
   }
 }
 
@@ -201,16 +232,16 @@ export interface PairRuntimeState {
  * @param record - the record file text.
  * @param sourceCurrent - current source text.
  * @param counterpartCurrent - current counterpart text.
- * @returns the drifted state, or a precondition message.
+ * @returns a promise for the drifted state, or a precondition message.
  */
-export function loadPairState(
+export async function loadPairState(
   corpus: PairCorpus,
   paths: PairPaths,
   record: string,
   sourceCurrent: string,
   counterpartCurrent: string,
-): PairRuntimeState | string {
-  const confirmed = lastConfirmed(corpus, paths, record)
+): Promise<PairRuntimeState | string> {
+  const confirmed = await lastConfirmed(corpus, paths, record)
   if (confirmed !== undefined) {
     return {
       sourceDrifted: maskGeneratedRegions(sourceCurrent) !== maskGeneratedRegions(confirmed.source),
@@ -359,9 +390,9 @@ export interface BriefPlan {
 /**
  * Plan the briefing(s) for one drifted pair without writing anything.
  * @param options - corpus, pair, state and terminology text.
- * @returns one plan per drifted direction.
+ * @returns a promise for one plan per drifted direction.
  */
-export function planBriefing(options: {
+export async function planBriefing(options: {
   corpus: PairCorpus
   paths: PairPaths
   state: PairRuntimeState
@@ -369,7 +400,7 @@ export function planBriefing(options: {
   counterpartCurrent: string
   terminology: string
   sourceLanguage: Language
-}): BriefPlan[] {
+}): Promise<BriefPlan[]> {
   const { corpus, paths, state } = options
   const plans: BriefPlan[] = []
   const directions: BriefDirection[] = []
@@ -400,7 +431,7 @@ export function planBriefing(options: {
       counterpartPath,
       sourceCurrent,
       counterpartCurrent,
-      diff: diffTexts(corpus.root, maskGeneratedRegions(sourceLast), maskGeneratedRegions(sourceCurrent)),
+      diff: await diffTexts(corpus.root, maskGeneratedRegions(sourceLast), maskGeneratedRegions(sourceCurrent)),
       scope: planned.scope,
       changedText: planned.changedText,
       mechanicalResult: planned.mechanicalResult,

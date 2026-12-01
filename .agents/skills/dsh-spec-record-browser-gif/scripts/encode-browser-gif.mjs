@@ -166,14 +166,20 @@ async function runCommand(options) {
 			});
 		});
 	});
+	const spawnFailure = new Promise((resolve) => {
+		child.once("error", (error) => {
+			spawnError = error;
+			resolve({
+				kind: "spawn",
+				error
+			});
+		});
+	});
 	const timer = setTimeout(() => {
 		timedOut = true;
 		startTermination();
 	}, options.timeoutMs);
 	timer.unref();
-	child.once("error", (error) => {
-		spawnError = error;
-	});
 	child.once("exit", () => clearTimeout(timer));
 	const closure = new Promise((resolve, reject) => {
 		child.once("close", (status, signal) => resolve({
@@ -188,14 +194,19 @@ async function runCommand(options) {
 			signal: null
 		};
 	});
-	const first = await Promise.race([directExit.then((result) => ({
-		kind: "exit",
-		result
-	})), terminationFailure.then((error) => ({
-		kind: "termination",
-		error
-	}))]);
+	const first = await Promise.race([
+		directExit.then((result) => ({
+			kind: "exit",
+			result
+		})),
+		terminationFailure.then((error) => ({
+			kind: "termination",
+			error
+		})),
+		spawnFailure
+	]);
 	clearTimeout(timer);
+	if (first.kind === "spawn") throw first.error;
 	if (first.kind === "termination") {
 		if (timedOut) throw new CommandTimeoutError({
 			boundary: options.boundary,

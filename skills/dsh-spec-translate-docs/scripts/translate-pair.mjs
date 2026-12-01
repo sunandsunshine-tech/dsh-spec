@@ -2,9 +2,10 @@
 // Generated from package/dsh-spec-translate-docs/translate-pair.ts by `pnpm run skill:build`; edit the source and rebuild. Bundled third-party code is covered by the skill-root THIRD_PARTY_NOTICES.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, matchesGlob, posix, resolve } from "node:path";
-import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { setTimeout as setTimeout$1 } from "node:timers/promises";
+import { createHash } from "node:crypto";
 // \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -16,6 +17,398 @@ var __exportAll = (all, no_symbols) => {
 	if (!no_symbols) __defProp(target, Symbol.toStringTag, { value: "Module" });
 	return target;
 };
+// ../../scripts/command.ts
+/**
+* Bounded command execution shared by repository checks and test fixtures.
+*
+* Commands run in their own process group. A timeout sends SIGTERM to the group, waits for
+* the configured grace period, sends SIGKILL if any member remains, and waits for quiescence
+* before reporting ERR_COMMAND_TIMEOUT. The synchronous entry point delegates to a short-lived
+* supervisor so synchronous callers retain the same complete teardown.
+*/
+const ERR_COMMAND_TIMEOUT = "ERR_COMMAND_TIMEOUT";
+const ERR_COMMAND_STDIN = "ERR_COMMAND_STDIN";
+const ERR_COMMAND_TERMINATION = "ERR_COMMAND_TERMINATION";
+const COMMAND_TERMINATION_WAIT_MS = 2e3;
+const WINDOWS_PROCESS_CONTROL_TIMEOUT_MS = 2e3;
+const COMMAND_CAPTURE_LIMIT = 67108864;
+/** An expected execution-budget failure with stable machine-readable identity and details. */
+var CommandTimeoutError = class extends Error {
+	code = ERR_COMMAND_TIMEOUT;
+	boundary;
+	command;
+	timeoutMs;
+	stdout;
+	stderr;
+	constructor(options) {
+		super(`${options.boundary} command exceeded ${options.timeoutMs} ms: ${options.command}`, { cause: options.cause });
+		this.name = "CommandTimeoutError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+		this.timeoutMs = options.timeoutMs;
+		this.stdout = options.stdout;
+		this.stderr = options.stderr;
+	}
+};
+/** An owned process tree did not reach quiescence after its direct command exited. */
+var CommandTerminationError = class extends Error {
+	code = ERR_COMMAND_TERMINATION;
+	boundary;
+	command;
+	constructor(options) {
+		super(`${options.boundary} command process tree did not reach quiescence: ${options.command}`, { cause: options.cause });
+		this.name = "CommandTerminationError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+	}
+};
+/** An expected stdin-transfer failure with a stable identity across synchronous supervision. */
+var CommandStdinError = class extends Error {
+	code = ERR_COMMAND_STDIN;
+	boundary;
+	command;
+	constructor(options) {
+		super(`${options.boundary} command stdin transfer failed: ${options.cause.message}`, { cause: options.cause });
+		this.name = "CommandStdinError";
+		this.boundary = options.boundary;
+		this.command = options.command;
+	}
+};
+/** Build the foreign failure retained as the cause of a timeout. */
+function commandTimeoutCause(options) {
+	const error = new Error(options.termination, options.cause === void 0 ? void 0 : { cause: options.cause });
+	error.name = "CommandTimeoutCause";
+	error.code = "ETIMEDOUT";
+	error.status = options.status;
+	error.signal = options.signal;
+	return error;
+}
+/** Serialize the stable, portable portion of a command timeout. */
+function commandTimeoutEnvelope(error) {
+	return {
+		code: error.code,
+		boundary: error.boundary,
+		command: error.command,
+		timeoutMs: error.timeoutMs,
+		stdout: error.stdout,
+		stderr: error.stderr,
+		cause: errorCauseDetails(error.cause)
+	};
+}
+/** Serialize a termination failure without discarding its nested cause. */
+function commandTerminationEnvelope(error) {
+	return {
+		code: error.code,
+		boundary: error.boundary,
+		command: error.command,
+		cause: errorCauseDetails(error.cause)
+	};
+}
+/** Serialize an error cause without exposing arbitrary Error properties. */
+function errorCauseDetails(cause) {
+	if (cause instanceof Error) {
+		const details = cause;
+		const envelope = {
+			name: cause.name,
+			message: cause.message,
+			...typeof cause.code === "string" ? { code: cause.code } : {},
+			...typeof details.status === "number" || details.status === null ? { status: details.status } : {},
+			...typeof details.signal === "string" || details.signal === null ? { signal: details.signal } : {}
+		};
+		if (cause.cause !== void 0) envelope.cause = errorCauseDetails(cause.cause);
+		return envelope;
+	}
+	return {
+		name: typeof cause,
+		message: String(cause)
+	};
+}
+/** Run one command under a timeout and process-tree ownership. */
+async function runCommand(options) {
+	validateCommandOptions(options);
+	const command = renderCommand(options);
+	const maxBuffer = options.maxBuffer ?? COMMAND_CAPTURE_LIMIT;
+	const child = spawn(options.command, [...options.args ?? []], {
+		cwd: options.cwd,
+		env: options.env,
+		detached: process.platform !== "win32",
+		windowsHide: true,
+		stdio: [
+			"pipe",
+			"pipe",
+			"pipe"
+		]
+	});
+	try {
+		if (child.pid !== void 0) options.onSpawn?.(child.pid);
+	} catch (error) {
+		const cleanupFailure = await terminateProcessTree(child, options.graceMs, options.killWaitMs);
+		if (cleanupFailure === void 0) throw error;
+		throw new AggregateError([error, cleanupFailure], `command spawn observer failed and process-tree cleanup also failed: ${cleanupFailure.message}`);
+	}
+	let stdinError;
+	child.stdin.on("error", (error) => {
+		stdinError ??= error;
+	});
+	const stdout = new BoundedCapture(maxBuffer);
+	const stderr = new BoundedCapture(maxBuffer);
+	child.stdout.on("data", (chunk) => stdout.add(chunk));
+	child.stderr.on("data", (chunk) => stderr.add(chunk));
+	if (options.input === void 0) child.stdin.end();
+	else child.stdin.end(options.input);
+	let timedOut = false;
+	let termination;
+	let spawnError;
+	let settleTerminationFailure = () => void 0;
+	const terminationFailure = new Promise((resolve) => {
+		settleTerminationFailure = resolve;
+	});
+	const startTermination = () => {
+		termination ??= terminateProcessTree(child, options.graceMs, options.killWaitMs);
+		termination.then((error) => {
+			if (error !== void 0) {
+				child.stdin.destroy();
+				child.stdout.destroy();
+				child.stderr.destroy();
+				child.unref();
+				settleTerminationFailure(error);
+			}
+		});
+		return termination;
+	};
+	const directExit = new Promise((resolve) => {
+		child.once("exit", (status, signal) => {
+			if (!timedOut && processTreeAlive(child.pid)) startTermination();
+			resolve({
+				status,
+				signal
+			});
+		});
+	});
+	const spawnFailure = new Promise((resolve) => {
+		child.once("error", (error) => {
+			spawnError = error;
+			resolve({
+				kind: "spawn",
+				error
+			});
+		});
+	});
+	const timer = setTimeout(() => {
+		timedOut = true;
+		startTermination();
+	}, options.timeoutMs);
+	timer.unref();
+	child.once("exit", () => clearTimeout(timer));
+	const closure = new Promise((resolve, reject) => {
+		child.once("close", (status, signal) => resolve({
+			status,
+			signal
+		}));
+		child.once("error", reject);
+	}).catch((error) => {
+		if (spawnError === void 0) spawnError = error instanceof Error ? error : new Error(String(error));
+		return {
+			status: null,
+			signal: null
+		};
+	});
+	const first = await Promise.race([
+		directExit.then((result) => ({
+			kind: "exit",
+			result
+		})),
+		terminationFailure.then((error) => ({
+			kind: "termination",
+			error
+		})),
+		spawnFailure
+	]);
+	clearTimeout(timer);
+	if (first.kind === "spawn") throw first.error;
+	if (first.kind === "termination") {
+		if (timedOut) throw new CommandTimeoutError({
+			boundary: options.boundary,
+			command,
+			timeoutMs: options.timeoutMs,
+			stdout: sanitize(options, stdout.text()),
+			stderr: sanitize(options, stderr.text()),
+			cause: commandTimeoutCause({
+				status: null,
+				signal: null,
+				termination: `command exceeded its execution budget; process-tree cleanup failed: ${first.error.message}`,
+				cause: first.error
+			})
+		});
+		throw new CommandTerminationError({
+			boundary: options.boundary,
+			command,
+			cause: first.error
+		});
+	}
+	const terminationError = termination === void 0 ? void 0 : await termination;
+	if (spawnError !== void 0 && !timedOut) throw spawnError;
+	if (terminationError !== void 0 && !timedOut) throw new CommandTerminationError({
+		boundary: options.boundary,
+		command,
+		cause: terminationError
+	});
+	if (stdinError !== void 0 && !timedOut) throw new CommandStdinError({
+		boundary: options.boundary,
+		command,
+		cause: stdinError
+	});
+	const closed = await closure;
+	if (timedOut) {
+		const cause = commandTimeoutCause({
+			status: closed.status,
+			signal: closed.signal,
+			termination: terminationError === void 0 ? "command exceeded its execution budget and its process tree exited" : `command exceeded its execution budget; process-tree cleanup failed: ${terminationError.message}`,
+			...terminationError === void 0 ? {} : { cause: terminationError }
+		});
+		throw new CommandTimeoutError({
+			boundary: options.boundary,
+			command,
+			timeoutMs: options.timeoutMs,
+			stdout: sanitize(options, stdout.text()),
+			stderr: sanitize(options, stderr.text()),
+			cause
+		});
+	}
+	return {
+		command,
+		status: closed.status,
+		signal: closed.signal,
+		stdout: stdout.value(),
+		stderr: stderr.value()
+	};
+}
+function validateCommandOptions(options) {
+	if (options.boundary.trim() === "") throw new TypeError("command boundary must be non-empty");
+	if (options.command.trim() === "") throw new TypeError("command must be non-empty");
+	if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs <= 0) throw new TypeError("command timeoutMs must be a positive integer");
+	for (const [name, value] of [
+		["graceMs", options.graceMs],
+		["killWaitMs", options.killWaitMs],
+		["maxBuffer", options.maxBuffer]
+	]) if (value !== void 0 && (!Number.isSafeInteger(value) || value < 0)) throw new TypeError(`command ${name} must be a non-negative integer`);
+}
+function renderCommand(options) {
+	return options.displayCommand ?? [options.command, ...options.args ?? []].map(quoteArgument).join(" ");
+}
+function quoteArgument(value) {
+	return /^[A-Za-z0-9_./:=@+-]+$/.test(value) ? value : JSON.stringify(value);
+}
+function sanitize(options, value) {
+	return options.sanitizeOutput === void 0 ? value : options.sanitizeOutput(value);
+}
+var BoundedCapture = class {
+	chunks = [];
+	retained = 0;
+	limit;
+	constructor(limit) {
+		this.limit = limit;
+	}
+	add(chunk) {
+		if (this.retained >= this.limit) return;
+		const remaining = this.limit - this.retained;
+		const kept = chunk.length <= remaining ? chunk : chunk.subarray(0, remaining);
+		this.chunks.push(Buffer.from(kept));
+		this.retained += kept.length;
+	}
+	value() {
+		return Buffer.concat(this.chunks);
+	}
+	text() {
+		return this.value().toString("utf8");
+	}
+};
+function processTreeAlive(pid) {
+	if (pid === void 0) return false;
+	if (process.platform === "win32") {
+		const result = spawnSync("tasklist", [
+			"/FI",
+			`PID eq ${pid}`,
+			"/NH"
+		], {
+			encoding: "utf8",
+			windowsHide: true,
+			timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS
+		});
+		if (result.error !== void 0) throw result.error;
+		return result.status === 0 && result.stdout.includes(String(pid));
+	}
+	try {
+		process.kill(-pid, 0);
+		return true;
+	} catch (error) {
+		return errorCode(error) !== "ESRCH";
+	}
+}
+async function terminateProcessTree(child, graceMs = 500, killWaitMs = COMMAND_TERMINATION_WAIT_MS) {
+	const pid = child.pid;
+	if (pid === void 0) return void 0;
+	try {
+		if (process.platform === "win32") {
+			taskkill(pid, false);
+			if (await waitForWindowsExit(child, pid, graceMs)) return void 0;
+			taskkill(pid, true);
+			if (await waitForWindowsExit(child, pid, killWaitMs)) return void 0;
+			return /* @__PURE__ */ new Error(`process tree ${pid} remained after forced termination`);
+		}
+		if (!processTreeAlive(pid)) return void 0;
+		signalPosixGroup(pid, "SIGTERM");
+		if (await waitForPosixGroupExit(pid, graceMs)) return void 0;
+		signalPosixGroup(pid, "SIGKILL");
+		if (await waitForPosixGroupExit(pid, killWaitMs)) return void 0;
+		return /* @__PURE__ */ new Error(`process group ${pid} remained after SIGKILL`);
+	} catch (error) {
+		return error instanceof Error ? error : new Error(String(error));
+	}
+}
+function signalPosixGroup(pid, signal) {
+	try {
+		process.kill(-pid, signal);
+	} catch (error) {
+		if (errorCode(error) !== "ESRCH") throw error;
+	}
+}
+async function waitForPosixGroupExit(pid, timeoutMs) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (!processTreeAlive(pid)) return true;
+		await setTimeout$1(Math.min(25, Math.max(1, deadline - Date.now())));
+	}
+	return !processTreeAlive(pid);
+}
+function taskkill(pid, force) {
+	const args = [
+		"/PID",
+		String(pid),
+		"/T",
+		...force ? ["/F"] : []
+	];
+	const result = spawnSync("taskkill", args, {
+		encoding: "utf8",
+		windowsHide: true,
+		timeout: WINDOWS_PROCESS_CONTROL_TIMEOUT_MS
+	});
+	if (result.error !== void 0) throw result.error;
+	if (result.status !== 0 && !/not found|no running instance/i.test(`${result.stdout}${result.stderr}`)) throw new Error(result.stderr.trim() || `taskkill exited with status ${String(result.status)}`);
+}
+async function waitForWindowsExit(child, pid, timeoutMs) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (child.exitCode !== null || child.signalCode !== null || !processTreeAlive(pid)) return true;
+		await setTimeout$1(Math.min(25, Math.max(1, deadline - Date.now())));
+	}
+	return child.exitCode !== null || child.signalCode !== null || !processTreeAlive(pid);
+}
+function errorCode(error) {
+	if (typeof error !== "object" || error === null || !("code" in error)) return void 0;
+	const code = error.code;
+	return typeof code === "string" ? code : void 0;
+}
 // node_modules/.pnpm/mdast-util-to-string@4.0.0/node_modules/mdast-util-to-string/lib/index.js
 /**
 * @typedef {import('mdast').Nodes} Nodes
@@ -16475,6 +16868,19 @@ function renderTranslationBrief(input) {
 const TRANSLATION_GIT_TIMEOUT_MS = 5e3;
 /** The canonical command label printed in briefings; the skill directory is known to the agent. */
 const COMMAND = "node <skill-dir>/scripts/translate-pair.mjs";
+async function runGit(root, args) {
+	return runCommand({
+		boundary: "translation-git",
+		command: "git",
+		args: [
+			"-C",
+			root,
+			...args
+		],
+		maxBuffer: 1 << 26,
+		timeoutMs: TRANSLATION_GIT_TIMEOUT_MS
+	});
+}
 /** Quote one shell argument so a copied command runs in the same shell. */
 function shellQuote(value) {
 	return "'" + value.replace(/'/g, "'\\''") + "'";
@@ -16492,34 +16898,20 @@ function commandFlags(corpus) {
 	return flags.join("");
 }
 /** Run one Git subprocess against the project root, or undefined when Git cannot answer. */
-function tryGit(root, args) {
-	const result = spawnSync("git", [
-		"-C",
-		root,
-		...args
-	], {
-		encoding: "utf8",
-		maxBuffer: 1 << 26,
-		timeout: TRANSLATION_GIT_TIMEOUT_MS
-	});
-	if (result.error?.code === "ETIMEDOUT") throw result.error;
-	if (result.error !== void 0 || result.status !== 0) return void 0;
-	return result.stdout ?? "";
+async function tryGit(root, args) {
+	try {
+		const result = await runGit(root, args);
+		return result.status === 0 ? result.stdout.toString("utf8") : void 0;
+	} catch (error) {
+		if (error instanceof CommandTimeoutError || error instanceof CommandTerminationError) throw error;
+		return;
+	}
 }
 /** Run one Git subprocess that must succeed. */
-function git(root, args, allowedExitCodes = [0]) {
-	const result = spawnSync("git", [
-		"-C",
-		root,
-		...args
-	], {
-		encoding: "utf8",
-		maxBuffer: 1 << 26,
-		timeout: TRANSLATION_GIT_TIMEOUT_MS
-	});
-	if (result.error) throw result.error;
-	if (!allowedExitCodes.includes(result.status ?? -1)) throw new Error("git " + args.join(" ") + " failed: " + (result.stderr ?? ""));
-	return result.stdout ?? "";
+async function git(root, args, allowedExitCodes = [0]) {
+	const result = await runGit(root, args);
+	if (!allowedExitCodes.includes(result.status ?? -1)) throw new Error("git " + args.join(" ") + " failed: " + result.stderr.toString("utf8"));
+	return result.stdout.toString("utf8");
 }
 /**
 * Whether the record's selected target matches the pair's current contents.
@@ -16551,10 +16943,10 @@ function alignRegions(current, last) {
 	return lines.join("\n");
 }
 /** Both sides at the newest commit whose contents produce the confirmed record. */
-function lastConfirmed(corpus, paths, recordText) {
+async function lastConfirmed(corpus, paths, recordText) {
 	const record = parseTranslationPairingRecord(recordText);
 	if (record === void 0) return void 0;
-	const log = tryGit(corpus.root, [
+	const log = await tryGit(corpus.root, [
 		"log",
 		"--format=%H",
 		"--",
@@ -16563,8 +16955,8 @@ function lastConfirmed(corpus, paths, recordText) {
 	]);
 	if (log === void 0) return void 0;
 	for (const commit of log.split("\n").filter(Boolean)) {
-		const source = tryGit(corpus.root, ["show", commit + ":" + paths.source]);
-		const counterpart = tryGit(corpus.root, ["show", commit + ":" + paths.counterpart]);
+		const source = await tryGit(corpus.root, ["show", commit + ":" + paths.source]);
+		const counterpart = await tryGit(corpus.root, ["show", commit + ":" + paths.counterpart]);
 		if (source === void 0 || counterpart === void 0 || source === "" || counterpart === "") continue;
 		if (!recordMatches(record, corpus, paths, source, counterpart)) continue;
 		return {
@@ -16574,20 +16966,38 @@ function lastConfirmed(corpus, paths, recordText) {
 	}
 }
 /** Unified diff between two texts, headers stripped, via git diff --no-index. */
-function diffTexts(root, before, after) {
+function commandCleanupFailed(error) {
+	if (error instanceof CommandTerminationError) return true;
+	return error instanceof CommandTimeoutError && error.cause instanceof Error && error.cause.cause !== void 0;
+}
+function annotateRetainedRoot(error, root) {
+	if (!(error instanceof Error)) return;
+	error.message += `; retained ${root}`;
+	if (error.cause instanceof Error) error.cause.message += `; retained ${root}`;
+}
+async function diffTexts(root, before, after) {
 	const directory = mkdtempSync(join(tmpdir(), "translate-brief-"));
+	let retainDirectory = false;
 	try {
 		writeFileSync(join(directory, "last-confirmed.md"), before);
 		writeFileSync(join(directory, "current.md"), after);
-		return git(root, [
+		return (await git(root, [
 			"diff",
 			"--no-index",
+			"--no-ext-diff",
+			"--no-textconv",
 			"--unified=2",
 			join(directory, "last-confirmed.md"),
 			join(directory, "current.md")
-		], [0, 1]).split("\n").filter((line) => !line.startsWith("diff --git") && !line.startsWith("index ") && !line.startsWith("--- ") && !line.startsWith("+++ ")).join("\n").trim();
+		], [0, 1])).split("\n").filter((line) => !line.startsWith("diff --git") && !line.startsWith("index ") && !line.startsWith("--- ") && !line.startsWith("+++ ")).join("\n").trim();
+	} catch (error) {
+		if (commandCleanupFailed(error)) {
+			retainDirectory = true;
+			annotateRetainedRoot(error, directory);
+		}
+		throw error;
 	} finally {
-		rmSync(directory, {
+		if (!retainDirectory) rmSync(directory, {
 			recursive: true,
 			force: true
 		});
@@ -16600,10 +17010,10 @@ function diffTexts(root, before, after) {
 * @param record - the record file text.
 * @param sourceCurrent - current source text.
 * @param counterpartCurrent - current counterpart text.
-* @returns the drifted state, or a precondition message.
+* @returns a promise for the drifted state, or a precondition message.
 */
-function loadPairState(corpus, paths, record, sourceCurrent, counterpartCurrent) {
-	const confirmed = lastConfirmed(corpus, paths, record);
+async function loadPairState(corpus, paths, record, sourceCurrent, counterpartCurrent) {
+	const confirmed = await lastConfirmed(corpus, paths, record);
 	if (confirmed !== void 0) return {
 		sourceDrifted: maskGeneratedRegions(sourceCurrent) !== maskGeneratedRegions(confirmed.source),
 		counterpartDrifted: maskGeneratedRegions(counterpartCurrent) !== maskGeneratedRegions(confirmed.counterpart),
@@ -16688,9 +17098,9 @@ function spansFor(indices, extraIndices, confirmed, current, counterpart) {
 /**
 * Plan the briefing(s) for one drifted pair without writing anything.
 * @param options - corpus, pair, state and terminology text.
-* @returns one plan per drifted direction.
+* @returns a promise for one plan per drifted direction.
 */
-function planBriefing(options) {
+async function planBriefing(options) {
 	const { corpus, paths, state } = options;
 	const plans = [];
 	const directions = [];
@@ -16712,7 +17122,7 @@ function planBriefing(options) {
 			counterpartPath,
 			sourceCurrent,
 			counterpartCurrent,
-			diff: diffTexts(corpus.root, maskGeneratedRegions(sourceLast), maskGeneratedRegions(sourceCurrent)),
+			diff: await diffTexts(corpus.root, maskGeneratedRegions(sourceLast), maskGeneratedRegions(sourceCurrent)),
 			scope: planned.scope,
 			changedText: planned.changedText,
 			mechanicalResult: planned.mechanicalResult,
@@ -17190,7 +17600,7 @@ function loadPair(corpus, paths) {
 		counterpartText
 	};
 }
-function verbBrief(options) {
+async function verbBrief(options) {
 	const corpus = corpusOf(options);
 	if (options.pairs.length > 0) assertNamedSelections(options, corpus, "brief");
 	const pairs = options.pairs.length > 0 ? selected(options, corpus) : discoveredPairs(options, corpus);
@@ -17207,7 +17617,7 @@ function verbBrief(options) {
 			skipped.push(loaded);
 			continue;
 		}
-		const state = loadPairState(corpus, paths, corpus.readFile(paths.record), loaded.sourceText, loaded.counterpartText);
+		const state = await loadPairState(corpus, paths, corpus.readFile(paths.record), loaded.sourceText, loaded.counterpartText);
 		if (typeof state === "string") {
 			if (options.pairs.length > 0) throw new UsageError(state);
 			skipped.push(state);
@@ -17218,7 +17628,7 @@ function verbBrief(options) {
 			continue;
 		}
 		const terminology = readTerminology(options, loaded.target);
-		for (const plan of planBriefing({
+		for (const plan of await planBriefing({
 			corpus,
 			paths,
 			state,
@@ -17324,7 +17734,7 @@ function usageError(message) {
 	console.error("run \"translate-pair --help\" for usage");
 	process.exitCode = 2;
 }
-function main() {
+async function main() {
 	const argv = process.argv.slice(2);
 	if (argv.includes("--help") || argv.includes("-h")) {
 		console.log(USAGE);
@@ -17352,7 +17762,7 @@ function main() {
 			code = verbWrite(parsed.options);
 			break;
 		case "brief":
-			code = verbBrief(parsed.options);
+			code = await verbBrief(parsed.options);
 			break;
 		case "init":
 			code = verbInit(parsed.options);
@@ -17367,11 +17777,17 @@ function main() {
 	process.exitCode = code;
 }
 try {
-	main();
+	await main();
 } catch (error) {
 	if (error instanceof UsageError) {
 		console.error("translate-pair: " + error.message);
 		process.exitCode = 2;
+	} else if (error instanceof CommandTimeoutError) {
+		console.error("translate-pair: " + JSON.stringify(commandTimeoutEnvelope(error)));
+		process.exitCode = 1;
+	} else if (error instanceof CommandTerminationError) {
+		console.error("translate-pair: " + JSON.stringify(commandTerminationEnvelope(error)));
+		process.exitCode = 1;
 	} else {
 		console.error("translate-pair: " + (error instanceof Error ? error.message : String(error)));
 		process.exitCode = 1;

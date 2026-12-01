@@ -18,6 +18,12 @@
 
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, matchesGlob, resolve } from 'node:path'
+import {
+  CommandTerminationError,
+  CommandTimeoutError,
+  commandTerminationEnvelope,
+  commandTimeoutEnvelope,
+} from '../../scripts/command.ts'
 import { buildCorpus, discoverPairs, pairLanguages, type PairCorpus } from './corpus.ts'
 import { checkPair, regionDrift } from './pairing.ts'
 import {
@@ -28,7 +34,14 @@ import {
   updateTranslationPairingRecord,
 } from './pairing-record.ts'
 import { maskGeneratedRegions, renderGeneratedRegion, spliceGeneratedRegion } from './regions.ts'
-import { loadPairState, mechanicalUpdateErrors, planBriefing, renderBrief, writeBrief } from './update.ts'
+import {
+  loadPairState,
+  mechanicalUpdateErrors,
+  planBriefing,
+  renderBrief,
+  writeBrief,
+  type BriefPlan,
+} from './update.ts'
 import {
   DEFAULT_SOURCE_LANGUAGE,
   DEFAULT_TARGET,
@@ -591,14 +604,14 @@ function loadPair(corpus: PairCorpus, paths: PairPaths): LoadedPair | string {
   return { source: languages.source, target: languages.target, sourceText, counterpartText }
 }
 
-function verbBrief(options: Options): number {
+async function verbBrief(options: Options): Promise<number> {
   const corpus = corpusOf(options)
   if (options.pairs.length > 0) assertNamedSelections(options, corpus, 'brief')
   const pairs = options.pairs.length > 0 ? selected(options, corpus) : discoveredPairs(options, corpus)
   if (pairs.length === 0) {
     throw new UsageError('brief selected no existing pair; nothing to brief is not a green brief')
   }
-  const plans: { plan: ReturnType<typeof planBriefing>[number]; terminology: string }[] = []
+  const plans: { plan: BriefPlan; terminology: string }[] = []
   const drifts: string[] = []
   const skipped: string[] = []
   for (const paths of pairs) {
@@ -611,7 +624,7 @@ function verbBrief(options: Options): number {
       continue
     }
     const recordText = corpus.readFile(paths.record) as string
-    const state = loadPairState(corpus, paths, recordText, loaded.sourceText, loaded.counterpartText)
+    const state = await loadPairState(corpus, paths, recordText, loaded.sourceText, loaded.counterpartText)
     if (typeof state === 'string') {
       if (options.pairs.length > 0) throw new UsageError(state)
       skipped.push(state)
@@ -625,7 +638,7 @@ function verbBrief(options: Options): number {
       continue
     }
     const terminology = readTerminology(options, loaded.target)
-    for (const plan of planBriefing({
+    for (const plan of await planBriefing({
       corpus,
       paths,
       state,
@@ -755,7 +768,7 @@ function usageError(message: string): void {
   process.exitCode = 2
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const argv = process.argv.slice(2)
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log(USAGE)
@@ -783,7 +796,7 @@ function main(): void {
       code = verbWrite(parsed.options)
       break
     case 'brief':
-      code = verbBrief(parsed.options)
+      code = await verbBrief(parsed.options)
       break
     case 'init':
       code = verbInit(parsed.options)
@@ -799,11 +812,17 @@ function main(): void {
 }
 
 try {
-  main()
+  await main()
 } catch (error) {
   if (error instanceof UsageError) {
     console.error('translate-pair: ' + error.message)
     process.exitCode = 2
+  } else if (error instanceof CommandTimeoutError) {
+    console.error('translate-pair: ' + JSON.stringify(commandTimeoutEnvelope(error)))
+    process.exitCode = 1
+  } else if (error instanceof CommandTerminationError) {
+    console.error('translate-pair: ' + JSON.stringify(commandTerminationEnvelope(error)))
+    process.exitCode = 1
   } else {
     console.error('translate-pair: ' + (error instanceof Error ? error.message : String(error)))
     process.exitCode = 1
