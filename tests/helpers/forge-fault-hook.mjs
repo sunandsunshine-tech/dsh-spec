@@ -115,7 +115,10 @@ function holdBeforeBarrier() {
 function pauseUntilReleased() {
   if (pauseReady === undefined || pauseRelease === undefined)
     throw new Error('pause requires DSH_FORGE_TEST_PAUSE_READY and DSH_FORGE_TEST_PAUSE_RELEASE')
-  original.writeFileSync(pauseReady, String(process.pid))
+  // Path existence is the readiness event, so publish the complete PID atomically.
+  const temporary = `${pauseReady}.${process.pid}.tmp`
+  original.writeFileSync(temporary, String(process.pid))
+  original.renameSync(temporary, pauseReady)
   const waitArray = new Int32Array(new SharedArrayBuffer(4))
   while (!original.existsSync(pauseRelease)) Atomics.wait(waitArray, 0, 0, 10)
 }
