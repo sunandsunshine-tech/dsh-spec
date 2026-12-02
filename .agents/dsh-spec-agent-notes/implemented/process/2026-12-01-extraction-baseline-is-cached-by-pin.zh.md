@@ -46,7 +46,7 @@ pnpm run baseline:checkout
 
 仓库形态的 provenance 检查从缓存读取 Git 对象，不再要求存在已检出的 submodule。它还断言根 notice 的 tag 与 commit 所指的 pin 都与该 gitlink 相同。功能测试套件仍保持离线；缓存缺失时，会给出运行显式 sync 命令的提示。
 
-`.gitmodules` 把 submodule 标记为 `shallow = true`，供绕过缓存、直接运行标准 Git 命令的调用方回退使用。在必需检查上下文的过渡期内，`checks` 工作流为 Agent Notes 及其兼容性 DCO 抓取完整的超级项目历史，`metadata` 工作流为 DCO 这样做；两者都禁用递归 submodule 检出。`checks` 工作流在功能测试套件之前运行基线 sync。
+`.gitmodules` 把 submodule 标记为 `shallow = true`，供绕过缓存、直接运行标准 Git 命令的调用方回退使用。`checks` 工作流为 Agent Notes 抓取完整的超级项目历史，`metadata` 工作流为 DCO 这样做；两者都禁用递归 submodule 检出。`checks` 工作流在功能测试套件之前运行基线 sync。
 
 仓库常驻指令（standing instructions）和贡献者指南要求在 `pnpm test` 前执行 sync，只允许需要上游树的任务进行检出，并从常规工作流中省略递归更新。现有的 worktree 本地 submodule 存储仍由 Git 的 worktree 本地 submodule 机制拥有；[基线缓存清理决策](2026-12-01-baseline-cleanup-removes-unborrowed-caches.zh.md)明确将它们排除在只处理缓存的边界之外。
 

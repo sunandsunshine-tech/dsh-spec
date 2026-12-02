@@ -1,7 +1,7 @@
 name: checks
 
 # Code and media evidence for a pull request or landed main commit. Metadata
-# has its own required context. The test matrix and media jobs are required
+# has its own required context. The Node test jobs and media job are required
 # directly so a changed event publishes their pending results immediately.
 
 on:
@@ -20,15 +20,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}
 
 jobs:
-  test:
-    name: test (Node ${{ matrix.node }})
+  test-node-24:
+    name: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata-edit test (Node 24.11.0)' || 'test (Node 24.11.0)' }}
     if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['24.11.0', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,12 +36,35 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.21.0
-          runtime: node@${{ matrix.node }}
+          runtime: node@24.11.0
+          cache: true
+          require-lockfile: true
+
+      - name: the extraction baseline
+        run: pnpm run baseline:sync
+
+      - name: the functional suite
+        run: pnpm test
+
+  test-node-26:
+    name: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata-edit test (Node 26)' || 'test (Node 26)' }}
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          version: 12.21.0
+          runtime: node@26
           cache: true
           require-lockfile: true
 
       - name: the shipped corpus
-        if: matrix.node == '26'
         env:
           # The notes archive baseline is the commit the change is offered against, not the change's
           # own tip: reading HEAD would trust a manifest the change itself rewrote.
@@ -53,11 +72,9 @@ jobs:
         run: pnpm run check:corpus
 
       - name: source formatting, lint and types
-        if: matrix.node == '26'
         run: pnpm run check:static
 
       - name: the shipped script bundles
-        if: matrix.node == '26'
         run: pnpm run skill:verify-bundles
 
       - name: the extraction baseline
@@ -67,7 +84,7 @@ jobs:
         run: pnpm test
 
   media:
-    name: media (Node 26)
+    name: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata-edit media (Node 26)' || 'media (Node 26)' }}
     if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)
     runs-on: ubuntu-26.04
     timeout-minutes: 5

@@ -1,0 +1,37 @@
+# Pairing consistency record for 2026-12-01-ci-and-test-reliability-order.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-01-ci-and-test-reliability-order.md --target <lang>
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage:
+  en: cba7db7b7818bbdc
+  zh: a4f04e68fb441bab
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/problem:
+  en: 2e90a63de3c4f5f0
+  zh: 30781a2bce79a0d9
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision:
+  en: 7a47a2cfa0024b00
+  zh: 48786a15e5402922
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/metadata-and-required-contexts:
+  en: 4440bca132faaa96
+  zh: c5d0a54839c43dd6
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/code-and-media-execution:
+  en: d854a37bbdbf15d6
+  zh: 7fadd7daf48a1e2a
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/test-isolation-and-bounds:
+  en: 1655b1da107c1d93
+  zh: cc5db4b04c190f97
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/forge-recovery:
+  en: a2f306844a78b399
+  zh: 87c3f1a7ac597fcf
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/measurement-and-migration:
+  en: 2e247128b492b50d
+  zh: 8b730f8ba45c3eeb
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/alternatives-considered:
+  en: ac0bc06818410fd8
+  zh: 4183565e3295fbb1
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/verification:
+  en: 945db29887b92e1c
+  zh: a554828e073f2222
+/agent-note-ci-and-test-reliability-come-before-duplicated-coverage/consequences:
+  en: e60e11b520871b48
+  zh: 534f774cc23151b4

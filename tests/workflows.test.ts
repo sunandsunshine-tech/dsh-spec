@@ -27,12 +27,9 @@ interface WorkflowJob {
   name?: string
   if?: unknown
   needs?: string[]
+  strategy?: unknown
   'runs-on'?: string
   'timeout-minutes'?: number
-  strategy?: {
-    'fail-fast'?: boolean
-    matrix?: { node?: unknown }
-  }
   steps: WorkflowStep[]
 }
 
@@ -70,8 +67,14 @@ const CHECKS_CONCURRENCY_GROUP =
 const CANCEL_METADATA_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
 const CANCEL_CHECK_PULL_REQUEST =
   "${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}"
+const METADATA_ONLY_CONDITION =
+  "github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)"
 const CODE_JOB_CONDITION =
   "github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)"
+
+function codeJobName(requiredName: string): string {
+  return `\${{ (${METADATA_ONLY_CONDITION}) && 'metadata-edit ${requiredName}' || '${requiredName}' }}`
+}
 
 function readWorkflow(file: string): Workflow {
   return parse(readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')) as Workflow
@@ -122,6 +125,10 @@ function checksRunCode(payload: EventPayload): boolean {
   return !isMetadataOnlyEdit(payload)
 }
 
+function checksJobName(payload: EventPayload, requiredName: string): string {
+  return isMetadataOnlyEdit(payload) ? `metadata-edit ${requiredName}` : requiredName
+}
+
 test('metadata and code evidence have separate pull-request and main triggers', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
@@ -138,8 +145,8 @@ test('metadata and code evidence have separate pull-request and main triggers', 
   assert.deepEqual(Object.keys(metadata.jobs ?? {}), ['metadata'], 'metadata has exactly one owning job')
   assert.deepEqual(
     Object.keys(checks.jobs ?? {}),
-    ['test', 'media'],
-    'the required code contexts are the direct matrix and media jobs',
+    ['test-node-24', 'test-node-26', 'media'],
+    'the required code contexts are the two direct Node jobs and media job',
   )
 })
 
@@ -155,10 +162,15 @@ test('pull-request concurrency is per PR and main concurrency is per non-cancela
 
 test('checks routes title and body edits away from code while incomplete edits take the safe path', () => {
   const checks = readWorkflow('checks.yml')
-  const testJob = readJob(checks, 'test')
+  const testNode24 = readJob(checks, 'test-node-24')
+  const testNode26 = readJob(checks, 'test-node-26')
   const mediaJob = readJob(checks, 'media')
 
-  assert.equal(testJob.if, CODE_JOB_CONDITION)
+  assert.equal(testNode24.name, codeJobName('test (Node 24.11.0)'))
+  assert.equal(testNode26.name, codeJobName('test (Node 26)'))
+  assert.equal(mediaJob.name, codeJobName('media (Node 26)'))
+  assert.equal(testNode24.if, CODE_JOB_CONDITION)
+  assert.equal(testNode26.if, CODE_JOB_CONDITION)
   assert.equal(mediaJob.if, CODE_JOB_CONDITION)
 
   const pullRequest = { number: 230 }
@@ -267,6 +279,28 @@ test('metadata-only runs use an isolated non-canceling concurrency group', () =>
   assert.equal(checksCancelInProgress(main), false)
 })
 
+test('metadata-only skips emit names outside the required-context contract', () => {
+  const requiredName = 'test (Node 24.11.0)'
+  const pullRequest = { number: 230 }
+  const metadataOnly: EventPayload = {
+    event_name: 'pull_request',
+    event: { action: 'edited', changes: { body: { from: 'old' } }, pull_request: pullRequest },
+  }
+  const code: EventPayload = {
+    event_name: 'pull_request',
+    event: { action: 'synchronize', pull_request: pullRequest },
+  }
+  const retarget: EventPayload = {
+    event_name: 'pull_request',
+    event: { action: 'edited', changes: { base: { from: 'old' } }, pull_request: pullRequest },
+  }
+
+  assert.equal(checksJobName(metadataOnly, requiredName), `metadata-edit ${requiredName}`)
+  assert.notEqual(checksJobName(metadataOnly, requiredName), requiredName)
+  assert.equal(checksJobName(code, requiredName), requiredName)
+  assert.equal(checksJobName(retarget, requiredName), requiredName)
+})
+
 test('metadata owns the roster and both exact DCO modes', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
@@ -302,41 +336,48 @@ test('metadata owns the roster and both exact DCO modes', () => {
   )
 })
 
-test('the test matrix keeps both Node lines and runs version-independent gates only on Node 26', () => {
+test('two direct test jobs keep both Node lines and run version-independent gates only on Node 26', () => {
   const checks = readWorkflow('checks.yml')
-  const job = readJob(checks, 'test')
+  const node24 = readJob(checks, 'test-node-24')
+  const node26 = readJob(checks, 'test-node-26')
 
-  assert.equal(job['runs-on'], 'ubuntu-latest')
-  assert.equal(job['timeout-minutes'], 10)
-  assert.equal(job.strategy?.['fail-fast'], false)
-  assert.deepEqual(job.strategy?.matrix?.node, ['24.11.0', '26'])
-  assert.ok(job.steps.some((step) => step.with?.runtime === 'node@${{ matrix.node }}'))
+  assert.equal(node24.name, codeJobName('test (Node 24.11.0)'))
+  assert.equal(node26.name, codeJobName('test (Node 26)'))
+  assert.equal(node24.strategy, undefined)
+  assert.equal(node26.strategy, undefined)
+  assert.equal(node24['runs-on'], 'ubuntu-latest')
+  assert.equal(node26['runs-on'], 'ubuntu-latest')
+  assert.equal(node24['timeout-minutes'], 10)
+  assert.equal(node26['timeout-minutes'], 10)
+  assert.ok(node24.steps.some((step) => step.with?.runtime === 'node@24.11.0'))
+  assert.ok(node26.steps.some((step) => step.with?.runtime === 'node@26'))
 
   const node26Only = ['the shipped corpus', 'source formatting, lint and types', 'the shipped script bundles']
   for (const name of node26Only) {
-    const step = readStep(job, name)
-    assert.equal(step.if, "matrix.node == '26'")
+    assert.equal(readStep(node26, name).if, undefined)
+    assert.equal(
+      node24.steps.some((step) => step.name === name),
+      false,
+      `${name} must not run on Node 24`,
+    )
   }
 
-  const stepIndex = (name: string): number => {
-    const index = job.steps.findIndex((step) => step.name === name)
-    assert.notEqual(index, -1, `the test job must have ${name}`)
-    return index
+  for (const job of [node24, node26]) {
+    const stepIndex = (name: string): number => {
+      const index = job.steps.findIndex((step) => step.name === name)
+      assert.notEqual(index, -1, `the test job must have ${name}`)
+      return index
+    }
+    const baselineIndex = stepIndex('the extraction baseline')
+    const suiteIndex = stepIndex('the functional suite')
+    assert.ok(baselineIndex < suiteIndex, 'the extraction baseline must be prepared before the suite')
+    assert.equal(job.steps[baselineIndex]?.run, 'pnpm run baseline:sync')
+    assert.equal(job.steps[suiteIndex]?.run, 'pnpm test')
   }
-  const baselineIndex = stepIndex('the extraction baseline')
-  const suiteIndex = stepIndex('the functional suite')
-  for (const name of node26Only) {
-    assert.ok(stepIndex(name) < baselineIndex, `${name} must run before the expensive extraction baseline`)
-  }
-  assert.ok(baselineIndex < suiteIndex, 'the extraction baseline must be prepared before the suite')
-  assert.equal(job.steps[baselineIndex]?.run, 'pnpm run baseline:sync')
-  assert.equal(job.steps[suiteIndex]?.run, 'pnpm test')
-  assert.equal(job.steps[baselineIndex]?.if, undefined, 'Node 24 must synchronize the baseline')
-  assert.equal(job.steps[suiteIndex]?.if, undefined, 'Node 24 must run the functional suite')
 
   for (const name of ['the browser GIF media scenario', 'install the browser GIF media dependency']) {
     assert.equal(
-      job.steps.some((step) => step.name === name),
+      [...node24.steps, ...node26.steps].some((step) => step.name === name),
       false,
       `${name} belongs to the media job`,
     )
@@ -375,15 +416,17 @@ test('the media job pins its runner, preflights both binaries and runs after the
 
 test('the required code contexts are emitted by jobs with no late aggregate dependency', () => {
   const checks = readWorkflow('checks.yml')
-  const testJob = readJob(checks, 'test')
+  const testNode24 = readJob(checks, 'test-node-24')
+  const testNode26 = readJob(checks, 'test-node-26')
   const mediaJob = readJob(checks, 'media')
 
-  assert.deepEqual(Object.keys(checks.jobs ?? {}), ['test', 'media'])
-  assert.equal(testJob.needs, undefined)
+  assert.deepEqual(Object.keys(checks.jobs ?? {}), ['test-node-24', 'test-node-26', 'media'])
+  assert.equal(testNode24.needs, undefined)
+  assert.equal(testNode26.needs, undefined)
   assert.equal(mediaJob.needs, undefined)
-  assert.equal(testJob.name, 'test (Node ${{ matrix.node }})')
-  assert.equal(mediaJob.name, 'media (Node 26)')
-  assert.deepEqual(testJob.strategy?.matrix?.node, ['24.11.0', '26'])
+  assert.equal(testNode24.name, codeJobName('test (Node 24.11.0)'))
+  assert.equal(testNode26.name, codeJobName('test (Node 26)'))
+  assert.equal(mediaJob.name, codeJobName('media (Node 26)'))
 })
 
 test('the vendored submission has an outer execution timeout', () => {

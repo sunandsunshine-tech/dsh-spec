@@ -20,7 +20,7 @@ Status: implemented
 
 **公开的提交身份是 GitHub noreply 地址。** 仓库转公开之前改写每个提交的作者与 committer 邮箱,此时还没有 fork、没有外部 clone、也没有不可变 release;先在账号侧打开邮箱隐私设置,让改写后的身份在下次推送时不被拦回。
 
-**检查 CI 用权限最小的工作流把元数据与代码证据分开。** `.github/workflows/metadata.yml` 与 `.github/workflows/checks.yml` 都在 PR（Pull Request）和 `push: [main]` 上触发,声明 `permissions: {contents: read}`,检出时开 `fetch-depth: 0`,并把每个第三方 action 钉到全长 commit SHA。`metadata.yml` 校验 DCO 名册与按模式区分的 DCO 检查结果。在必需的上下文过渡期间，`checks.yml` 会在仍在生效的必需聚合检查中重复 DCO，并针对每个 PR 事件运行完整路径；规则集同时要求 `metadata` 和 `checks` 之后，这项重复的 DCO 检查才会退役，仅修改元数据的编辑也才能使用轻量路径。`checks.yml` 在 Node 24.11.0 与 Node 26 上运行基线同步和完整功能测试套件,只在 Node 26 上运行语料、静态和 bundle 检查,并在独立的 Node 26 作业中运行真实媒体场景。两份 workflow 都会让每个 `main` SHA 拥有独立、不可取消的运行。支持线与构建目标遵循[开发工具链跟随当前 Node 实现](2026-11-20-development-toolchain-tracks-current-node.zh.md)。vendored 依赖快照由另一份 workflow `.github/workflows/vendored.yml` 只在 `push: [main]` 时提交,权限 `contents: write`,不加定时器。
+**检查 CI 用权限最小的工作流把元数据与代码证据分开。** `.github/workflows/metadata.yml` 与 `.github/workflows/checks.yml` 都在 PR（Pull Request）和 `push: [main]` 上触发,声明 `permissions: {contents: read}`,检出时开 `fetch-depth: 0`,并把每个第三方 action 钉到全长 commit SHA。`metadata.yml` 校验 DCO 名册与按模式区分的 DCO 检查结果。规则集直接要求 `metadata`、两个 Node 测试作业上下文与媒体作业上下文。仅修改 PR 标题或正文时，`metadata` 会重跑，直接代码作业则在非必需的 `metadata-edit ...` 名称下被跳过，使精确 SHA 上此前的代码证据保持权威。`checks.yml` 在 Node 24.11.0 与 Node 26 上运行基线同步和完整功能测试套件,只在 Node 26 上运行语料、静态和 bundle 检查,并在独立的 Node 26 作业中运行真实媒体场景。两份 workflow 都会让每个 `main` SHA 拥有独立、不可取消的运行。支持线与构建目标遵循[开发工具链跟随当前 Node 实现](2026-11-20-development-toolchain-tracks-current-node.zh.md)。vendored 依赖快照由另一份 workflow `.github/workflows/vendored.yml` 只在 `push: [main]` 时提交,权限 `contents: write`,不加定时器。
 
 **仓库页面保持最小。** 不加 homepage;Issues 开;Wiki、Discussions 与 Projects 关。
 

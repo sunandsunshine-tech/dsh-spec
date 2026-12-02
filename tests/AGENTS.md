@@ -25,7 +25,7 @@ pnpm run test:browser-gif
 ```
 
 This separate media scenario requires `ffmpeg` and `ffprobe`. It runs once on Node 26 in CI so the
-Node matrix does not repeat the same external media process; CI installs the binaries only for that
+two Node test jobs do not repeat the same external media process; CI installs the binaries only for that
 line, and the test fails rather than skipping when either binary is absent.
 
 ## Layout
@@ -49,9 +49,9 @@ line, and the test fails rather than skipping when either binary is absent.
 | `cli-contract.test.ts` | The shared command-line contract: `--help`/`-h`, unknown-option diagnostics, exit codes and indented JSON, checked across the repository and bundled scripts. |
 | `dco.test.ts` | `scripts/verify-dco.ts`: every unfolded LF or CRLF final-block sign-off, hostile separator-safe metadata, per-SHA GitHub committer and signature facts, Git's actual prospective PR subjects by non-merge commit count, and the explicit one-parent positive true-end post-squash mode. |
 | `dco-authorization.test.ts` | `scripts/dco-authorization.ts` and `.github/dco-authors.yml`: strict standing-signoff schema, exact signer name-and-email resolution, duplicate and malformed-entry rejection, safe diagnostics, and the CI roster gate. |
-| `workflows.test.ts` | The metadata and code workflow split: title/body-only routing, the safe full path for code changes, base retargets and incomplete edits, per-PR and per-SHA concurrency, the two Node lines, Node 26-only version-independent gates, the media job, timeout budgets and the direct required test/media contexts. It parses the declared values directly; real GitHub event and skipped-check behaviour remain external evidence. |
+| `workflows.test.ts` | The metadata and code workflow split: title/body-only routing under non-required names, the safe full path for code changes, base retargets and incomplete edits, per-PR and per-SHA concurrency, the two Node lines, Node 26-only version-independent gates, the media job, timeout budgets and the direct required test/media contexts. It parses the declared values directly; real GitHub event and check-run behaviour remain external evidence. |
 | `command-timeout.test.ts` | The shared command executor: asynchronous and synchronous timeout identity, stable termination-failure identity, nested cause preservation across the supervisor, process-tree quiescence, stdin failure propagation, leaf termination and the helper's worst-case budget. |
-| `toolchain.test.ts` | The pinned pnpm version agreeing across `package.json`, the checks workflow and the lockfile's self-management document; the Node engine, CI matrix, type-check configuration, direct toolchain pins, format/lint/type negative controls and shipped bundle targets. |
+| `toolchain.test.ts` | The pinned pnpm version agreeing across `package.json`, the checks workflow and the lockfile's self-management document; the Node engine, fixed Node test jobs, type-check configuration, direct toolchain pins, format/lint/type negative controls and shipped bundle targets. |
 | `check-bundles.test.ts` | `scripts/check-bundles.ts`: changed, missing and extra committed-bundle states through the comparison function. |
 | `build-skills.test.ts` | `scripts/build-skills.ts`: a successful build that writes nothing gets a clean diagnostic instead of an ENOENT crash. |
 | `sync-baseline.test.ts` | `scripts/sync-baseline.ts`: exact gitlink resolution, depth-one cache creation and reuse, tag fallback, cooperative lock identity and cleanup, synchronous callback constraints, offline checks, extraction checkout and fail-closed preservation of foreign or dirty paths. |
