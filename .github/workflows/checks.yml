@@ -1,8 +1,9 @@
 name: checks
 
 # Code and media evidence for a pull request or landed main commit. Metadata
-# has its own required context. The Node test jobs and media job are required
-# directly so a changed event publishes their pending results immediately.
+# has its own required context. Every edited event publishes the same required
+# job names, while a title/body-only edit waits for and mirrors the preceding
+# code result instead of rerunning the tests.
 
 on:
   pull_request:
@@ -12,27 +13,19 @@ on:
 
 permissions:
   contents: read
-
-env:
-  RUN_CODE_EVIDENCE: ${{ github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null) }}
+  checks: read
 
 concurrency:
-  # A metadata-only edit gets its own run-scoped group, so it cannot cancel a
-  # full code run for the same PR. A base retarget remains on the code path.
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && format('metadata-edit-{0}-{1}', github.event.pull_request.number, github.run_id) || format('pr-{0}', github.event.pull_request.number)) || format('main-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}
 
 jobs:
   test-node-24:
-    name: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata-edit test (Node 24.11.0)' || 'test (Node 24.11.0)' }}
+    name: test (Node 24.11.0)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - name: validate the code-evidence route
-        run: test "$RUN_CODE_EVIDENCE" = true || test "$RUN_CODE_EVIDENCE" = false
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUN_CODE_EVIDENCE == 'true'
         with:
           fetch-depth: 0
           submodules: false
@@ -40,45 +33,69 @@ jobs:
       # One step provides pnpm and Node. `version` stays explicit because both workflows and the
       # lockfile record it; `require-lockfile` keeps the workspace install frozen.
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        if: env.RUN_CODE_EVIDENCE == 'true'
         with:
           version: 12.21.0
           runtime: node@24.11.0
           cache: true
           require-lockfile: true
 
+      - id: route
+        name: route code evidence
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
+          CHECK_NAME: test (Node 24.11.0)
+          EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/route-code-evidence.ts
+
+      - name: preserve the previous code result
+        if: steps.route.outputs.run_code == 'false'
+        env:
+          PRIOR_CONCLUSION: ${{ steps.route.outputs.prior_conclusion }}
+        run: test "$PRIOR_CONCLUSION" = success
+
       - name: the extraction baseline
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm run baseline:sync
 
       - name: the functional suite
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm test
 
   test-node-26:
-    name: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata-edit test (Node 26)' || 'test (Node 26)' }}
+    name: test (Node 26)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - name: validate the code-evidence route
-        run: test "$RUN_CODE_EVIDENCE" = true || test "$RUN_CODE_EVIDENCE" = false
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUN_CODE_EVIDENCE == 'true'
         with:
           fetch-depth: 0
           submodules: false
 
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        if: env.RUN_CODE_EVIDENCE == 'true'
         with:
           version: 12.21.0
           runtime: node@26
           cache: true
           require-lockfile: true
 
+      - id: route
+        name: route code evidence
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
+          CHECK_NAME: test (Node 26)
+          EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/route-code-evidence.ts
+
+      - name: preserve the previous code result
+        if: steps.route.outputs.run_code == 'false'
+        env:
+          PRIOR_CONCLUSION: ${{ steps.route.outputs.prior_conclusion }}
+        run: test "$PRIOR_CONCLUSION" = success
+
       - name: the shipped corpus
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         env:
           # The notes archive baseline is the commit the change is offered against, not the change's
           # own tip: reading HEAD would trust a manifest the change itself rewrote.
@@ -86,51 +103,62 @@ jobs:
         run: pnpm run check:corpus
 
       - name: source formatting, lint and types
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm run check:static
 
       - name: the shipped script bundles
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm run skill:verify-bundles
 
       - name: the extraction baseline
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm run baseline:sync
 
       - name: the functional suite
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm test
 
   media:
-    name: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) && 'metadata-edit media (Node 26)' || 'media (Node 26)' }}
+    name: media (Node 26)
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: validate the code-evidence route
-        run: test "$RUN_CODE_EVIDENCE" = true || test "$RUN_CODE_EVIDENCE" = false
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUN_CODE_EVIDENCE == 'true'
         with:
           fetch-depth: 0
           submodules: false
 
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        if: env.RUN_CODE_EVIDENCE == 'true'
         with:
           version: 12.21.0
           runtime: node@26
           cache: true
           require-lockfile: true
 
+      - id: route
+        name: route code evidence
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
+          CHECK_NAME: media (Node 26)
+          EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CODE_EVIDENCE_GUARD_TIMEOUT_MS: '300000'
+        run: node scripts/route-code-evidence.ts
+
+      - name: preserve the previous code result
+        if: steps.route.outputs.run_code == 'false'
+        env:
+          PRIOR_CONCLUSION: ${{ steps.route.outputs.prior_conclusion }}
+        run: test "$PRIOR_CONCLUSION" = success
+
       - name: install the browser GIF media dependency
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes ffmpeg
 
       - name: preflight the media binaries
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: |
           command -v ffmpeg
           command -v ffprobe
@@ -138,5 +166,5 @@ jobs:
           ffprobe -version
 
       - name: the browser GIF media scenario
-        if: env.RUN_CODE_EVIDENCE == 'true'
+        if: steps.route.outputs.run_code == 'true'
         run: pnpm run test:browser-gif

@@ -23,9 +23,9 @@ The final Stage 2 ruleset requires `metadata`, both Node test-job contexts and t
 
 The job has a five-minute timeout. Pull-request runs use a per-PR concurrency group and cancel a superseded run for the same PR; each `main` SHA has its own non-cancelable group.
 
-`checks.yml` continues to listen to `edited` because GitHub reports a base-branch retarget as `edited`, not `synchronize`. A title- or body-only edit runs in an independent per-run concurrency group. Its code jobs keep running only to publish non-required `metadata-edit ...` contexts, but every checkout, setup, test, corpus, static, bundle and media step is skipped. It therefore leaves the exact SHA's previous required contexts authoritative; a skipped job cannot replace an earlier failure or pending result with success. A base retarget, a code update, an `edited` payload containing a base change, or an `edited` event without change details takes the full code path and emits the required names.
+`checks.yml` continues to listen to `edited` because GitHub reports a base-branch retarget as `edited`, not `synchronize`. A title- or body-only edit runs in an independent per-run concurrency group. Its three required jobs keep their exact names. After checkout and toolchain setup, `scripts/route-code-evidence.ts` queries the latest earlier check run with the same name on the exact SHA and excludes the current run. No earlier result takes the full code path. A pending earlier result is awaited within the job budget. A completed earlier result is mirrored: `success` skips the code steps, while failure, cancellation or an unknown conclusion fails the new job. A newer `checks` suite therefore still contains all three required contexts, and a skipped result can replace an earlier result only with the same successful conclusion. A base retarget, a code update, an `edited` payload containing a base change, or an `edited` event without change details takes the full code path and emits fresh pending results immediately.
 
-The required contexts are emitted by `test-node-24`, `test-node-26` and `media` directly, so a base retarget publishes their new pending results without waiting for a post-dependency aggregate job to be created. On the full code path, the two Node jobs use fixed names. A matrix job whose entire matrix is skipped by a job-level condition does not expand its legs, so it publishes only a placeholder context rather than the two named required contexts. A same-PR code event may cancel an earlier code run, while every `main` SHA has an independent, non-cancelable run.
+The required contexts are emitted by `test-node-24`, `test-node-26` and `media` directly, so a base retarget publishes their new pending results without waiting for a post-dependency aggregate job to be created. All three jobs keep fixed names on both the code and title/body-only paths. A matrix job whose entire matrix is skipped by a job-level condition does not expand its legs, so it publishes only a placeholder context rather than the two named required contexts. A same-PR code event may cancel an earlier code run, while every `main` SHA has an independent, non-cancelable run.
 
 ### Code and media execution
 
@@ -34,7 +34,7 @@ The `checks` workflow owns code, corpus and media evidence:
 - both Node 24.11 and Node 26 run baseline synchronization and the complete functional suite;
 - Node 26 alone runs corpus, static and bundle checks;
 - a separate Node 26 media job on `ubuntu-26.04` installs ffmpeg, preflights `ffmpeg` and `ffprobe`, then runs the real-media scenario in parallel with both Node test jobs;
-- each Node test job, the metadata job and the media job have named timeout budgets derived from observed successful durations.
+- each Node test job, the metadata job and the media job have named timeout budgets derived from observed successful durations and the bounded wait for earlier evidence.
 
 ### Test isolation and bounds
 
@@ -74,7 +74,9 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 **Require a late aggregate job.** A job with dependencies is not created until those dependencies finish. On a base retarget, the unchanged head SHA can therefore retain the aggregate's old successful result while the new code jobs are still running. Direct job contexts publish the current state immediately.
 
-**Keep the Node test matrix and skip the job on metadata-only edits.** A matrix job with a false job-level condition is not expanded, so GitHub publishes only the unexpanded placeholder name instead of the two required leg names. Fixed direct jobs instead keep the job active, skip every code step and publish a non-required metadata-edit context, leaving an earlier exact-SHA result authoritative.
+**Rename the skipped jobs to non-required metadata-edit contexts.** GitHub evaluates required checks only against the latest check suite for each workflow. A later metadata-only `checks` suite that lacks the three required names hides the earlier suite even though its check runs remain visible in API and pull-request rollups. Keeping the exact names and mirroring the earlier conclusion preserves both the required contract and the skip.
+
+**Delete `edited` from `checks.yml` and route retargets elsewhere.** GitHub reports a base retarget as `edited`; reusable workflow jobs also acquire caller-qualified names. The current required names would either stop updating or retain a stale success. One workflow with exact names and a result-aware guard keeps the required-check lineage intact.
 
 **Raise the 250 ms browser interval.** Extra time does not identify the phase being tested and remains load-sensitive. Separating readiness and capture establishes the awaited state.
 
@@ -90,11 +92,11 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 ## Verification
 
-The workflow contract test exercises the event-routing truth table: `opened`, `synchronize`, `reopened`, title edit, body edit, base retarget, base plus title or body edit, an `edited` event without change details and `main` push. It proves the metadata-only concurrency group differs from the code and retarget groups, does not cancel, and that required names appear only on the full code path from fixed direct jobs with no late aggregate dependency. A real pending-result smoke must keep the PR blocked while a title/body edit publishes only the non-required skip names.
+The workflow contract test runs the production edit classifier and prior-result router directly. It covers title, body, title plus body, base retarget, base plus body, unknown fields, missing details, malformed payloads, no earlier check, earlier success, earlier failure and a pending earlier result. The workflow structure test proves every required job keeps its exact name, excludes the current run from the lookup, waits for the earlier result, and skips only after `success`. A real GitHub smoke must prove that a metadata-only `checks` suite contains all three required names and remains mergeable after an exact-head success; a failed earlier result is the required negative control.
 
 The test topology is pinned by `tests/test-entry.test.ts`. Fixture isolation, browser phase boundaries, command identities, process-tree quiescence, forge overlap and retained browser evidence have focused tests named in `tests/AGENTS.md`.
 
-The required-context cutover used the green `checks` and `metadata` runs on `ce8eb1a1` before ruleset `24040804` first required both contexts. The ruleset now requires the four direct contexts. Stage 2 validates them on the exact candidate head, then performs a metadata-only edit while code evidence is pending and confirms that only the non-required skip names are published and the PR remains blocked. After the full run succeeds, the same required contexts must remain successful through title and body edits; the landed `main` SHA must publish them again.
+The required-context cutover used the green `checks` and `metadata` runs on `ce8eb1a1` before ruleset `24040804` first required both contexts. The ruleset now requires the four direct contexts. Stage 2 validates them on the exact candidate head, observes a metadata-only edit while code evidence is pending, then confirms the same three required names appear in the new suite and mirror the completed earlier result. After the full run succeeds, title and body edits must keep the four required contexts successful; the landed `main` SHA must publish them again.
 
 ## Consequences
 
@@ -104,4 +106,4 @@ The 30-second test timeout and four workers are calibrated from observed success
 
 The forge recovery loop remains cooperative with other recover processes; unrelated filesystem failures are not retried, and arbitrary external mutation remains outside its guarantee. Moving ffmpeg to a separate job overlaps installation with tests but adds a second runner and makes the ruleset require that job directly.
 
-Title and body edits avoid both Node test jobs and preserve the same SHA's prior required results by emitting only non-required skip names. Every code-bearing event takes the conservative full path. The two Node test-job names and the media job name are part of the ruleset contract, so changing any of them requires an atomic ruleset migration.
+Title and body edits avoid the functional suites while preserving the same SHA's prior required results through exact-name, result-aware guards. The guards add checkout, toolchain setup and a GitHub check-run lookup to metadata edits. Every code-bearing event takes the conservative full path. The two Node test-job names and the media job name are part of the ruleset contract, so changing any of them requires an atomic ruleset migration.

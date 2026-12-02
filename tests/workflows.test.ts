@@ -1,10 +1,8 @@
 /**
  * The workflow split between metadata and code evidence.
  *
- * These cases parse the checked-in YAML and pin the structural contract. The event payload helpers
- * below are expected truth-table models for the small expressions the workflows declare; they do
- * not execute the GitHub Actions expression language. Real event behaviour remains GitHub's
- * responsibility.
+ * These cases parse the checked-in YAML and pin the structural contract. The edit classifier runs
+ * the production script directly. GitHub remains responsible for executing workflow expressions.
  */
 
 import assert from 'node:assert/strict'
@@ -12,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'yaml'
+import { isMetadataOnlyChanges, routeCodeEvidence, selectPreviousCheckRun } from '../scripts/route-code-evidence.ts'
 import { REPO_ROOT } from './helpers/fixtures.ts'
 
 interface WorkflowStep {
@@ -26,11 +25,14 @@ interface WorkflowStep {
 interface WorkflowJob {
   name?: string
   if?: unknown
-  needs?: string[]
+  needs?: string | string[]
+  uses?: string
   strategy?: unknown
   'runs-on'?: string
   'timeout-minutes'?: number
-  steps: WorkflowStep[]
+  outputs?: Record<string, unknown>
+  permissions?: Record<string, unknown>
+  steps?: WorkflowStep[]
 }
 
 interface Workflow {
@@ -45,21 +47,6 @@ interface Workflow {
   jobs?: Record<string, WorkflowJob>
 }
 
-interface EventPayload {
-  event_name: string
-  event: {
-    action?: string
-    after?: string
-    run_id?: number
-    changes?: {
-      base?: { from?: string }
-      title?: { from?: string }
-      body?: { from?: string }
-    }
-    pull_request?: { number?: number }
-  }
-}
-
 const PULL_REQUEST_TYPES = ['opened', 'synchronize', 'reopened', 'edited']
 const METADATA_CONCURRENCY_GROUP =
   "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
@@ -68,15 +55,8 @@ const CHECKS_CONCURRENCY_GROUP =
 const CANCEL_METADATA_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
 const CANCEL_CHECK_PULL_REQUEST =
   "${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}"
-const METADATA_ONLY_CONDITION =
-  "github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)"
-const CODE_EVIDENCE_CONDITION =
-  "${{ github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null) }}"
-const CODE_STEP_CONDITION = "env.RUN_CODE_EVIDENCE == 'true'"
-
-function codeJobName(requiredName: string): string {
-  return `\${{ (${METADATA_ONLY_CONDITION}) && 'metadata-edit ${requiredName}' || '${requiredName}' }}`
-}
+const RUN_CODE_STEP_CONDITION = "steps.route.outputs.run_code == 'true'"
+const REQUIRED_JOB_NAMES = ['test (Node 24.11.0)', 'test (Node 26)', 'media (Node 26)']
 
 function readWorkflow(file: string): Workflow {
   return parse(readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')) as Workflow
@@ -89,61 +69,33 @@ function readJob(workflow: Workflow, name: string): WorkflowJob {
 }
 
 function readStep(job: WorkflowJob, name: string): WorkflowStep {
-  const selected = job.steps.find((step) => step.name === name)
+  const selected = job.steps?.find((step) => step.name === name)
   assert.ok(selected, `job ${job.name ?? ''} must define the ${name} step`)
   return selected
 }
 
 function runSteps(workflow: Workflow, needle: string): WorkflowStep[] {
   return Object.values(workflow.jobs ?? {}).flatMap((job) =>
-    job.steps.filter((step) => (step.run ?? '').includes(needle)),
+    (job.steps ?? []).filter((step) => (step.run ?? '').includes(needle)),
   )
 }
 
-function isMetadataOnlyEdit(payload: EventPayload): boolean {
-  return (
-    payload.event_name === 'pull_request' &&
-    payload.event.action === 'edited' &&
-    payload.event.changes?.base == null &&
-    (payload.event.changes?.title != null || payload.event.changes?.body != null)
-  )
-}
-
-function checksConcurrencyGroup(payload: EventPayload): string {
-  if (payload.event_name === 'pull_request') {
-    if (isMetadataOnlyEdit(payload)) {
-      return `checks-metadata-edit-${payload.event.pull_request?.number}-${payload.event.run_id}`
-    }
-    return `checks-pr-${payload.event.pull_request?.number}`
-  }
-  return `checks-main-${payload.event.after}`
-}
-
-function checksCancelInProgress(payload: EventPayload): boolean {
-  return payload.event_name === 'pull_request' && !isMetadataOnlyEdit(payload)
-}
-
-function checksRunCode(payload: EventPayload): boolean {
-  return !isMetadataOnlyEdit(payload)
-}
-
-function checksJobName(payload: EventPayload, requiredName: string): string {
-  return isMetadataOnlyEdit(payload) ? `metadata-edit ${requiredName}` : requiredName
-}
-
-test('metadata and code evidence have separate pull-request and main triggers', () => {
+test('metadata and code evidence keep separate triggers and permissions', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
 
   assert.equal(metadata.name, 'metadata')
   assert.equal(checks.name, 'checks')
-  for (const workflow of [metadata, checks]) {
-    assert.deepEqual(workflow.on, {
-      pull_request: { types: PULL_REQUEST_TYPES },
-      push: { branches: ['main'] },
-    })
-    assert.deepEqual(workflow.permissions, { contents: 'read' })
-  }
+  assert.deepEqual(metadata.on, {
+    pull_request: { types: PULL_REQUEST_TYPES },
+    push: { branches: ['main'] },
+  })
+  assert.deepEqual(checks.on, {
+    pull_request: { types: PULL_REQUEST_TYPES },
+    push: { branches: ['main'] },
+  })
+  assert.deepEqual(metadata.permissions, { contents: 'read' })
+  assert.deepEqual(checks.permissions, { contents: 'read', checks: 'read' })
   assert.deepEqual(Object.keys(metadata.jobs ?? {}), ['metadata'], 'metadata has exactly one owning job')
   assert.deepEqual(
     Object.keys(checks.jobs ?? {}),
@@ -152,7 +104,7 @@ test('metadata and code evidence have separate pull-request and main triggers', 
   )
 })
 
-test('pull-request concurrency is per PR and main concurrency is per non-cancelable SHA', () => {
+test('metadata-only runs use an isolated non-canceling concurrency group', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
 
@@ -162,155 +114,172 @@ test('pull-request concurrency is per PR and main concurrency is per non-cancela
   assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
 })
 
-test('checks routes title and body edits away from code while incomplete edits take the safe path', () => {
-  const checks = readWorkflow('checks.yml')
-  const testNode24 = readJob(checks, 'test-node-24')
-  const testNode26 = readJob(checks, 'test-node-26')
-  const mediaJob = readJob(checks, 'media')
-
-  assert.equal(testNode24.name, codeJobName('test (Node 24.11.0)'))
-  assert.equal(testNode26.name, codeJobName('test (Node 26)'))
-  assert.equal(mediaJob.name, codeJobName('media (Node 26)'))
-  assert.equal(checks.env?.RUN_CODE_EVIDENCE, CODE_EVIDENCE_CONDITION)
-  for (const job of [testNode24, testNode26, mediaJob]) {
-    assert.equal(job.if, undefined)
-    const [guard, ...codeSteps] = job.steps
-    assert.equal(guard?.name, 'validate the code-evidence route')
-    assert.equal(guard?.if, undefined)
-    assert.equal(guard?.run, 'test "$RUN_CODE_EVIDENCE" = true || test "$RUN_CODE_EVIDENCE" = false')
-    assert.ok(codeSteps.length > 0, 'each required job must declare its code steps')
-    assert.ok(
-      codeSteps.every((step) => step.if === CODE_STEP_CONDITION),
-      'metadata-only runs must skip every code step',
-    )
-  }
-
-  const pullRequest = { number: 230 }
-  const cases: [string, EventPayload, boolean][] = [
-    ['opened', { event_name: 'pull_request', event: { action: 'opened', pull_request: pullRequest } }, true],
-    ['synchronize', { event_name: 'pull_request', event: { action: 'synchronize', pull_request: pullRequest } }, true],
-    ['reopened', { event_name: 'pull_request', event: { action: 'reopened', pull_request: pullRequest } }, true],
-    [
-      'title edit',
-      {
-        event_name: 'pull_request',
-        event: { action: 'edited', changes: { title: { from: 'old' } }, pull_request: pullRequest },
-      },
-      false,
-    ],
-    [
-      'body edit',
-      {
-        event_name: 'pull_request',
-        event: { action: 'edited', changes: { body: { from: 'old' } }, pull_request: pullRequest },
-      },
-      false,
-    ],
-    [
-      'base retarget',
-      {
-        event_name: 'pull_request',
-        event: { action: 'edited', changes: { base: { from: 'old' } }, pull_request: pullRequest },
-      },
-      true,
-    ],
-    [
-      'base retarget with body edit',
-      {
-        event_name: 'pull_request',
-        event: {
-          action: 'edited',
-          changes: { base: { from: 'old' }, body: { from: 'old' } },
-          pull_request: pullRequest,
-        },
-      },
-      true,
-    ],
-    [
-      'edited without change details',
-      {
-        event_name: 'pull_request',
-        event: { action: 'edited', changes: {}, pull_request: pullRequest },
-      },
-      true,
-    ],
-    ['main push', { event_name: 'push', event: { after: 'a'.repeat(40) } }, true],
+test('only a non-empty title/body subset is metadata-only', () => {
+  const cases: [string, string | undefined, boolean][] = [
+    ['title edit', JSON.stringify({ title: { from: 'old' } }), true],
+    ['body edit', JSON.stringify({ body: { from: 'old' } }), true],
+    ['title and body edit', JSON.stringify({ title: { from: 'old' }, body: { from: 'old' } }), true],
+    ['base retarget', JSON.stringify({ base: { from: 'old' } }), false],
+    ['base retarget with body edit', JSON.stringify({ base: { from: 'old' }, body: { from: 'old' } }), false],
+    ['unknown field only', JSON.stringify({ head: { from: 'old' } }), false],
+    ['unknown field with title', JSON.stringify({ head: { from: 'old' }, title: { from: 'old' } }), false],
+    ['empty changes', '{}', false],
+    ['null changes', 'null', false],
+    ['array changes', '[]', false],
+    ['malformed changes', '{', false],
+    ['missing changes', undefined, false],
   ]
 
-  for (const [name, payload, expectedCode] of cases) {
-    assert.equal(checksRunCode(payload), expectedCode, name)
+  for (const [name, rawChanges, expected] of cases) {
+    assert.equal(isMetadataOnlyChanges(rawChanges), expected, name)
   }
 })
 
-test('metadata-only runs use an isolated non-canceling concurrency group', () => {
-  const pullRequest = { number: 230 }
-  const firstEdit: EventPayload = {
-    event_name: 'pull_request',
-    event: {
-      action: 'edited',
-      changes: { body: { from: 'old' } },
-      pull_request: pullRequest,
-      run_id: 1001,
-    },
+test('the previous check run is selected by id outside the current run', () => {
+  const current = {
+    id: 30,
+    status: 'in_progress',
+    conclusion: null,
+    details_url: 'https://github.com/example/actions/runs/999/job/30',
   }
-  const secondEdit: EventPayload = {
-    event_name: 'pull_request',
-    event: {
-      action: 'edited',
-      changes: { title: { from: 'old' } },
-      pull_request: pullRequest,
-      run_id: 1002,
-    },
+  const older = {
+    id: 10,
+    status: 'completed',
+    conclusion: 'success',
+    details_url: 'https://github.com/example/actions/runs/100/job/10',
   }
-  const code: EventPayload = {
-    event_name: 'pull_request',
-    event: { action: 'synchronize', pull_request: pullRequest, run_id: 1003 },
-  }
-  const retarget: EventPayload = {
-    event_name: 'pull_request',
-    event: {
-      action: 'edited',
-      changes: { base: { from: 'old' } },
-      pull_request: pullRequest,
-      run_id: 1004,
-    },
-  }
-  const main: EventPayload = {
-    event_name: 'push',
-    event: { after: 'a'.repeat(40), run_id: 1005 },
+  const newer = {
+    id: 20,
+    status: 'completed',
+    conclusion: 'failure',
+    details_url: 'https://github.com/example/actions/runs/200/job/20',
   }
 
-  assert.notEqual(checksConcurrencyGroup(firstEdit), checksConcurrencyGroup(code))
-  assert.notEqual(checksConcurrencyGroup(firstEdit), checksConcurrencyGroup(secondEdit))
-  assert.equal(checksConcurrencyGroup(code), checksConcurrencyGroup(retarget))
-  assert.equal(checksConcurrencyGroup(main), `checks-main-${main.event.after}`)
-  assert.equal(checksCancelInProgress(firstEdit), false)
-  assert.equal(checksCancelInProgress(secondEdit), false)
-  assert.equal(checksCancelInProgress(code), true)
-  assert.equal(checksCancelInProgress(retarget), true)
-  assert.equal(checksCancelInProgress(main), false)
+  assert.deepEqual(selectPreviousCheckRun([older, current, newer], '999'), newer)
+  assert.equal(selectPreviousCheckRun([current], '999'), undefined)
 })
 
-test('metadata-only skips emit names outside the required-context contract', () => {
-  const requiredName = 'test (Node 24.11.0)'
-  const pullRequest = { number: 230 }
-  const metadataOnly: EventPayload = {
-    event_name: 'pull_request',
-    event: { action: 'edited', changes: { body: { from: 'old' } }, pull_request: pullRequest },
-  }
-  const code: EventPayload = {
-    event_name: 'pull_request',
-    event: { action: 'synchronize', pull_request: pullRequest },
-  }
-  const retarget: EventPayload = {
-    event_name: 'pull_request',
-    event: { action: 'edited', changes: { base: { from: 'old' } }, pull_request: pullRequest },
+test('a metadata edit runs code only when no prior result exists', async () => {
+  const base = {
+    changes: JSON.stringify({ body: { from: 'old' } }),
+    checkName: 'test (Node 26)',
+    token: 'token',
+    repository: 'example/repository',
+    sha: 'a'.repeat(40),
+    currentRunId: '999',
+    timeoutMs: 100,
+    pollMs: 1,
   }
 
-  assert.equal(checksJobName(metadataOnly, requiredName), `metadata-edit ${requiredName}`)
-  assert.notEqual(checksJobName(metadataOnly, requiredName), requiredName)
-  assert.equal(checksJobName(code, requiredName), requiredName)
-  assert.equal(checksJobName(retarget, requiredName), requiredName)
+  const noPrior = await routeCodeEvidence({
+    ...base,
+    fetchCheckRuns: async () => [],
+  })
+  assert.deepEqual(noPrior, { runCode: true, priorConclusion: '' })
+
+  const priorSuccess = await routeCodeEvidence({
+    ...base,
+    fetchCheckRuns: async () => [
+      {
+        id: 10,
+        status: 'completed',
+        conclusion: 'success',
+        details_url: 'https://github.com/example/actions/runs/100/job/10',
+      },
+    ],
+  })
+  assert.deepEqual(priorSuccess, { runCode: false, priorConclusion: 'success' })
+
+  const priorFailure = await routeCodeEvidence({
+    ...base,
+    fetchCheckRuns: async () => [
+      {
+        id: 10,
+        status: 'completed',
+        conclusion: 'failure',
+        details_url: 'https://github.com/example/actions/runs/100/job/10',
+      },
+    ],
+  })
+  assert.deepEqual(priorFailure, { runCode: false, priorConclusion: 'failure' })
+
+  const codeChange = await routeCodeEvidence({
+    ...base,
+    changes: JSON.stringify({ base: { from: 'old' } }),
+    fetchCheckRuns: async () => {
+      throw new Error('a non-metadata edit must not inspect prior checks')
+    },
+  })
+  assert.deepEqual(codeChange, { runCode: true, priorConclusion: '' })
+})
+
+test('metadata-only work waits for a pending prior result', async () => {
+  let lookups = 0
+  const result = await routeCodeEvidence({
+    changes: JSON.stringify({ title: { from: 'old' } }),
+    checkName: 'test (Node 24.11.0)',
+    token: 'token',
+    repository: 'example/repository',
+    sha: 'a'.repeat(40),
+    currentRunId: '999',
+    timeoutMs: 100,
+    pollMs: 1,
+    fetchCheckRuns: async () => {
+      lookups += 1
+      return [
+        {
+          id: 10,
+          status: lookups === 1 ? 'in_progress' : 'completed',
+          conclusion: lookups === 1 ? null : 'success',
+          details_url: 'https://github.com/example/actions/runs/100/job/10',
+        },
+      ]
+    },
+  })
+
+  assert.equal(lookups, 2)
+  assert.deepEqual(result, { runCode: false, priorConclusion: 'success' })
+})
+
+test('every required job guards and mirrors the previous result before skipping code', () => {
+  const checks = readWorkflow('checks.yml')
+  const jobs = [
+    [readJob(checks, 'test-node-24'), 'test (Node 24.11.0)', 12],
+    [readJob(checks, 'test-node-26'), 'test (Node 26)', 12],
+    [readJob(checks, 'media'), 'media (Node 26)', 6],
+  ] as const
+
+  for (const [job, requiredName, timeout] of jobs) {
+    assert.equal(job.name, requiredName)
+    assert.equal(job['timeout-minutes'], timeout)
+    const route = readStep(job, 'route code evidence')
+    assert.equal(route.env?.CHECK_NAME, requiredName)
+    assert.equal(route.env?.PR_EDIT_CHANGES, '${{ toJSON(github.event.changes) }}')
+    assert.equal(route.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+    assert.equal(route.env?.EVIDENCE_SHA, '${{ github.event.pull_request.head.sha || github.sha }}')
+    assert.equal(route.run, 'node scripts/route-code-evidence.ts')
+
+    const preserve = readStep(job, 'preserve the previous code result')
+    assert.equal(preserve.if, "steps.route.outputs.run_code == 'false'")
+    assert.equal(preserve.env?.PRIOR_CONCLUSION, '${{ steps.route.outputs.prior_conclusion }}')
+    assert.equal(preserve.run, 'test "$PRIOR_CONCLUSION" = success')
+
+    const routeIndex = job.steps?.indexOf(route) ?? -1
+    assert.notEqual(routeIndex, -1)
+    assert.ok((job.steps ?? []).slice(routeIndex + 1).some((step) => step.if === RUN_CODE_STEP_CONDITION))
+  }
+
+  const checksYaml = readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')
+  const routerSource = readFileSync(join(REPO_ROOT, 'scripts/route-code-evidence.ts'), 'utf8')
+  assert.match(checksYaml, /types:\s*\[opened, synchronize, reopened, edited\]/)
+  assert.match(checksYaml, /route-code-evidence\.ts/)
+  assert.doesNotMatch(checksYaml, /metadata-edit test|metadata-edit media/)
+  assert.match(routerSource, /requiredEnvironment\('EVIDENCE_SHA'\)/)
+  assert.doesNotMatch(routerSource, /requiredEnvironment\('GITHUB_SHA'\)/)
+  assert.deepEqual(
+    [readJob(checks, 'test-node-24').name, readJob(checks, 'test-node-26').name, readJob(checks, 'media').name],
+    REQUIRED_JOB_NAMES,
+  )
 })
 
 test('metadata owns the roster and both exact DCO modes', () => {
@@ -353,43 +322,44 @@ test('two direct test jobs keep both Node lines and run version-independent gate
   const node24 = readJob(checks, 'test-node-24')
   const node26 = readJob(checks, 'test-node-26')
 
-  assert.equal(node24.name, codeJobName('test (Node 24.11.0)'))
-  assert.equal(node26.name, codeJobName('test (Node 26)'))
+  assert.equal(node24.name, 'test (Node 24.11.0)')
+  assert.equal(node26.name, 'test (Node 26)')
   assert.equal(node24.strategy, undefined)
   assert.equal(node26.strategy, undefined)
   assert.equal(node24['runs-on'], 'ubuntu-latest')
   assert.equal(node26['runs-on'], 'ubuntu-latest')
-  assert.equal(node24['timeout-minutes'], 10)
-  assert.equal(node26['timeout-minutes'], 10)
-  assert.ok(node24.steps.some((step) => step.with?.runtime === 'node@24.11.0'))
-  assert.ok(node26.steps.some((step) => step.with?.runtime === 'node@26'))
+  assert.equal(node24['timeout-minutes'], 12)
+  assert.equal(node26['timeout-minutes'], 12)
+  assert.ok((node24.steps ?? []).some((step) => step.with?.runtime === 'node@24.11.0'))
+  assert.ok((node26.steps ?? []).some((step) => step.with?.runtime === 'node@26'))
 
   const node26Only = ['the shipped corpus', 'source formatting, lint and types', 'the shipped script bundles']
   for (const name of node26Only) {
-    assert.equal(readStep(node26, name).if, CODE_STEP_CONDITION)
+    assert.equal(readStep(node26, name).if, RUN_CODE_STEP_CONDITION)
     assert.equal(
-      node24.steps.some((step) => step.name === name),
+      (node24.steps ?? []).some((step) => step.name === name),
       false,
       `${name} must not run on Node 24`,
     )
   }
 
   for (const job of [node24, node26]) {
+    const steps = job.steps ?? []
     const stepIndex = (name: string): number => {
-      const index = job.steps.findIndex((step) => step.name === name)
+      const index = steps.findIndex((step) => step.name === name)
       assert.notEqual(index, -1, `the test job must have ${name}`)
       return index
     }
     const baselineIndex = stepIndex('the extraction baseline')
     const suiteIndex = stepIndex('the functional suite')
     assert.ok(baselineIndex < suiteIndex, 'the extraction baseline must be prepared before the suite')
-    assert.equal(job.steps[baselineIndex]?.run, 'pnpm run baseline:sync')
-    assert.equal(job.steps[suiteIndex]?.run, 'pnpm test')
+    assert.equal(steps[baselineIndex]?.run, 'pnpm run baseline:sync')
+    assert.equal(steps[suiteIndex]?.run, 'pnpm test')
   }
 
   for (const name of ['the browser GIF media scenario', 'install the browser GIF media dependency']) {
     assert.equal(
-      [...node24.steps, ...node26.steps].some((step) => step.name === name),
+      [...(node24.steps ?? []), ...(node26.steps ?? [])].some((step) => step.name === name),
       false,
       `${name} belongs to the media job`,
     )
@@ -401,8 +371,9 @@ test('the media job pins its runner, preflights both binaries and runs after the
   const job = readJob(checks, 'media')
 
   assert.equal(job['runs-on'], 'ubuntu-26.04')
-  assert.equal(job['timeout-minutes'], 5)
-  assert.ok(job.steps.some((step) => step.with?.runtime === 'node@26'))
+  assert.equal(job['timeout-minutes'], 6)
+  const steps = job.steps ?? []
+  assert.ok(steps.some((step) => step.with?.runtime === 'node@26'))
 
   const install = readStep(job, 'install the browser GIF media dependency')
   assert.match(install.run ?? '', /sudo apt-get install --yes ffmpeg/)
@@ -421,7 +392,7 @@ test('the media job pins its runner, preflights both binaries and runs after the
   const scenario = readStep(job, 'the browser GIF media scenario')
   assert.equal(scenario.run, 'pnpm run test:browser-gif')
   assert.ok(
-    job.steps.indexOf(preflight) < job.steps.indexOf(scenario),
+    steps.indexOf(preflight) < steps.indexOf(scenario),
     'the media scenario must run after its binary preflight',
   )
 })
@@ -436,9 +407,9 @@ test('the required code contexts are emitted by jobs with no late aggregate depe
   assert.equal(testNode24.needs, undefined)
   assert.equal(testNode26.needs, undefined)
   assert.equal(mediaJob.needs, undefined)
-  assert.equal(testNode24.name, codeJobName('test (Node 24.11.0)'))
-  assert.equal(testNode26.name, codeJobName('test (Node 26)'))
-  assert.equal(mediaJob.name, codeJobName('media (Node 26)'))
+  assert.equal(testNode24.name, 'test (Node 24.11.0)')
+  assert.equal(testNode26.name, 'test (Node 26)')
+  assert.equal(mediaJob.name, 'media (Node 26)')
 })
 
 test('the vendored submission has an outer execution timeout', () => {

@@ -72,7 +72,7 @@ test('the root Node engine and direct toolchain pins agree with the installed Vi
   assert.equal(translate.devDependencies?.['mdast-util-from-markdown'], '2.1.0')
 })
 
-test('the development gate checks the minimum and primary Node lines', () => {
+test('the development gate checks the minimum and primary guarded Node lines', () => {
   const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
     jobs: {
       'test-node-24': {
@@ -86,15 +86,12 @@ test('the development gate checks the minimum and primary Node lines', () => {
       media: { name?: string }
     }
   }
-  assert.match(
-    workflow.jobs['test-node-24'].name ?? '',
-    /&& 'metadata-edit test \(Node 24\.11\.0\)' \|\| 'test \(Node 24\.11\.0\)'/,
-  )
-  assert.match(workflow.jobs['test-node-26'].name ?? '', /&& 'metadata-edit test \(Node 26\)' \|\| 'test \(Node 26\)'/)
+  assert.equal(workflow.jobs['test-node-24'].name, 'test (Node 24.11.0)')
+  assert.equal(workflow.jobs['test-node-26'].name, 'test (Node 26)')
   assert.ok(workflow.jobs['test-node-24'].steps.some((step) => step.with?.runtime === 'node@24.11.0'))
   assert.ok(workflow.jobs['test-node-26'].steps.some((step) => step.with?.runtime === 'node@26'))
   assert.ok(workflow.jobs['test-node-26'].steps.some((step) => step.run === 'pnpm run check:static'))
-  assert.match(workflow.jobs.media.name ?? '', /&& 'metadata-edit media \(Node 26\)' \|\| 'media \(Node 26\)'/)
+  assert.equal(workflow.jobs.media.name, 'media (Node 26)')
 
   const vendored = parse(readFileSync(join(REPO_ROOT, '.github/workflows/vendored.yml'), 'utf8')) as {
     jobs: { submit: { 'timeout-minutes'?: number; steps: { with?: Record<string, string> }[] } }

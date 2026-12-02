@@ -12,11 +12,11 @@
   en: 7a47a2cfa0024b00
   zh: 48786a15e5402922
 /agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/metadata-and-required-contexts:
-  en: 4ffd21eb07c8d2aa
-  zh: 2a4bc935e017439e
+  en: 721cd3a815ef3e5d
+  zh: bd52698e2a3b305b
 /agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/code-and-media-execution:
-  en: d854a37bbdbf15d6
-  zh: 7fadd7daf48a1e2a
+  en: 30386dea10dfc083
+  zh: 2744d9da28255f86
 /agent-note-ci-and-test-reliability-come-before-duplicated-coverage/decision/test-isolation-and-bounds:
   en: 1655b1da107c1d93
   zh: cc5db4b04c190f97
@@ -27,11 +27,11 @@
   en: 2e247128b492b50d
   zh: 8b730f8ba45c3eeb
 /agent-note-ci-and-test-reliability-come-before-duplicated-coverage/alternatives-considered:
-  en: bea000613090ec64
-  zh: ceda000b02ee2636
+  en: 43da94690f620c1b
+  zh: 020828d50d6e45fd
 /agent-note-ci-and-test-reliability-come-before-duplicated-coverage/verification:
-  en: 945db29887b92e1c
-  zh: a554828e073f2222
+  en: 29da4d774ea8a43a
+  zh: 0ee796106f2535e2
 /agent-note-ci-and-test-reliability-come-before-duplicated-coverage/consequences:
-  en: e60e11b520871b48
-  zh: 534f774cc23151b4
+  en: 4a8bf23e7c95fd60
+  zh: c6a650fd75df213e
