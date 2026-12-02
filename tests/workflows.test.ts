@@ -8,7 +8,6 @@
  */
 
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -53,6 +52,12 @@ interface EventPayload {
   event: {
     action?: string
     after?: string
+    run_id?: number
+    changes?: {
+      base?: { from?: string }
+      title?: { from?: string }
+      body?: { from?: string }
+    }
     pull_request?: { number?: number }
   }
 }
@@ -61,9 +66,12 @@ const PULL_REQUEST_TYPES = ['opened', 'synchronize', 'reopened', 'edited']
 const METADATA_CONCURRENCY_GROUP =
   "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
 const CHECKS_CONCURRENCY_GROUP =
-  "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
+  "${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && format('metadata-edit-{0}-{1}', github.event.pull_request.number, github.run_id) || format('pr-{0}', github.event.pull_request.number)) || format('main-{0}', github.sha) }}"
 const CANCEL_METADATA_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
-const CANCEL_CHECK_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
+const CANCEL_CHECK_PULL_REQUEST =
+  "${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}"
+const CODE_JOB_CONDITION =
+  "github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)"
 
 function readWorkflow(file: string): Workflow {
   return parse(readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')) as Workflow
@@ -87,11 +95,31 @@ function runSteps(workflow: Workflow, needle: string): WorkflowStep[] {
   )
 }
 
+function isMetadataOnlyEdit(payload: EventPayload): boolean {
+  return (
+    payload.event_name === 'pull_request' &&
+    payload.event.action === 'edited' &&
+    payload.event.changes?.base == null &&
+    (payload.event.changes?.title != null || payload.event.changes?.body != null)
+  )
+}
+
 function checksConcurrencyGroup(payload: EventPayload): string {
   if (payload.event_name === 'pull_request') {
+    if (isMetadataOnlyEdit(payload)) {
+      return `checks-metadata-edit-${payload.event.pull_request?.number}-${payload.event.run_id}`
+    }
     return `checks-pr-${payload.event.pull_request?.number}`
   }
   return `checks-main-${payload.event.after}`
+}
+
+function checksCancelInProgress(payload: EventPayload): boolean {
+  return payload.event_name === 'pull_request' && !isMetadataOnlyEdit(payload)
+}
+
+function checksRunCode(payload: EventPayload): boolean {
+  return !isMetadataOnlyEdit(payload)
 }
 
 test('metadata and code evidence have separate pull-request and main triggers', () => {
@@ -108,6 +136,11 @@ test('metadata and code evidence have separate pull-request and main triggers', 
     assert.deepEqual(workflow.permissions, { contents: 'read' })
   }
   assert.deepEqual(Object.keys(metadata.jobs ?? {}), ['metadata'], 'metadata has exactly one owning job')
+  assert.deepEqual(
+    Object.keys(checks.jobs ?? {}),
+    ['test', 'media'],
+    'the required code contexts are the direct matrix and media jobs',
+  )
 })
 
 test('pull-request concurrency is per PR and main concurrency is per non-cancelable SHA', () => {
@@ -120,20 +153,118 @@ test('pull-request concurrency is per PR and main concurrency is per non-cancela
   assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
 })
 
-test('all pull-request events rerun the required checks path during the ruleset transition', () => {
+test('checks routes title and body edits away from code while incomplete edits take the safe path', () => {
   const checks = readWorkflow('checks.yml')
-  const code = {
-    event_name: 'pull_request',
-    event: { action: 'synchronize', pull_request: { number: 230 } },
+  const testJob = readJob(checks, 'test')
+  const mediaJob = readJob(checks, 'media')
+
+  assert.equal(testJob.if, CODE_JOB_CONDITION)
+  assert.equal(mediaJob.if, CODE_JOB_CONDITION)
+
+  const pullRequest = { number: 230 }
+  const cases: [string, EventPayload, boolean][] = [
+    ['opened', { event_name: 'pull_request', event: { action: 'opened', pull_request: pullRequest } }, true],
+    ['synchronize', { event_name: 'pull_request', event: { action: 'synchronize', pull_request: pullRequest } }, true],
+    ['reopened', { event_name: 'pull_request', event: { action: 'reopened', pull_request: pullRequest } }, true],
+    [
+      'title edit',
+      {
+        event_name: 'pull_request',
+        event: { action: 'edited', changes: { title: { from: 'old' } }, pull_request: pullRequest },
+      },
+      false,
+    ],
+    [
+      'body edit',
+      {
+        event_name: 'pull_request',
+        event: { action: 'edited', changes: { body: { from: 'old' } }, pull_request: pullRequest },
+      },
+      false,
+    ],
+    [
+      'base retarget',
+      {
+        event_name: 'pull_request',
+        event: { action: 'edited', changes: { base: { from: 'old' } }, pull_request: pullRequest },
+      },
+      true,
+    ],
+    [
+      'base retarget with body edit',
+      {
+        event_name: 'pull_request',
+        event: {
+          action: 'edited',
+          changes: { base: { from: 'old' }, body: { from: 'old' } },
+          pull_request: pullRequest,
+        },
+      },
+      true,
+    ],
+    [
+      'edited without change details',
+      {
+        event_name: 'pull_request',
+        event: { action: 'edited', changes: {}, pull_request: pullRequest },
+      },
+      true,
+    ],
+    ['main push', { event_name: 'push', event: { after: 'a'.repeat(40) } }, true],
+  ]
+
+  for (const [name, payload, expectedCode] of cases) {
+    assert.equal(checksRunCode(payload), expectedCode, name)
   }
-  const titleEdit = {
+})
+
+test('metadata-only runs use an isolated non-canceling concurrency group', () => {
+  const pullRequest = { number: 230 }
+  const firstEdit: EventPayload = {
     event_name: 'pull_request',
-    event: { action: 'edited', pull_request: { number: 230 } },
+    event: {
+      action: 'edited',
+      changes: { body: { from: 'old' } },
+      pull_request: pullRequest,
+      run_id: 1001,
+    },
   }
-  assert.equal(checksConcurrencyGroup(titleEdit), checksConcurrencyGroup(code))
-  assert.equal(readJob(checks, 'test').if, undefined)
-  assert.equal(readJob(checks, 'media').if, undefined)
-  assert.equal(readJob(checks, 'checks').name, 'checks')
+  const secondEdit: EventPayload = {
+    event_name: 'pull_request',
+    event: {
+      action: 'edited',
+      changes: { title: { from: 'old' } },
+      pull_request: pullRequest,
+      run_id: 1002,
+    },
+  }
+  const code: EventPayload = {
+    event_name: 'pull_request',
+    event: { action: 'synchronize', pull_request: pullRequest, run_id: 1003 },
+  }
+  const retarget: EventPayload = {
+    event_name: 'pull_request',
+    event: {
+      action: 'edited',
+      changes: { base: { from: 'old' } },
+      pull_request: pullRequest,
+      run_id: 1004,
+    },
+  }
+  const main: EventPayload = {
+    event_name: 'push',
+    event: { after: 'a'.repeat(40), run_id: 1005 },
+  }
+
+  assert.notEqual(checksConcurrencyGroup(firstEdit), checksConcurrencyGroup(code))
+  assert.notEqual(checksConcurrencyGroup(firstEdit), checksConcurrencyGroup(secondEdit))
+  assert.equal(checksConcurrencyGroup(code), checksConcurrencyGroup(retarget))
+  assert.equal(checksConcurrencyGroup(main), `checks-main-${main.event.after}`)
+  assert.equal(checksCancelInProgress(firstEdit), false)
+  assert.equal(checksCancelInProgress(secondEdit), false)
+  assert.equal(checksCancelInProgress(code), true)
+  assert.equal(checksCancelInProgress(retarget), true)
+  assert.equal(checksCancelInProgress(main), false)
 })
 
 test('metadata owns the roster and both exact DCO modes', () => {
@@ -145,42 +276,13 @@ test('metadata owns the roster and both exact DCO modes', () => {
   assert.equal(job['runs-on'], 'ubuntu-latest')
   assert.equal(job['timeout-minutes'], 5)
   assert.equal(runSteps(metadata, 'node scripts/dco-authorization.ts check').length, 1)
-  assert.equal(
-    runSteps(checks, 'node scripts/dco-authorization.ts check').length,
-    1,
-    'the compatibility path keeps DCO inside required checks during the ruleset transition',
-  )
+  assert.equal(runSteps(checks, 'node scripts/dco-authorization.ts check').length, 0)
+  assert.equal(runSteps(checks, 'verify-dco.ts').length, 0)
+  assert.equal(Object.hasOwn(checks.jobs ?? {}, 'dco'), false)
 
   const roster = readStep(job, 'the DCO auto-signoff roster')
   assert.equal(roster.run, 'node scripts/dco-authorization.ts check')
   assert.equal(roster.if, undefined)
-
-  const pullRequest = readStep(job, "the pull request's Developer Certificate of Origin")
-  assert.equal(pullRequest.if, "github.event_name == 'pull_request'")
-  assert.equal(pullRequest.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
-  assert.equal(pullRequest.env?.DCO_PR_TITLE, '${{ github.event.pull_request.title }}')
-  assert.equal(
-    pullRequest.run,
-    'node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"',
-  )
-
-  const main = readStep(job, "the landed squash commit's Developer Certificate of Origin")
-  assert.equal(main.if, "github.event_name == 'push'")
-  assert.equal(main.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
-  assert.equal(
-    main.run,
-    'node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit',
-  )
-})
-
-test('the compatibility DCO job keeps DCO inside required checks until metadata is required', () => {
-  const checks = readWorkflow('checks.yml')
-  const job = readJob(checks, 'dco')
-
-  assert.equal(job.name, 'dco (compatibility)')
-  assert.equal(job['runs-on'], 'ubuntu-latest')
-  assert.equal(job['timeout-minutes'], 5)
-  assert.equal(runSteps(checks, 'node scripts/dco-authorization.ts check').length, 1)
 
   const pullRequest = readStep(job, "the pull request's Developer Certificate of Origin")
   assert.equal(pullRequest.if, "github.event_name == 'pull_request'")
@@ -271,49 +373,17 @@ test('the media job pins its runner, preflights both binaries and runs after the
   )
 })
 
-test('the checks aggregate requires the complete code, media and transitional DCO path', (t) => {
-  if (process.platform === 'win32') {
-    t.skip('the GitHub Actions aggregate step uses bash')
-    return
-  }
+test('the required code contexts are emitted by jobs with no late aggregate dependency', () => {
   const checks = readWorkflow('checks.yml')
-  const job = readJob(checks, 'checks')
+  const testJob = readJob(checks, 'test')
+  const mediaJob = readJob(checks, 'media')
 
-  assert.equal(job.if, 'always()')
-  assert.deepEqual(job.needs, ['test', 'media', 'dco'])
-  assert.equal(job['runs-on'], 'ubuntu-latest')
-  assert.equal(job['timeout-minutes'], 5)
-
-  const aggregate = readStep(job, 'require the code, media and transitional DCO evidence')
-  assert.equal(aggregate.env?.TEST_RESULT, '${{ needs.test.result }}')
-  assert.equal(aggregate.env?.MEDIA_RESULT, '${{ needs.media.result }}')
-  assert.equal(aggregate.env?.DCO_RESULT, '${{ needs.dco.result }}')
-  assert.match(
-    aggregate.run ?? '',
-    /\[ "\$TEST_RESULT" = "success" \] && \[ "\$MEDIA_RESULT" = "success" \] && \[ "\$DCO_RESULT" = "success" \]/,
-  )
-
-  type JobResult = 'success' | 'failure' | 'cancelled' | 'skipped'
-
-  const controls: [string, JobResult, JobResult, JobResult, boolean][] = [
-    ['complete code path', 'success', 'success', 'success', true],
-    ['code failure with media failure', 'failure', 'failure', 'success', false],
-    ['test failure with media skipped', 'failure', 'skipped', 'success', false],
-    ['test cancelled with media skipped', 'cancelled', 'skipped', 'success', false],
-    ['test skipped with media success', 'skipped', 'success', 'success', false],
-    ['test skipped with media cancelled', 'skipped', 'cancelled', 'success', false],
-    ['test success with media skipped', 'success', 'skipped', 'success', false],
-    ['compatibility DCO failure', 'success', 'success', 'failure', false],
-    ['compatibility DCO skipped', 'success', 'success', 'skipped', false],
-  ]
-  for (const [name, testResult, mediaResult, dcoResult, expected] of controls) {
-    const result = spawnSync('bash', ['-e', '-c', aggregate.run ?? ''], {
-      encoding: 'utf8',
-      env: { ...process.env, TEST_RESULT: testResult, MEDIA_RESULT: mediaResult, DCO_RESULT: dcoResult },
-      timeout: 5_000,
-    })
-    assert.equal(result.status === 0, expected, `${name}: ${(result.stdout ?? '') + (result.stderr ?? '')}`)
-  }
+  assert.deepEqual(Object.keys(checks.jobs ?? {}), ['test', 'media'])
+  assert.equal(testJob.needs, undefined)
+  assert.equal(mediaJob.needs, undefined)
+  assert.equal(testJob.name, 'test (Node ${{ matrix.node }})')
+  assert.equal(mediaJob.name, 'media (Node 26)')
+  assert.deepEqual(testJob.strategy?.matrix?.node, ['24.11.0', '26'])
 })
 
 test('the vendored submission has an outer execution timeout', () => {

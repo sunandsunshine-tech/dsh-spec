@@ -76,19 +76,20 @@ test('the development gate checks the minimum and primary Node lines', () => {
   const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
     jobs: {
       test: {
+        name?: string
         strategy: { matrix: { node: unknown } }
         steps: { if?: unknown; run?: string; with?: Record<string, string> }[]
       }
-      checks: { name?: string; needs?: string[] }
+      media: { name?: string }
     }
   }
+  assert.equal(workflow.jobs.test.name, 'test (Node ${{ matrix.node }})')
   assert.deepEqual(workflow.jobs.test.strategy.matrix.node, ['24.11.0', '26'])
   assert.ok(workflow.jobs.test.steps.some((step) => step.with?.runtime === 'node@${{ matrix.node }}'))
   assert.ok(
     workflow.jobs.test.steps.some((step) => step.run === 'pnpm run check:static' && step.if === "matrix.node == '26'"),
   )
-  assert.equal(workflow.jobs.checks.name, 'checks')
-  assert.deepEqual(workflow.jobs.checks.needs, ['test', 'media', 'dco'])
+  assert.equal(workflow.jobs.media.name, 'media (Node 26)')
 
   const vendored = parse(readFileSync(join(REPO_ROOT, '.github/workflows/vendored.yml'), 'utf8')) as {
     jobs: { submit: { 'timeout-minutes'?: number; steps: { with?: Record<string, string> }[] } }
