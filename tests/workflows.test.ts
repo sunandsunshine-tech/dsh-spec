@@ -37,6 +37,7 @@ interface Workflow {
   name?: string
   on?: Record<string, unknown>
   permissions?: Record<string, unknown>
+  env?: Record<string, string>
   concurrency?: {
     group?: unknown
     'cancel-in-progress'?: unknown
@@ -69,8 +70,9 @@ const CANCEL_CHECK_PULL_REQUEST =
   "${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}"
 const METADATA_ONLY_CONDITION =
   "github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)"
-const CODE_JOB_CONDITION =
-  "github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null)"
+const CODE_EVIDENCE_CONDITION =
+  "${{ github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null || (github.event.changes.title == null && github.event.changes.body == null) }}"
+const CODE_STEP_CONDITION = "env.RUN_CODE_EVIDENCE == 'true'"
 
 function codeJobName(requiredName: string): string {
   return `\${{ (${METADATA_ONLY_CONDITION}) && 'metadata-edit ${requiredName}' || '${requiredName}' }}`
@@ -169,9 +171,19 @@ test('checks routes title and body edits away from code while incomplete edits t
   assert.equal(testNode24.name, codeJobName('test (Node 24.11.0)'))
   assert.equal(testNode26.name, codeJobName('test (Node 26)'))
   assert.equal(mediaJob.name, codeJobName('media (Node 26)'))
-  assert.equal(testNode24.if, CODE_JOB_CONDITION)
-  assert.equal(testNode26.if, CODE_JOB_CONDITION)
-  assert.equal(mediaJob.if, CODE_JOB_CONDITION)
+  assert.equal(checks.env?.RUN_CODE_EVIDENCE, CODE_EVIDENCE_CONDITION)
+  for (const job of [testNode24, testNode26, mediaJob]) {
+    assert.equal(job.if, undefined)
+    const [guard, ...codeSteps] = job.steps
+    assert.equal(guard?.name, 'validate the code-evidence route')
+    assert.equal(guard?.if, undefined)
+    assert.equal(guard?.run, 'test "$RUN_CODE_EVIDENCE" = true || test "$RUN_CODE_EVIDENCE" = false')
+    assert.ok(codeSteps.length > 0, 'each required job must declare its code steps')
+    assert.ok(
+      codeSteps.every((step) => step.if === CODE_STEP_CONDITION),
+      'metadata-only runs must skip every code step',
+    )
+  }
 
   const pullRequest = { number: 230 }
   const cases: [string, EventPayload, boolean][] = [
@@ -354,7 +366,7 @@ test('two direct test jobs keep both Node lines and run version-independent gate
 
   const node26Only = ['the shipped corpus', 'source formatting, lint and types', 'the shipped script bundles']
   for (const name of node26Only) {
-    assert.equal(readStep(node26, name).if, undefined)
+    assert.equal(readStep(node26, name).if, CODE_STEP_CONDITION)
     assert.equal(
       node24.steps.some((step) => step.name === name),
       false,

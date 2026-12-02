@@ -23,7 +23,7 @@ The final Stage 2 ruleset requires `metadata`, both Node test-job contexts and t
 
 The job has a five-minute timeout. Pull-request runs use a per-PR concurrency group and cancel a superseded run for the same PR; each `main` SHA has its own non-cancelable group.
 
-`checks.yml` continues to listen to `edited` because GitHub reports a base-branch retarget as `edited`, not `synchronize`. A title- or body-only edit runs in an independent per-run concurrency group and skips the code jobs under non-required `metadata-edit ...` names. It therefore leaves the exact SHA's previous required contexts authoritative; a skipped job cannot replace an earlier failure or pending result with success. A base retarget, a code update, an `edited` payload containing a base change, or an `edited` event without change details takes the full code path and emits the required names.
+`checks.yml` continues to listen to `edited` because GitHub reports a base-branch retarget as `edited`, not `synchronize`. A title- or body-only edit runs in an independent per-run concurrency group. Its code jobs keep running only to publish non-required `metadata-edit ...` contexts, but every checkout, setup, test, corpus, static, bundle and media step is skipped. It therefore leaves the exact SHA's previous required contexts authoritative; a skipped job cannot replace an earlier failure or pending result with success. A base retarget, a code update, an `edited` payload containing a base change, or an `edited` event without change details takes the full code path and emits the required names.
 
 The required contexts are emitted by `test-node-24`, `test-node-26` and `media` directly, so a base retarget publishes their new pending results without waiting for a post-dependency aggregate job to be created. On the full code path, the two Node jobs use fixed names. A matrix job whose entire matrix is skipped by a job-level condition does not expand its legs, so it publishes only a placeholder context rather than the two named required contexts. A same-PR code event may cancel an earlier code run, while every `main` SHA has an independent, non-cancelable run.
 
@@ -74,7 +74,7 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 **Require a late aggregate job.** A job with dependencies is not created until those dependencies finish. On a base retarget, the unchanged head SHA can therefore retain the aggregate's old successful result while the new code jobs are still running. Direct job contexts publish the current state immediately.
 
-**Keep the Node test matrix and skip the job on metadata-only edits.** A matrix job with a false job-level condition is not expanded, so GitHub publishes only the unexpanded placeholder name instead of the two required leg names. Fixed direct jobs can switch to non-required names only for metadata-only skips, leaving an earlier exact-SHA result authoritative.
+**Keep the Node test matrix and skip the job on metadata-only edits.** A matrix job with a false job-level condition is not expanded, so GitHub publishes only the unexpanded placeholder name instead of the two required leg names. Fixed direct jobs instead keep the job active, skip every code step and publish a non-required metadata-edit context, leaving an earlier exact-SHA result authoritative.
 
 **Raise the 250 ms browser interval.** Extra time does not identify the phase being tested and remains load-sensitive. Separating readiness and capture establishes the awaited state.
 
