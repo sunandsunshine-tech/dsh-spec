@@ -21,10 +21,11 @@ var __exportAll = (all, no_symbols) => {
 /**
 * Bounded command execution shared by repository checks and test fixtures.
 *
-* Commands run in their own process group. A timeout sends SIGTERM to the group, waits for
+* Owned commands run in their own process group. A timeout sends SIGTERM to the group, waits for
 * the configured grace period, sends SIGKILL if any member remains, and waits for quiescence
-* before reporting ERR_COMMAND_TIMEOUT. The synchronous entry point delegates to a short-lived
-* supervisor so synchronous callers retain the same complete teardown.
+* before reporting ERR_COMMAND_TIMEOUT. POSIX synchronous callers use a detached direct command
+* when they do not need an immediate spawn callback; Windows and callback-bearing calls use a
+* short-lived supervisor. The explicit leaf path intentionally owns only its direct child.
 */
 const ERR_COMMAND_TIMEOUT = "ERR_COMMAND_TIMEOUT";
 const ERR_COMMAND_STDIN = "ERR_COMMAND_STDIN";

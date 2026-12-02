@@ -787,7 +787,7 @@ test('archive reads a trusted external baseline with --base-ref', (t) => {
   project.remove(`${ROOT}/implemented/feature/2026-10-02-ship.md`)
   assert.equal(run(project, ['archive', '--write']).status, 0)
   project.commit('seal')
-  const sealCommit = project.gitOk('rev-parse', 'HEAD').trim()
+  const sealCommit = project.gitLeafOk('rev-parse', 'HEAD').trim()
   project.write(`${ROOT}/implemented/process/2026-10-03-next.md`, PROPOSED)
   project.commit('next note')
   const ok = run(project, ['archive', '--base-ref', sealCommit])
@@ -1223,7 +1223,7 @@ test('archive rejects an unsealed artifact beside a tracked manifest', (t) => {
 test('archive --write rejects an artifact added to a sealed unit against the baseline', (t) => {
   const project = makeProject(t)
   seedSealedArchive(project)
-  const sealCommit = project.gitOk('rev-parse', 'HEAD').trim()
+  const sealCommit = project.gitLeafOk('rev-parse', 'HEAD').trim()
   project.write(ROOT + '/archived/feature/2026-10-02-ship.zh.md', archived(IMPLEMENTED))
   const content = project.read(ROOT + '/archived/feature/2026-10-02-ship.zh.md')
   const hash = 'sha256:' + createHash('sha256').update(content).digest('hex')

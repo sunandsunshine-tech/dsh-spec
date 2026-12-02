@@ -1,32 +1,29 @@
 name: checks
 
-# Code and media evidence for a pull request or landed main commit. Metadata
-# has its own workflow. During the required-context transition, every pull
-# request event still runs this full path so the live `checks` rule remains safe.
+# Code and media evidence for pull-request updates and every landed main commit.
+# Every run publishes the exact required names and executes its steps. The
+# ruleset requires an up-to-date branch, so a base change must update the head
+# and produce a synchronize event instead of leaving stale code evidence.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+# All pull-request updates share one cancellable group; each main SHA stays isolated.
 concurrency:
-  # Supersede older pull-request runs while every landed main SHA keeps its own evidence.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}-code', github.event.pull_request.number) || format('main-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: test (Node ${{ matrix.node }})
+  test-node-24:
+    name: test (Node 24.11.0)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['24.11.0', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,25 +35,9 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.21.0
-          runtime: node@${{ matrix.node }}
+          runtime: node@24.11.0
           cache: true
           require-lockfile: true
-
-      - name: the shipped corpus
-        if: matrix.node == '26'
-        env:
-          # The notes archive baseline is the commit the change is offered against, not the change's
-          # own tip: reading HEAD would trust a manifest the change itself rewrote.
-          NOTES_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: pnpm run check:corpus
-
-      - name: source formatting, lint and types
-        if: matrix.node == '26'
-        run: pnpm run check:static
-
-      - name: the shipped script bundles
-        if: matrix.node == '26'
-        run: pnpm run skill:verify-bundles
 
       - name: the extraction baseline
         run: pnpm run baseline:sync
@@ -64,13 +45,10 @@ jobs:
       - name: the functional suite
         run: pnpm test
 
-  # Transitional compatibility: the live ruleset still requires `checks` as its
-  # only DCO-capable context. This job runs for every event until the ruleset
-  # requires `metadata`; a later change removes it with the full-path fallback.
-  dco:
-    name: dco (compatibility)
+  test-node-26:
+    name: test (Node 26)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,21 +62,24 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: the DCO auto-signoff roster
-        run: node scripts/dco-authorization.ts check
-
-      - name: the pull request's Developer Certificate of Origin
-        if: github.event_name == 'pull_request'
+      - name: the shipped corpus
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DCO_PR_TITLE: ${{ github.event.pull_request.title }}
-        run: node scripts/verify-dco.ts --base="${{ github.event.pull_request.base.sha }}" --head="${{ github.event.pull_request.head.sha }}"
+          # The notes archive baseline is the commit the change is offered against, not the change's
+          # own tip: reading HEAD would trust a manifest the change itself rewrote.
+          NOTES_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: pnpm run check:corpus
 
-      - name: the landed squash commit's Developer Certificate of Origin
-        if: github.event_name == 'push'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/verify-dco.ts --base="${{ github.event.before }}" --head="${{ github.sha }}" --mode=squash-commit
+      - name: source formatting, lint and types
+        run: pnpm run check:static
+
+      - name: the shipped script bundles
+        run: pnpm run skill:verify-bundles
+
+      - name: the extraction baseline
+        run: pnpm run baseline:sync
+
+      - name: the functional suite
+        run: pnpm test
 
   media:
     name: media (Node 26)
@@ -131,22 +112,3 @@ jobs:
 
       - name: the browser GIF media scenario
         run: pnpm run test:browser-gif
-
-  checks:
-    # The live ruleset requires this context during the transition, so every event publishes it.
-    name: checks
-    if: always()
-    needs: [test, media, dco]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: require the code, media and transitional DCO evidence
-        env:
-          TEST_RESULT: ${{ needs.test.result }}
-          MEDIA_RESULT: ${{ needs.media.result }}
-          DCO_RESULT: ${{ needs.dco.result }}
-        run: |
-          if [ "$TEST_RESULT" = "success" ] && [ "$MEDIA_RESULT" = "success" ] && [ "$DCO_RESULT" = "success" ]; then
-            exit 0
-          fi
-          exit 1

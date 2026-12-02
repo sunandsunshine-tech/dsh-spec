@@ -31,6 +31,7 @@ import {
   BASELINE_NETWORK_GIT_TIMEOUT_MS,
   BaselineError,
   baselineGitBoundary,
+  baselineGitNeedsSupervision,
   checkoutBaseline,
   inspectBaseline,
   readBaseline,
@@ -129,18 +130,18 @@ function temporaryDirectory(t: TestContext, prefix: string): string {
 function makeBareRemote(t: TestContext, options: BareRemoteOptions = {}): BareRemote {
   const source = makeIsolatedFixture({ 'README.md': 'first\n' }, { cleanup: t })
   source.commit('first commit')
-  const firstPin = source.gitOk('rev-parse', 'HEAD').trim()
+  const firstPin = source.gitLeafOk('rev-parse', 'HEAD').trim()
 
   source.write('README.md', 'baseline\n')
   source.write('docs/baseline.txt', 'pinned baseline\n')
   source.commit('baseline pin')
-  const pin = source.gitOk('rev-parse', 'HEAD').trim()
-  const tree = source.gitOk('rev-parse', 'HEAD^{tree}').trim()
+  const pin = source.gitLeafOk('rev-parse', 'HEAD').trim()
+  const tree = source.gitLeafOk('rev-parse', 'HEAD^{tree}').trim()
 
   source.write('README.md', 'later\n')
   source.write('docs/later.txt', 'later commit\n')
   source.commit('later commit')
-  const otherPin = source.gitOk('rev-parse', 'HEAD').trim()
+  const otherPin = source.gitLeafOk('rev-parse', 'HEAD').trim()
 
   for (const tag of [
     ...(options.annotatedTag === undefined ? [] : [options.annotatedTag]),
@@ -175,7 +176,7 @@ function installExtUploadPack(
   const tools = temporaryDirectory(t, 'sync-baseline-ext-upload-pack-')
   const counter = join(tools, 'invocations')
   const wrapper = join(tools, 'upload-pack')
-  const realUploadPack = join(remote.source.gitOk('--exec-path').trim(), 'git-upload-pack')
+  const realUploadPack = join(remote.source.gitLeafOk('--exec-path').trim(), 'git-upload-pack')
   writeFileSync(
     wrapper,
     `#!/usr/bin/env node
@@ -485,6 +486,10 @@ setInterval(() => undefined, 1000)
   assert.equal(baselineGitBoundary(['fetch', 'origin', 'HEAD']), 'baseline-network-git')
   assert.equal(baselineGitBoundary(['ls-remote', 'origin']), 'baseline-network-git')
   assert.equal(baselineGitBoundary(['rev-parse', 'HEAD']), 'baseline-local-git')
+  assert.equal(baselineGitNeedsSupervision(['fetch', 'origin', 'HEAD']), true)
+  assert.equal(baselineGitNeedsSupervision(['worktree', 'list']), true)
+  assert.equal(baselineGitNeedsSupervision(['status', '--porcelain=v1']), true)
+  assert.equal(baselineGitNeedsSupervision(['rev-parse', 'HEAD']), false)
   assert.ok(BASELINE_LOCAL_GIT_TIMEOUT_MS < BASELINE_NETWORK_GIT_TIMEOUT_MS)
   assert.ok(BASELINE_NETWORK_GIT_TIMEOUT_MS < 20_000)
 })
@@ -495,7 +500,7 @@ test('readBaseline reads the exact stage-zero gitlink and absolute shared paths'
   repo.mkdir('nested')
 
   assert.equal(
-    repo.gitOk('ls-files', '--stage', '--', 'submodules/dsh').trim(),
+    repo.gitLeafOk('ls-files', '--stage', '--', 'submodules/dsh').trim(),
     `160000 ${remote.pin} 0\tsubmodules/dsh`,
   )
   const context = readBaseline(join(repo.root, 'nested'))
@@ -539,7 +544,7 @@ test('readBaseline distinguishes a non-worktree from a missing or malformed gitl
     },
     { cleanup: t },
   )
-  const blob = wrong.gitOk('hash-object', '-w', 'payload.txt').trim()
+  const blob = wrong.gitLeafOk('hash-object', '-w', 'payload.txt').trim()
   wrong.gitOk('update-index', '--add', '--cacheinfo', '100644', blob, 'submodules/dsh')
   const malformed = captureBaselineError(() => readBaseline(wrong.root))
   assert.equal(malformed.code, 'invalid-gitlink')
@@ -658,7 +663,7 @@ test('sync rejects a notice tag that does not peel to the gitlink pin', (t) => {
 test('one pin cache accumulates valid alternate notice tags across linked worktrees', (t) => {
   const remote = makeBareRemote(t, { annotatedTags: ['baseline/one', 'baseline/two'] })
   const repo = makeSuperproject(t, remote.pin, remote.url)
-  const base = repo.gitOk('rev-parse', 'HEAD').trim()
+  const base = repo.gitLeafOk('rev-parse', 'HEAD').trim()
 
   repo.write(
     'THIRD_PARTY_NOTICES.md',
@@ -666,7 +671,7 @@ test('one pin cache accumulates valid alternate notice tags across linked worktr
   )
   repo.gitOk('add', 'THIRD_PARTY_NOTICES.md')
   repo.gitOk('commit', '--quiet', '--message', 'notice one')
-  const one = repo.gitOk('rev-parse', 'HEAD').trim()
+  const one = repo.gitLeafOk('rev-parse', 'HEAD').trim()
 
   repo.gitOk('switch', '--detach', base)
   repo.write(
@@ -675,7 +680,7 @@ test('one pin cache accumulates valid alternate notice tags across linked worktr
   )
   repo.gitOk('add', 'THIRD_PARTY_NOTICES.md')
   repo.gitOk('commit', '--quiet', '--message', 'notice two')
-  const two = repo.gitOk('rev-parse', 'HEAD').trim()
+  const two = repo.gitLeafOk('rev-parse', 'HEAD').trim()
 
   const worktrees = temporaryDirectory(t, 'sync-baseline-alternate-tags-')
   const firstPath = join(worktrees, 'one')

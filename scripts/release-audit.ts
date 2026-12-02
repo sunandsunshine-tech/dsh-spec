@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { runCommandSync } from './command.ts'
+import { runCommandLeafSync } from './command.ts'
 
 export const AUDIT_GIT_TIMEOUT_MS = 5_000
 
@@ -173,7 +173,7 @@ function uniqueIds(items: ReadonlyArray<{ id: string }>, label: string): Set<str
 }
 
 function git(cwd: string, args: readonly string[]): string {
-  const result = runCommandSync({
+  const result = runCommandLeafSync({
     boundary: 'release-audit-git',
     command: 'git',
     args: ['-c', 'core.hooksPath=/dev/null', ...args],

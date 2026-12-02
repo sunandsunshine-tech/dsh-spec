@@ -17,11 +17,11 @@ const READINESS = {
 }
 
 function identity(fixture: Fixture, ref: string) {
-  const commit = fixture.gitOk('rev-parse', `${ref}^{commit}`).trim()
+  const commit = fixture.gitLeafOk('rev-parse', `${ref}^{commit}`).trim()
   return {
     ref: commit,
     commit,
-    tree: fixture.gitOk('rev-parse', `${commit}^{tree}`).trim(),
+    tree: fixture.gitLeafOk('rev-parse', `${commit}^{tree}`).trim(),
   }
 }
 

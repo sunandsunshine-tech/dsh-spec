@@ -1,14 +1,16 @@
 /**
  * Bounded command execution shared by repository checks and test fixtures.
  *
- * Commands run in their own process group. A timeout sends SIGTERM to the group, waits for
+ * Owned commands run in their own process group. A timeout sends SIGTERM to the group, waits for
  * the configured grace period, sends SIGKILL if any member remains, and waits for quiescence
- * before reporting ERR_COMMAND_TIMEOUT. The synchronous entry point delegates to a short-lived
- * supervisor so synchronous callers retain the same complete teardown.
+ * before reporting ERR_COMMAND_TIMEOUT. POSIX synchronous callers use a detached direct command
+ * when they do not need an immediate spawn callback; Windows and callback-bearing calls use a
+ * short-lived supervisor. The explicit leaf path intentionally owns only its direct child.
  */
 
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import type { SpawnSyncOptionsWithBufferEncoding } from 'node:child_process'
+import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -42,7 +44,11 @@ export interface CommandOptions {
   readonly graceMs?: number
   /** Time allowed for forced exit after SIGKILL. */
   readonly killWaitMs?: number
-  /** Maximum bytes retained independently for stdout and stderr. */
+  /**
+   * Maximum bytes retained independently for stdout and stderr. This is not a live byte quota:
+   * the POSIX synchronous group path may grow its temporary capture until the owned group reaches
+   * quiescence. Commands with untrusted or potentially unbounded output use the supervisor path.
+   */
   readonly maxBuffer?: number
   /** A redacted command rendering safe for diagnostics. */
   readonly displayCommand?: string
@@ -382,7 +388,7 @@ export function runCommandLeafSync(options: CommandOptions): CommandResult {
     env: options.env,
     input: options.input,
     windowsHide: true,
-    encoding: 'buffer',
+    encoding: null,
     maxBuffer: options.maxBuffer ?? COMMAND_CAPTURE_LIMIT,
     timeout: options.timeoutMs,
     killSignal: 'SIGKILL',
@@ -413,6 +419,136 @@ export function runCommandLeafSync(options: CommandOptions): CommandResult {
     signal: result.signal,
     stdout: result.stdout ?? Buffer.alloc(0),
     stderr: result.stderr ?? Buffer.alloc(0),
+  }
+}
+
+/**
+ * Run one command synchronously in an owned process group on POSIX.
+ *
+ * `spawnSync` owns the direct child through the duration of the call. A detached process group
+ * lets the parent terminate any remaining descendants before returning. Windows and callers that
+ * need an immediate spawn callback use the supervisor fallback.
+ */
+export function runCommandGroupSync(options: CommandOptions): CommandResult {
+  if (process.platform === 'win32' || options.onSpawn !== undefined) return runCommandSync(options)
+  validateCommandOptions(options)
+  const command = renderCommand(options)
+  const captureLimit = options.maxBuffer ?? COMMAND_CAPTURE_LIMIT
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'dsh-command-group-'))
+  const stdoutPath = join(temporaryRoot, 'stdout')
+  const stderrPath = join(temporaryRoot, 'stderr')
+  let stdoutFd: number | undefined
+  let stderrFd: number | undefined
+  let result: ReturnType<typeof spawnSync>
+  let stdout: Buffer
+  let stderr: Buffer
+  let captureError: Error | undefined
+  let cleanupFailure: Error | undefined
+  try {
+    stdoutFd = openSync(stdoutPath, 'w', 0o600)
+    stderrFd = openSync(stderrPath, 'w', 0o600)
+    const spawnOptions = {
+      cwd: options.cwd,
+      env: options.env,
+      input: options.input,
+      detached: true,
+      windowsHide: true,
+      encoding: null,
+      timeout: options.timeoutMs,
+      killSignal: 'SIGKILL',
+      stdio: ['pipe', stdoutFd, stderrFd],
+    } satisfies SpawnSyncOptionsWithBufferEncoding & { detached: true }
+    result = spawnSync(options.command, [...(options.args ?? [])], spawnOptions)
+    closeSync(stdoutFd)
+    stdoutFd = undefined
+    closeSync(stderrFd)
+    stderrFd = undefined
+    cleanupFailure =
+      result.pid === undefined ? undefined : cleanupPosixGroupSync(result.pid, options.graceMs, options.killWaitMs)
+    // Detached descendants may inherit the capture files, so the direct spawn cannot use pipes.
+    // Read only after owned-group cleanup; maxBuffer bounds the returned buffers, not live writes.
+    const capturedStdout = readCaptureFile(stdoutPath, captureLimit)
+    const capturedStderr = readCaptureFile(stderrPath, captureLimit)
+    stdout = capturedStdout.buffer
+    stderr = capturedStderr.buffer
+    if (capturedStdout.overflow || capturedStderr.overflow) {
+      captureError = Object.assign(new Error(`spawnSync ${options.command} ENOBUFS`), { code: 'ENOBUFS' })
+    }
+  } finally {
+    if (stdoutFd !== undefined) closeSync(stdoutFd)
+    if (stderrFd !== undefined) closeSync(stderrFd)
+    rmSync(temporaryRoot, { recursive: true, force: true })
+  }
+  const timedOut = errorCode(result.error) === 'ETIMEDOUT'
+
+  if (cleanupFailure !== undefined) {
+    if (timedOut) {
+      const timeoutCause = commandTimeoutCause({
+        status: result.status,
+        signal: result.signal,
+        termination: `command exceeded its execution budget; process-group cleanup failed: ${cleanupFailure.message}`,
+        cause: cleanupFailure,
+      })
+      throw new CommandTimeoutError({
+        boundary: options.boundary,
+        command,
+        timeoutMs: options.timeoutMs,
+        stdout: sanitize(options, stdout.toString('utf8')),
+        stderr: sanitize(options, stderr.toString('utf8')),
+        cause: timeoutCause,
+      })
+    }
+    throw new CommandTerminationError({
+      boundary: options.boundary,
+      command,
+      cause: cleanupFailure,
+    })
+  }
+
+  if (timedOut) {
+    const cause =
+      result.error ??
+      commandTimeoutCause({
+        status: result.status,
+        signal: result.signal,
+        termination: 'command exceeded its execution budget',
+      })
+    Object.assign(cause, { name: 'CommandTimeoutCause', status: result.status, signal: result.signal })
+    throw new CommandTimeoutError({
+      boundary: options.boundary,
+      command,
+      timeoutMs: options.timeoutMs,
+      stdout: sanitize(options, stdout.toString('utf8')),
+      stderr: sanitize(options, stderr.toString('utf8')),
+      cause,
+    })
+  }
+  if (captureError !== undefined) throw captureError
+  if (result.error !== undefined) throw result.error
+  return {
+    command,
+    status: result.status,
+    signal: result.signal,
+    stdout,
+    stderr,
+  }
+}
+
+function readCaptureFile(path: string, limit: number): { buffer: Buffer; overflow: boolean } {
+  const size = statSync(path).size
+  const retained = Math.min(size, limit)
+  const buffer = Buffer.alloc(retained)
+  const fd = openSync(path, 'r')
+  try {
+    let offset = 0
+    while (offset < retained) {
+      const read = readSync(fd, buffer, offset, retained - offset, offset)
+      if (read === 0) break
+      offset += read
+    }
+    return { buffer: offset === retained ? buffer : buffer.subarray(0, offset), overflow: size > limit }
+  } finally {
+    closeSync(fd)
   }
 }
 
@@ -812,7 +948,12 @@ function cleanupSupervisorTarget(pidPath: string, graceMs?: number, killWaitMs?:
       return error instanceof Error ? error : new Error(String(error))
     }
   }
+  return cleanupPosixGroupSync(pid, graceMs, killWaitMs)
+}
+
+function cleanupPosixGroupSync(pid: number, graceMs?: number, killWaitMs?: number): Error | undefined {
   try {
+    if (!processTreeAlive(pid)) return undefined
     signalPosixGroup(pid, 'SIGTERM')
     if (waitForPosixGroupExitSync(pid, graceMs ?? COMMAND_TERMINATION_GRACE_MS)) return undefined
     signalPosixGroup(pid, 'SIGKILL')

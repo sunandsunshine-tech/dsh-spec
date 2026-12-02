@@ -15,7 +15,7 @@ import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 
-import { makeIsolatedFixture, REPO_ROOT, runGit } from './helpers/fixtures.ts'
+import { makeIsolatedFixture, REPO_ROOT } from './helpers/fixtures.ts'
 
 function cleanEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const environment = { ...process.env, ...overrides }
@@ -154,10 +154,10 @@ process.stdin.on('end', () => process.exit(0))
   chmodSync(filter, 0o755)
   writeFileSync(join(fixture.root, '.gitattributes'), '* filter=leak\n')
   writeFileSync(join(fixture.root, 'filtered.txt'), 'filtered\n')
-  fixture.git('config', 'filter.leak.clean', filter)
-  fixture.git('config', 'filter.leak.required', 'true')
+  fixture.gitLeaf('config', 'filter.leak.clean', filter)
+  fixture.gitLeaf('config', 'filter.leak.required', 'true')
 
-  const added = runGit(fixture.root, ['add', '.gitattributes', 'filtered.txt'])
+  const added = fixture.git('add', '.gitattributes', 'filtered.txt')
   assert.equal(added.status, 0, added.stderr)
   assert.equal(existsSync(pidFile), true, 'the clean filter did not record its descendant')
   const pid = Number(readFileSync(pidFile, 'utf8'))

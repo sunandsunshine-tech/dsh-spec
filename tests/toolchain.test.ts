@@ -72,23 +72,26 @@ test('the root Node engine and direct toolchain pins agree with the installed Vi
   assert.equal(translate.devDependencies?.['mdast-util-from-markdown'], '2.1.0')
 })
 
-test('the development gate checks the minimum and primary Node lines', () => {
+test('the development gate checks the minimum and primary guarded Node lines', () => {
   const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
     jobs: {
-      test: {
-        strategy: { matrix: { node: unknown } }
+      'test-node-24': {
+        name?: string
+        steps: { with?: Record<string, string> }[]
+      }
+      'test-node-26': {
+        name?: string
         steps: { if?: unknown; run?: string; with?: Record<string, string> }[]
       }
-      checks: { name?: string; needs?: string[] }
+      media: { name?: string }
     }
   }
-  assert.deepEqual(workflow.jobs.test.strategy.matrix.node, ['24.11.0', '26'])
-  assert.ok(workflow.jobs.test.steps.some((step) => step.with?.runtime === 'node@${{ matrix.node }}'))
-  assert.ok(
-    workflow.jobs.test.steps.some((step) => step.run === 'pnpm run check:static' && step.if === "matrix.node == '26'"),
-  )
-  assert.equal(workflow.jobs.checks.name, 'checks')
-  assert.deepEqual(workflow.jobs.checks.needs, ['test', 'media', 'dco'])
+  assert.equal(workflow.jobs['test-node-24'].name, 'test (Node 24.11.0)')
+  assert.equal(workflow.jobs['test-node-26'].name, 'test (Node 26)')
+  assert.ok(workflow.jobs['test-node-24'].steps.some((step) => step.with?.runtime === 'node@24.11.0'))
+  assert.ok(workflow.jobs['test-node-26'].steps.some((step) => step.with?.runtime === 'node@26'))
+  assert.ok(workflow.jobs['test-node-26'].steps.some((step) => step.run === 'pnpm run check:static'))
+  assert.equal(workflow.jobs.media.name, 'media (Node 26)')
 
   const vendored = parse(readFileSync(join(REPO_ROOT, '.github/workflows/vendored.yml'), 'utf8')) as {
     jobs: { submit: { 'timeout-minutes'?: number; steps: { with?: Record<string, string> }[] } }
@@ -109,27 +112,31 @@ test('the development gate checks the minimum and primary Node lines', () => {
 test('the checks workflow fetches full superproject history and a shared extraction baseline', () => {
   const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')) as {
     jobs: {
-      test: {
+      'test-node-24': {
+        steps: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[]
+      }
+      'test-node-26': {
         steps: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[]
       }
     }
   }
-  const steps = workflow.jobs.test.steps
-  const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'))
-  assert.ok(checkout, 'the checks workflow must check out the superproject')
-  assert.equal(checkout.with?.['fetch-depth'], 0)
-  assert.equal(checkout.with?.submodules, false)
+  for (const job of [workflow.jobs['test-node-24'], workflow.jobs['test-node-26']]) {
+    const checkout = job.steps.find((step) => step.uses?.startsWith('actions/checkout@'))
+    assert.ok(checkout, 'each Node test job must check out the superproject')
+    assert.equal(checkout.with?.['fetch-depth'], 0)
+    assert.equal(checkout.with?.submodules, false)
 
-  const baselineIndex = steps.findIndex((step) => step.name === 'the extraction baseline')
-  const suiteIndex = steps.findIndex((step) => step.run === 'pnpm test')
-  assert.notEqual(baselineIndex, -1, 'the checks workflow must prepare the extraction baseline')
-  assert.notEqual(suiteIndex, -1, 'the checks workflow must run the functional suite')
-  assert.ok(baselineIndex < suiteIndex, 'the baseline must be prepared before the functional suite')
-  assert.equal(steps[baselineIndex]?.run, 'pnpm run baseline:sync')
-  assert.ok(
-    steps.every((step) => step.with?.submodules !== 'recursive'),
-    'checkout must not recursively fetch the extraction baseline',
-  )
+    const baselineIndex = job.steps.findIndex((step) => step.name === 'the extraction baseline')
+    const suiteIndex = job.steps.findIndex((step) => step.run === 'pnpm test')
+    assert.notEqual(baselineIndex, -1, 'each Node test job must prepare the extraction baseline')
+    assert.notEqual(suiteIndex, -1, 'each Node test job must run the functional suite')
+    assert.ok(baselineIndex < suiteIndex, 'the baseline must be prepared before the functional suite')
+    assert.equal(job.steps[baselineIndex]?.run, 'pnpm run baseline:sync')
+    assert.ok(
+      job.steps.every((step) => step.with?.submodules !== 'recursive'),
+      'checkout must not recursively fetch the extraction baseline',
+    )
+  }
 })
 
 test('the root check configuration enables type-aware lint and TypeScript diagnostics', async () => {

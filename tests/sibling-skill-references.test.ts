@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { runScript } from './helpers/cli.ts'
+import { runLeafScript } from './helpers/cli.ts'
 import { makeWorkspace, type Workspace } from './helpers/workspace.ts'
 
 const gate = 'scripts/verify-sibling-references.ts'
@@ -36,7 +36,7 @@ function twoSkills(context: CleanupContext, alphaBody: string, extra: Record<str
 }
 
 function check(workspace: Workspace) {
-  return runScript(gate, [], workspace.root)
+  return runLeafScript(gate, [], workspace.root)
 }
 
 test('exact references pass across formatting, links, code, paths, self names and translations', (t) => {

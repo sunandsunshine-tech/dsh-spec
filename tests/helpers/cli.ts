@@ -8,7 +8,7 @@
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { runCommandSync } from '../../scripts/command.ts'
+import { runCommandGroupSync, runCommandLeafSync } from '../../scripts/command.ts'
 import { REPO_ROOT } from './fixtures.ts'
 
 export const FUNCTIONAL_TEST_TIMEOUT_MS = 30_000
@@ -40,14 +40,32 @@ export function runScript(
   cwd: string = REPO_ROOT,
   options: { env?: Record<string, string | undefined>; timeoutMs?: number } = {},
 ): CliResult {
-  return run(join(REPO_ROOT, script), cwd, args, options)
+  return run(join(REPO_ROOT, script), cwd, args, options, runCommandGroupSync)
+}
+
+/**
+ * Run a repository-side script known not to spawn descendants directly.
+ * @param script - path relative to this repository.
+ * @param args - arguments passed through.
+ * @param cwd - directory to run in; this repository by default.
+ * @param options - environment and timeout overrides.
+ * @returns the exit status and both streams.
+ */
+export function runLeafScript(
+  script: string,
+  args: string[] = [],
+  cwd: string = REPO_ROOT,
+  options: { env?: Record<string, string | undefined>; timeoutMs?: number } = {},
+): CliResult {
+  return run(join(REPO_ROOT, script), cwd, args, options, runCommandLeafSync)
 }
 
 function run(
   entry: string,
   cwd: string,
   args: string[],
-  options: { env?: Record<string, string | undefined>; timeoutMs?: number } = {},
+  options: { env?: Record<string, string | undefined>; timeoutMs?: number },
+  execute: typeof runCommandGroupSync | typeof runCommandLeafSync,
 ): CliResult {
   if (!existsSync(entry)) {
     return {
@@ -63,7 +81,7 @@ function run(
     if (value === undefined) delete env[name]
     else env[name] = value
   }
-  const result = runCommandSync({
+  const commandOptions = {
     boundary: 'test-script',
     command: process.execPath,
     args: [entry, ...args],
@@ -71,7 +89,8 @@ function run(
     env,
     timeoutMs: options.timeoutMs ?? SCRIPT_TIMEOUT_MS,
     displayCommand: ['node', entry, ...args].join(' '),
-  })
+  } as const
+  const result = execute(commandOptions)
   const stdout = result.stdout.toString('utf8')
   const stderr = result.stderr.toString('utf8')
   return { status: result.status ?? -1, signal: result.signal, stdout, stderr, output: `${stdout}${stderr}` }

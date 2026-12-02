@@ -77,7 +77,7 @@ function makeBareRemote(t: TestContext, commits = 4): BareRemote {
     source.write('README.md', `baseline ${index}\n`)
     source.write(`docs/${index}.txt`, `baseline content ${index}\n`)
     source.commit(`baseline commit ${index}`)
-    pins.push(source.gitOk('rev-parse', 'HEAD').trim())
+    pins.push(source.gitLeafOk('rev-parse', 'HEAD').trim())
   }
 
   const barePath = join(source.root, 'remote.git')

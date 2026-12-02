@@ -13,8 +13,12 @@ pnpm test
 
 The functional runner limits the suite to four concurrent test files and gives each test 30 seconds.
 The performance fixtures use a 15-second inner budget, and the general script helper uses a
-20-second command budget whose synchronous process-tree supervisor remains below the 30-second
-outer test budget.
+20-second command budget. Arbitrary `runScript` and fixture Git use an owned process group by
+default: POSIX runs one detached synchronous command and cleans residual members, while Windows
+falls back to the short-lived supervisor. `runLeafScript` and `fixture.gitLeaf` are explicit
+opt-ins for validated leaves; fixture initialization and the helper's safeguarded commit path
+retain the measured high-volume leaf work. Both budgets remain below the 30-second outer test
+budget.
 
 Node.js 24.11+ on the 24 line, or 26+, and the root development dependencies installed by
 `pnpm install` are required; Node.js 26 is the primary development baseline. The runner executes TypeScript directly, so no transform is needed, but the sibling-reference gate imports the root `markdown-it`, `parse5` and `yaml` packages.
@@ -25,22 +29,22 @@ pnpm run test:browser-gif
 ```
 
 This separate media scenario requires `ffmpeg` and `ffprobe`. It runs once on Node 26 in CI so the
-Node matrix does not repeat the same external media process; CI installs the binaries only for that
+two Node test jobs do not repeat the same external media process; CI installs the binaries only for that
 line, and the test fails rather than skipping when either binary is absent.
 
 ## Layout
 
 | Path | Owns |
 |---|---|
-| `helpers/fixtures.ts` | Scratch repositories: a temporary directory with its own `git init`, files, and a commit. A gate reads its scope through `--root`, so a case needs a real repository rather than a mock. |
+| `helpers/fixtures.ts` | Scratch repositories: a temporary directory with its own `git init`, files, and a commit. Arbitrary Git uses owned-group execution by default; explicit leaf reads and the hook/filter-safeguarded commit path retain the measured fixture speed. A gate reads its scope through `--root`, so a case needs a real repository rather than a mock. |
 | `helpers/workspace.ts` | Scratch directory trees for the workspace tooling: a temporary root, files written into it, and a disposal, without Git. |
 | `helpers/cli.ts` | Invoking a repository-side script under a 20-second budget, and reading its exit status or terminating signal and both streams. |
-| `../scripts/command.ts` | Bounded asynchronous and synchronous commands: `ERR_COMMAND_TIMEOUT`, preserved structured causes, process-group termination, graceful and forced waits, and the synchronous supervisor used when a synchronous caller owns descendants. |
+| `../scripts/command.ts` | Bounded asynchronous commands, a direct POSIX synchronous process group, a short-lived supervisor fallback, and explicit direct leaf commands: `ERR_COMMAND_TIMEOUT`, preserved structured causes, process-group termination, graceful and forced waits. |
 | `helpers/evidence-root.ts` | Atomically created lowercase evidence roots for tests that must exercise the checked-in evidence tree, with cleanup registered before the runner starts. |
 | `helpers/skill-evals-stage.ts` | The temporary skill-copy owner: it registers cleanup immediately after allocation, before the first copy can fail, and stages declared sibling skills in the same disposable root. |
 | `helpers/capture-browser-fixture.ts` | Browser capture fixtures with OS-assigned server and DevTools ports, explicit readiness and handshake signals, recorded events, and process-group cleanup. |
 | `helpers/delayed-process.mjs` | Deterministic process trees for timeout, descendant-exit and cleanup-failure controls. |
-| `helpers/deny-command-cleanup.cjs` | A test-only supervisor preload that rejects termination signals to prove stable cleanup failure identity and nested causes. |
+| `helpers/deny-command-cleanup.cjs` | A test-only Node preload that rejects termination signals to prove stable cleanup failure identity and nested causes. |
 | `helpers/hang-command-supervisor.cjs` | A test-only supervisor preload for the hard outer deadline and preserved `status: null` / `SIGKILL` evidence. |
 | `helpers/stdin-closer.mjs` | A child that closes stdin early, proving transfer failures cannot be reported as a successful command exit. |
 | `helpers/bundles.ts` | The work-draft/landed bundle resolution shared by the cases that run a bundled skill script. |
@@ -49,9 +53,9 @@ line, and the test fails rather than skipping when either binary is absent.
 | `cli-contract.test.ts` | The shared command-line contract: `--help`/`-h`, unknown-option diagnostics, exit codes and indented JSON, checked across the repository and bundled scripts. |
 | `dco.test.ts` | `scripts/verify-dco.ts`: every unfolded LF or CRLF final-block sign-off, hostile separator-safe metadata, per-SHA GitHub committer and signature facts, Git's actual prospective PR subjects by non-merge commit count, and the explicit one-parent positive true-end post-squash mode. |
 | `dco-authorization.test.ts` | `scripts/dco-authorization.ts` and `.github/dco-authors.yml`: strict standing-signoff schema, exact signer name-and-email resolution, duplicate and malformed-entry rejection, safe diagnostics, and the CI roster gate. |
-| `workflows.test.ts` | The metadata and code workflow split: event routing, per-PR and per-SHA concurrency, the Stage 1 full-path fallback for every pull-request event, the two Node lines, Node 26-only version-independent gates, the media job, timeout budgets and the live `checks` aggregate. It parses the declared values directly; real GitHub event behaviour remains external evidence. |
-| `command-timeout.test.ts` | The shared command executor: asynchronous and synchronous timeout identity, stable termination-failure identity, nested cause preservation across the supervisor, process-tree quiescence, stdin failure propagation, leaf termination and the helper's worst-case budget. |
-| `toolchain.test.ts` | The pinned pnpm version agreeing across `package.json`, the checks workflow and the lockfile's self-management document; the Node engine, CI matrix, type-check configuration, direct toolchain pins, format/lint/type negative controls and shipped bundle targets. |
+| `workflows.test.ts` | The metadata and code workflow split: separate triggers and least-privilege permissions, no `edited` trigger for code jobs, fixed required contexts, job-and-step failure gates, per-PR cancellation, non-cancelable per-SHA main runs, the two Node lines, Node 26-only version-independent gates, the media job and timeout budgets. The live ruleset separately requires an up-to-date branch so a base advance waits for a `synchronize` head. It parses the declared workflow structure; live GitHub check-suite behaviour remains external evidence. |
+| `command-timeout.test.ts` | The shared command executor: asynchronous, supervisor and direct-group timeout identity; stable termination-failure identity; nested cause preservation; direct-group success, retained-output overflow and cleanup failure; process-group quiescence; stdin failure propagation; leaf input and termination; the default script helper's descendant ownership; hard supervisor timeout and the helper's worst-case budget. |
+| `toolchain.test.ts` | The pinned pnpm version agreeing across `package.json`, the checks workflow and the lockfile's self-management document; the Node engine, fixed guarded Node test jobs, type-check configuration, direct toolchain pins, format/lint/type negative controls and shipped bundle targets. |
 | `check-bundles.test.ts` | `scripts/check-bundles.ts`: changed, missing and extra committed-bundle states through the comparison function. |
 | `build-skills.test.ts` | `scripts/build-skills.ts`: a successful build that writes nothing gets a clean diagnostic instead of an ENOENT crash. |
 | `sync-baseline.test.ts` | `scripts/sync-baseline.ts`: exact gitlink resolution, depth-one cache creation and reuse, tag fallback, cooperative lock identity and cleanup, synchronous callback constraints, offline checks, extraction checkout and fail-closed preservation of foreign or dirty paths. |

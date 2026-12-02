@@ -15,6 +15,7 @@ import {
   commandSyncWorstCaseMs,
   commandTimeoutEnvelope,
   runCommand,
+  runCommandGroupSync,
   runCommandLeafSync,
   runCommandSync,
 } from '../scripts/command.ts'
@@ -350,7 +351,7 @@ test('synchronous timeout cleanup failures retain the control root and nested ca
   assertTreeGone(workspace)
 })
 
-test('the test script helper throws instead of returning a success-shaped timeout', async (t) => {
+test('the default test script helper owns descendants and throws instead of returning a success-shaped timeout', async (t) => {
   const root = temporaryRoot(t)
   const error = await rejection(async () =>
     runScript(DELAYED, [join(root, 'main.pid'), join(root, 'descendant.pid'), 'tree'], REPO_ROOT, {
@@ -394,6 +395,90 @@ test('the leaf synchronous timeout uses SIGKILL and retains the spawn error deta
     (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
     `leaf process ${pid} survived timeout cleanup`,
   )
+})
+
+test('the direct process-group path reaps a descendant after the command exits', (t) => {
+  const root = temporaryRoot(t)
+  const result = runCommandGroupSync({
+    boundary: 'command-group-success-test',
+    command: process.execPath,
+    args: [join(REPO_ROOT, DELAYED), join(root, 'main.pid'), join(root, 'descendant.pid'), 'exit-after-descendant'],
+    timeoutMs: 5_000,
+    graceMs: 50,
+    killWaitMs: 500,
+  })
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout.toString('utf8'), 'delayed stdout\n')
+  assert.equal(result.stderr.toString('utf8'), 'delayed stderr\n')
+  assertTreeGone(root)
+})
+
+test('the direct process-group path bounds retained output and removes its capture files', (t) => {
+  const root = temporaryRoot(t)
+  const previousTmpdir = process.env.TMPDIR
+  process.env.TMPDIR = root
+  try {
+    assert.throws(
+      () =>
+        runCommandGroupSync({
+          boundary: 'command-group-overflow-test',
+          command: process.execPath,
+          args: ['-e', "process.stdout.write('x'.repeat(4096))"],
+          maxBuffer: 64,
+          timeoutMs: 5_000,
+        }),
+      (error: unknown) => {
+        assert.equal((error as NodeJS.ErrnoException).code, 'ENOBUFS')
+        return true
+      },
+    )
+  } finally {
+    if (previousTmpdir === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previousTmpdir
+  }
+  assert.deepEqual(readdirSync(root), [], 'the direct process-group path leaked its capture files')
+})
+
+test('the direct process-group path reports a failed cleanup with its stable identity', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('the injected signal denial uses POSIX process groups')
+    return
+  }
+  const root = temporaryRoot(t)
+  const restoreKill = denyCommandCleanup()
+  let caught: unknown
+  try {
+    runCommandGroupSync({
+      boundary: 'command-group-cleanup-test',
+      command: process.execPath,
+      args: [join(REPO_ROOT, DELAYED), join(root, 'main.pid'), join(root, 'descendant.pid'), 'exit-after-descendant'],
+      timeoutMs: 5_000,
+      graceMs: 50,
+      killWaitMs: 50,
+    })
+  } catch (error) {
+    caught = error
+  } finally {
+    restoreKill()
+    await reapRecordedTree(root)
+  }
+  assert.ok(caught instanceof CommandTerminationError, caught instanceof Error ? caught.stack : String(caught))
+  assert.equal(caught.code, ERR_COMMAND_TERMINATION)
+  assert.equal(caught.boundary, 'command-group-cleanup-test')
+  assert.equal((caught.cause as NodeJS.ErrnoException).code, 'EACCES')
+  assertTreeGone(root)
+})
+
+test('the leaf synchronous path transfers string input without changing its bytes', () => {
+  const result = runCommandLeafSync({
+    boundary: 'command-leaf-input-test',
+    command: process.execPath,
+    args: ['-e', 'process.stdin.pipe(process.stdout)'],
+    input: 'leaf input\n',
+    timeoutMs: 5_000,
+  })
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout.toString('utf8'), 'leaf input\n')
 })
 
 test('stdin transfer failures cannot be reported as successful command exits', async () => {

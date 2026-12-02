@@ -23,7 +23,7 @@ import {
 import { hostname } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CommandTimeoutError, commandTimeoutEnvelope, runCommandSync } from './command.ts'
+import { CommandTimeoutError, commandTimeoutEnvelope, runCommandLeafSync, runCommandSync } from './command.ts'
 
 const TOOL = 'sync-baseline.ts'
 const BASELINE_PATH = 'submodules/dsh'
@@ -1773,7 +1773,8 @@ function runGit(cwd: string, args: readonly string[]): GitRun {
 
   const boundary = baselineGitBoundary(args)
   const command = ['git', ...args].map((part) => redactCredentials(part)).join(' ')
-  const result = runCommandSync({
+  const run = baselineGitNeedsSupervision(args) ? runCommandSync : runCommandLeafSync
+  const result = run({
     boundary,
     command: 'git',
     args: ['-c', 'core.hooksPath=/dev/null', ...args],
@@ -1797,6 +1798,11 @@ function runGit(cwd: string, args: readonly string[]): GitRun {
 /** Classify a baseline Git command by whether it may execute a transport process. */
 export function baselineGitBoundary(args: readonly string[]): 'baseline-local-git' | 'baseline-network-git' {
   return args.includes('fetch') || args.includes('ls-remote') ? 'baseline-network-git' : 'baseline-local-git'
+}
+
+/** Whether a baseline Git command can start a transport, submodule, hook or worktree descendant. */
+export function baselineGitNeedsSupervision(args: readonly string[]): boolean {
+  return baselineGitBoundary(args) === 'baseline-network-git' || args.includes('status') || args.includes('worktree')
 }
 
 function rootRunSucceeded(run: GitRun): boolean {

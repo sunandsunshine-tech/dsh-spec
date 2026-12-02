@@ -15,20 +15,20 @@
       "arm_instruction_sha256": "2307f593502e7665fef3364b039b256310b8c56177fdc457aad50beaf097758b",
       "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
       "rendered_prompt_sha256": "352bc5ac90498b48f3c5f20918c2e99f0eb8b9171ffe92e82e89315c04286706",
-      "execution_sha256": "bdf362de1b6bcccf7cfdf8ffbee7debe76fbf9a33784284d05be4e7dbfc22d1d"
+      "execution_sha256": "ecc229b9d5520820997117b552310da2ac946faf9fa68c614086d9cf96f55220"
     }
   },
   "execution": {
     "auth": "host-proxy",
     "browser": true,
     "media": true,
-    "model_config_sha256": "d535dff972beff5777186de3a90eaeba76d188168c6859ea1ac7c6c23f170162",
+    "model_config_sha256": "11da854d68fb05c1689ed3eddfb0efc9c58b862261a13387df1fffd22f08df28",
     "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8",
     "sandbox": "workspace-write",
     "subagents": false
   },
   "provenance": {
-    "target_skill_tree_sha256": "f24d872c72a3077d9501f7e7b5d12902e415d6376db2bb73832d3bb6ca451833",
+    "target_skill_tree_sha256": "b0bd04b105ba04c28d1b281643a885b7966824003a231177a432484d619319b6",
     "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "deadline_ms": 1800000,

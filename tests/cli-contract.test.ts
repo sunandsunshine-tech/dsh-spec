@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { skillBundle } from './helpers/bundles.ts'
-import { runScript } from './helpers/cli.ts'
+import { runLeafScript, runScript } from './helpers/cli.ts'
 import { makeIsolatedFixture } from './helpers/fixtures.ts'
 import { makeWorkspace } from './helpers/workspace.ts'
 
@@ -126,6 +126,16 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** Usage-only invocations exit before any work that could spawn descendants. */
+function runUsage(
+  script: string,
+  args: string[],
+  cwd?: string,
+  options?: { env?: Record<string, string | undefined>; timeoutMs?: number },
+) {
+  return runLeafScript(script, args, cwd, options)
+}
+
 /** The contract entry for one command, required to declare `--json` where a case parses it. */
 function commandWithJson(tool: string): CommandContract {
   const command = COMMANDS.find((item) => item.tool === tool)
@@ -143,19 +153,19 @@ function parsePrettyJson(text: string): unknown {
 
 for (const command of COMMANDS) {
   test(command.tool + ' answers --help and -h with usage and exit 0', () => {
-    const long = runScript(command.script, ['--help'])
+    const long = runUsage(command.script, ['--help'])
     assert.equal(long.status, 0, long.output)
     assert.equal(long.stderr, '')
     assert.match(long.stdout, /usage:/i)
 
-    const short = runScript(command.script, ['-h'])
+    const short = runUsage(command.script, ['-h'])
     assert.equal(short.status, 0, short.output)
     assert.equal(short.stderr, '')
     assert.equal(short.stdout, long.stdout)
   })
 
   test(command.tool + ' reports an unknown option as a usage error with exit 2', () => {
-    const result = runScript(command.script, command.unknownArgs)
+    const result = runUsage(command.script, command.unknownArgs)
     assert.equal(result.status, 2, result.output)
     assert.equal(result.stdout, '')
     assert.doesNotMatch(result.stderr, /usage:/i)
@@ -169,7 +179,7 @@ for (const command of COMMANDS) {
 }
 
 test('notes --help wins over a later invalid option', () => {
-  const result = runScript(skillBundle('dsh-spec-agent-notes', 'notes.mjs'), ['--help', '--bogus', 'check'])
+  const result = runUsage(skillBundle('dsh-spec-agent-notes', 'notes.mjs'), ['--help', '--bogus', 'check'])
   assert.equal(result.status, 0, result.output)
   assert.match(result.stdout, /usage:/)
 })
@@ -185,7 +195,7 @@ test('verify-dco rejects empty range values', () => {
     ['DCO_PR_TITLE', ''],
     ['DCO_MODE', ''],
   ]) {
-    const result = runScript('scripts/verify-dco.ts', [], process.cwd(), {
+    const result = runUsage('scripts/verify-dco.ts', [], process.cwd(), {
       env: { GITHUB_EVENT_NAME: undefined, DCO_MODE: undefined, DCO_PR_TITLE: undefined, [name]: value },
     })
     assert.equal(result.status, 2, name + ': ' + result.output)
@@ -202,7 +212,7 @@ test('verify-dco rejects empty range values', () => {
     '--pr-title=   ',
     '--mode=',
   ]) {
-    const result = runScript('scripts/verify-dco.ts', [flag], process.cwd(), {
+    const result = runUsage('scripts/verify-dco.ts', [flag], process.cwd(), {
       env: { GITHUB_EVENT_NAME: undefined, DCO_MODE: undefined, DCO_PR_TITLE: undefined },
     })
     assert.equal(result.status, 2, flag + ': ' + result.output)
