@@ -86,12 +86,12 @@ test('the development gate checks the minimum and primary guarded Node lines', (
       media: { name?: string }
     }
   }
-  assert.equal(workflow.jobs['test-node-24'].name, 'test (Node 24.11.0)')
-  assert.equal(workflow.jobs['test-node-26'].name, 'test (Node 26)')
+  assert.ok(workflow.jobs['test-node-24'].name?.endsWith("|| 'test (Node 24.11.0)' }}"))
+  assert.ok(workflow.jobs['test-node-26'].name?.endsWith("|| 'test (Node 26)' }}"))
   assert.ok(workflow.jobs['test-node-24'].steps.some((step) => step.with?.runtime === 'node@24.11.0'))
   assert.ok(workflow.jobs['test-node-26'].steps.some((step) => step.with?.runtime === 'node@26'))
   assert.ok(workflow.jobs['test-node-26'].steps.some((step) => step.run === 'pnpm run check:static'))
-  assert.equal(workflow.jobs.media.name, 'media (Node 26)')
+  assert.ok(workflow.jobs.media.name?.endsWith("|| 'media (Node 26)' }}"))
 
   const vendored = parse(readFileSync(join(REPO_ROOT, '.github/workflows/vendored.yml'), 'utf8')) as {
     jobs: { submit: { 'timeout-minutes'?: number; steps: { with?: Record<string, string> }[] } }

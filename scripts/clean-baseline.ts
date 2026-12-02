@@ -12,7 +12,7 @@ import { lstatSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:f
 import type { Stats } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runCommandSync } from './command.ts'
+import { runCommandLeafSync } from './command.ts'
 import {
   BaselineError,
   inspectBaseline,
@@ -1331,7 +1331,7 @@ function runGit(cwd: string, args: readonly string[]): GitRun {
   delete env.GIT_QUARANTINE_PATH
   delete env.GIT_WORK_TREE
 
-  const result = runCommandSync({
+  const result = runCommandLeafSync({
     boundary: 'baseline-clean-git',
     command: 'git',
     args: ['-c', 'core.hooksPath=/dev/null', ...args],

@@ -107,7 +107,7 @@ function stubGhFor(fixture: Fixture, factsBySha: Record<string, GhFacts>): Recor
 
 /** Answer one fixture commit with the supplied facts. */
 function stubGh(fixture: Fixture, facts: GhFacts): Record<string, string | undefined> {
-  const sha = fixture.git('rev-parse', 'HEAD').stdout.trim()
+  const sha = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
   return stubGhFor(fixture, { [sha]: facts })
 }
 
@@ -178,8 +178,8 @@ function gateFrom(
     'scripts/verify-dco.ts',
     [
       `--root=${fixture.root}`,
-      `--base=${fixture.git('rev-parse', baseRef).stdout.trim()}`,
-      `--head=${fixture.git('rev-parse', 'HEAD').stdout.trim()}`,
+      `--base=${fixture.gitLeaf('rev-parse', baseRef).stdout.trim()}`,
+      `--head=${fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()}`,
       ...extraArgs,
     ],
     fixture.root,
@@ -251,7 +251,7 @@ function commitWithMessage(
 /** Create a commit with the current tree and declared parents, then move HEAD to it. */
 function commitTree(fixture: Fixture, author: string, message: string, parents: string[]): string {
   fixture.write('.commit-message', message)
-  const tree = fixture.git('rev-parse', 'HEAD^{tree}').stdout.trim()
+  const tree = fixture.gitLeaf('rev-parse', 'HEAD^{tree}').stdout.trim()
   const name = author.replace(/ <.*$/, '')
   const email = author.replace(/^.*</, '').replace(/>$/, '')
   try {
@@ -545,8 +545,8 @@ test('a leading blank line does not hide the suffix in Git’s subject', () => {
   fixture.commit('base')
   commitWithMessage(fixture, `Someone <${HUMAN}>`, `\n\nchange (#167)\n\nSigned-off-by: Someone <${HUMAN}>\n`)
   try {
-    assert.equal(fixture.git('log', '-1', '--format=%s').stdout.trim(), 'change (#167)')
-    assert.match(fixture.git('log', '-1', '--format=%B').stdout, /^\n\nchange \(#167\)/)
+    assert.equal(fixture.gitLeaf('log', '-1', '--format=%s').stdout.trim(), 'change (#167)')
+    assert.match(fixture.gitLeaf('log', '-1', '--format=%B').stdout, /^\n\nchange \(#167\)/)
     const result = gate(fixture, {
       GITHUB_EVENT_NAME: 'pull_request',
       DCO_PR_TITLE: 'fix(process): enforce conventions',
@@ -768,7 +768,7 @@ test('a feature commit plus base-sync merge uses the sole non-merge commit subje
     'base sync\n',
     'base-sync.txt',
   )
-  const baseRef = fixture.git('rev-parse', 'HEAD').stdout.trim()
+  const baseRef = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
   fixture.git(
     '-c',
     'user.name=Someone',
@@ -898,7 +898,7 @@ test('post-squash mode rejects a root commit with no parent', () => {
   try {
     fixture.write('file.txt', 'base\n')
     fixture.commit('base')
-    const baseRef = fixture.git('rev-parse', 'HEAD').stdout.trim()
+    const baseRef = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
     commitTree(fixture, `Someone <${HUMAN}>`, `landed (#168)\n\nSigned-off-by: Someone <${HUMAN}>\n`, [])
     const result = gateFrom(fixture, baseRef, {}, ['--mode=squash-commit'])
 
@@ -915,9 +915,9 @@ test('post-squash mode rejects a merge commit with two parents', () => {
   try {
     fixture.write('file.txt', 'base\n')
     fixture.commit('base')
-    const base = fixture.git('rev-parse', 'HEAD').stdout.trim()
+    const base = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
     commitSigned(fixture, `Someone <${HUMAN}>`, `Signed-off-by: Someone <${HUMAN}>`, 'change one', 'one\n')
-    const head = fixture.git('rev-parse', 'HEAD').stdout.trim()
+    const head = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
     commitTree(fixture, `Someone <${HUMAN}>`, `landed (#168)\n\nSigned-off-by: Someone <${HUMAN}>\n`, [head, base])
     const result = gateFrom(fixture, head, {}, ['--mode=squash-commit'])
 
@@ -1022,7 +1022,7 @@ test('Dependabot verification uses per-SHA facts across a multi-commit range', (
     'older\n',
     'older.txt',
   )
-  const older = fixture.git('rev-parse', 'HEAD').stdout.trim()
+  const older = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
   commitSigned(
     fixture,
     `${BOT_NAME} <${BOT_AUTHOR}>`,
@@ -1031,7 +1031,7 @@ test('Dependabot verification uses per-SHA facts across a multi-commit range', (
     'newer\n',
     'newer.txt',
   )
-  const newer = fixture.git('rev-parse', 'HEAD').stdout.trim()
+  const newer = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
   try {
     const result = gate(
       fixture,
@@ -1255,7 +1255,7 @@ test('a Windows folded Signed-off-by unfolds after CRLF normalization', () => {
   )
   try {
     assert.ok(
-      fixture.git('cat-file', 'commit', 'HEAD').stdout.includes(`Signed-off-by: Someone Example\r\n <${HUMAN}>`),
+      fixture.gitLeaf('cat-file', 'commit', 'HEAD').stdout.includes(`Signed-off-by: Someone Example\r\n <${HUMAN}>`),
       'the commit object retains the CRLF folded sign-off',
     )
     const result = gate(fixture)
@@ -1309,7 +1309,7 @@ test('an empty range fails rather than passing vacuously', () => {
   try {
     fixture.write('file.txt', 'base\n')
     fixture.commit('base')
-    const head = fixture.git('rev-parse', 'HEAD').stdout.trim()
+    const head = fixture.gitLeaf('rev-parse', 'HEAD').stdout.trim()
     const result = runScript(
       'scripts/verify-dco.ts',
       [`--root=${fixture.root}`, `--base=${head}`, `--head=${head}`],

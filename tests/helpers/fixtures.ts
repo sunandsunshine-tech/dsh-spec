@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runCommandSync } from '../../scripts/command.ts'
+import { runCommandGroupSync, runCommandLeafSync } from '../../scripts/command.ts'
 
 /** This repository's root. */
 export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -61,11 +61,15 @@ export interface Fixture {
   mkdir(rel: string): void
   /** Remove a file or directory, as a deletion looks to git. */
   remove(rel: string): void
-  /** Run git in the fixture and return its result. */
+  /** Run arbitrary git in the fixture with process-tree ownership. */
   git(...args: string[]): GitResult
+  /** Run a command known not to spawn descendants directly; the caller owns that classification. */
+  gitLeaf(...args: string[]): GitResult
   /** Run git in the fixture and return stdout, throwing when the command fails. */
   gitOk(...args: string[]): string
-  /** Stage everything and commit it; a commit with no change is skipped. */
+  /** Run a command known not to spawn descendants directly and return its stdout. */
+  gitLeafOk(...args: string[]): string
+  /** Stage everything and commit it under hook/filter safeguards; a commit with no change is skipped. */
   commit(message: string): void
   /** Every repository-relative path, including untracked ones, sorted. */
   paths(): string[]
@@ -110,8 +114,32 @@ export function runGit(
   args: string[],
   env: FixtureEnvironment = isolatedGitEnv(directory),
 ): GitResult {
-  const result = runCommandSync({
+  const result = runCommandGroupSync({
     boundary: 'fixture-git',
+    command: 'git',
+    args,
+    cwd: directory,
+    env,
+    timeoutMs: FIXTURE_GIT_TIMEOUT_MS,
+    displayCommand: ['git', ...args].join(' '),
+  })
+  return { status: result.status ?? 1, stdout: result.stdout.toString('utf8'), stderr: result.stderr.toString('utf8') }
+}
+
+/**
+ * Run a Git command known not to spawn descendants directly.
+ * @param directory - the working directory.
+ * @param args - arguments passed to `git`.
+ * @param env - the environment for this command.
+ * @returns the exit status and both streams.
+ */
+export function runGitLeaf(
+  directory: string,
+  args: string[],
+  env: FixtureEnvironment = isolatedGitEnv(directory),
+): GitResult {
+  const result = runCommandLeafSync({
+    boundary: 'fixture-git-leaf',
     command: 'git',
     args,
     cwd: directory,
@@ -158,15 +186,32 @@ function createFixture(files: Record<string, string>, options: FixtureOptions, i
   }
   options.cleanup?.after(dispose)
   const env = isolated ? isolatedGitEnv(root, options.env) : mergeEnvironment({ ...process.env }, options.env)
+  const gitSetup = (...args: string[]): GitResult => {
+    const result = runCommandLeafSync({
+      boundary: 'fixture-git-setup',
+      command: 'git',
+      args,
+      cwd: root,
+      env,
+      timeoutMs: FIXTURE_GIT_TIMEOUT_MS,
+      displayCommand: ['git', ...args].join(' '),
+    })
+    return {
+      status: result.status ?? 1,
+      stdout: result.stdout.toString('utf8'),
+      stderr: result.stderr.toString('utf8'),
+    }
+  }
   const gitRun = (...args: string[]): GitResult => runGit(root, args, env)
-  const gitOrThrow = (...args: string[]): string => {
-    const result = gitRun(...args)
+  const gitOrThrowWith = (run: (...args: string[]) => GitResult, ...args: string[]): string => {
+    const result = run(...args)
     if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed in ${root}: ${result.stderr}`)
     return result.stdout
   }
-  gitOrThrow('init', '-q')
-  gitOrThrow('config', 'user.email', 'suite@example.invalid')
-  gitOrThrow('config', 'user.name', 'suite')
+  const setupOrThrow = (...args: string[]): string => gitOrThrowWith(gitSetup, ...args)
+  setupOrThrow('init', '-q')
+  setupOrThrow('config', 'user.email', 'suite@example.invalid')
+  setupOrThrow('config', 'user.name', 'suite')
   const fixture: Fixture = {
     root,
     env,
@@ -188,11 +233,36 @@ function createFixture(files: Record<string, string>, options: FixtureOptions, i
       rmSync(join(root, rel), { recursive: true, force: true })
     },
     git: gitRun,
-    gitOk: gitOrThrow,
+    gitLeaf: (...args) => runGitLeaf(root, args, env),
+    gitOk: (...args) => gitOrThrowWith(gitRun, ...args),
+    gitLeafOk: (...args) => gitOrThrowWith((...leafArgs) => runGitLeaf(root, leafArgs, env), ...args),
     commit(message) {
-      gitOrThrow('add', '-A')
-      if (gitRun('diff', '--cached', '--quiet').status === 0) return
-      gitOrThrow('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message)
+      const localAttributes =
+        walk(root).some((path) => path === '.gitattributes' || path.endsWith('/.gitattributes')) ||
+        existsSync(join(root, '.git', 'info', 'attributes'))
+      const run = localAttributes
+        ? gitRun
+        : (...args: string[]): GitResult =>
+            runGitLeaf(
+              root,
+              [
+                '-c',
+                'core.hooksPath=/dev/null',
+                '-c',
+                'core.attributesFile=/dev/null',
+                '-c',
+                'core.fsmonitor=false',
+                '-c',
+                'gc.auto=0',
+                '-c',
+                'maintenance.auto=false',
+                ...args,
+              ],
+              { ...env, GIT_ATTR_NOSYSTEM: '1' },
+            )
+      gitOrThrowWith(run, 'add', '-A')
+      if (run('diff', '--cached', '--quiet', '--no-ext-diff', '--no-textconv').status === 0) return
+      gitOrThrowWith(run, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message)
     },
     paths() {
       return walk(root).sort()

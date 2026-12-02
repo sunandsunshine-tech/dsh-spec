@@ -43,14 +43,14 @@ function parseReport(result: CliResult): ChangeScopeReport {
 
 /** One commit's full object name as the fixture records it. */
 function shaOf(fixture: Fixture, rev: string): string {
-  const result = fixture.git('rev-parse', '--verify', `${rev}^{commit}`)
+  const result = fixture.gitLeaf('rev-parse', '--verify', `${rev}^{commit}`)
   assert.equal(result.status, 0, `cannot resolve ${rev}: ${result.stderr}`)
   return result.stdout.trim()
 }
 
 /** The branch the fixture is on. */
 function currentBranch(fixture: Fixture): string {
-  return fixture.git('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim()
+  return fixture.gitLeaf('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim()
 }
 
 /** Run one case against a fresh fixture and dispose it afterwards. */
@@ -136,12 +136,12 @@ test('reports the committed, staged, unstaged and untracked path sets', () => {
     const report = parseReport(runReport(fixture, '--base', base))
 
     assert.equal(report.formatVersion, 1)
-    assert.equal(report.repositoryRoot, fixture.git('rev-parse', '--show-toplevel').stdout.trim())
+    assert.equal(report.repositoryRoot, fixture.gitLeaf('rev-parse', '--show-toplevel').stdout.trim())
     assert.deepEqual(report.input, { base, head: 'HEAD' })
     assert.deepEqual(report.resolved, {
       baseSha: shaOf(fixture, base),
       headSha: shaOf(fixture, 'HEAD'),
-      mergeBaseSha: fixture.git('merge-base', base, 'HEAD').stdout.trim(),
+      mergeBaseSha: fixture.gitLeaf('merge-base', base, 'HEAD').stdout.trim(),
     })
     assert.deepEqual(report.paths, {
       committed: ['feature.txt'],
@@ -282,7 +282,7 @@ test('a base and head with no merge base fail', () => {
     const base = currentBranch(fixture)
     // An orphan history shares no commit with the branch it is reported against.
     fixture.git('checkout', '-q', '--orphan', 'unrelated')
-    fixture.git('rm', '-q', '-rf', '--ignore-unmatch', '.')
+    fixture.gitLeaf('rm', '-q', '-rf', '--ignore-unmatch', '.')
     fixture.write('other.txt', 'other\n')
     fixture.commit('unrelated root')
 
