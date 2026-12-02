@@ -7,7 +7,7 @@ license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 
 # Landing an official GitHub PR stack
 
-Land dependent PRs through GitHub's native stack object and `gh stack merge`. Do not reproduce stack semantics by merging and retargeting individual PRs with `gh pr merge` and `gh pr edit`. Rebase with rerere is the default branch refresh; merge-forward requires the PR author's explicit request and a policy that allows it. The landing repository's instructions remain authoritative. Review-fix propagation is outside this skill: after any push that rewrites heads, re-audit unresolved threads, approvals, mergeability and checks before merging, as § Refresh only when needed requires.
+Land dependent PRs through GitHub's native stack object and `gh stack merge`. Do not reproduce stack semantics by merging and retargeting individual PRs with `gh pr merge` and `gh pr edit`. Rebase with rerere is the default branch refresh; merge-forward requires the PR author's explicit request and a policy that allows it. The landing repository's instructions remain authoritative. Review-fix propagation is outside this skill. A refresh performed here still invalidates prior delivery evidence, so its rewritten heads pass the post-publication checks before this skill continues.
 
 ## Defaults
 
@@ -82,11 +82,28 @@ Do not rewrite branches merely because a refresh mechanism exists. When the live
 
 A history rewrite is allowed after review where the landing repository's instructions allow it, but it invalidates commit-OID assumptions. Re-fetch exact heads and re-audit unresolved review threads, approvals, mergeability and checks after the push. Never use raw `--force`, and never overwrite a concurrently advanced remote head. When repository policy forbids rebase, require its allowed alternative or stop; when policy is silent, the native cascading rebase default above applies.
 
+### Protect landing automation before a rewrite
+
+Before a force-publishing refresh, freeze any automation that could merge a head the refresh is about to replace. If any selected PR is already in a merge queue, wait until it leaves the queue or withdraw that queue entry through the repository's authorized mechanism. If auto-merge is armed, disable it on every affected PR. A queued or armed PR is not a clean precondition for `gh stack sync`.
+
+Record the live order and every affected head before the rewrite. After it publishes, require the lease-protected remote heads to match the rewritten locals, re-query queue membership and auto-merge state, and run the post-publication checks. Re-arm auto-merge or enqueue the range only after every selected layer passes. Never let a stale queue entry or auto-merge request target a pre-rewrite head.
+
 ## Preflight the merge range
 
 Re-query the official stack immediately before merging. Require every selected PR to be open, non-draft, in the expected order, and compliant with the full base-branch protections for the stack trunk and each dependent base. Use `gh pr checks <pr> --required` for required checks; a raw `statusCheckRollup` can retain superseded failures and does not identify required checks. A `CHANGES_REQUESTED` review, a failed required check, a conflict, a still-computing `UNKNOWN`, or any `BEHIND` state is a blocker. The native stack also requires linear history: the trunk head must be an ancestor of the bottom PR head, and each lower head must be an ancestor of the next higher head. Refresh the stack when either condition fails. `BLOCKED` can describe the unmerged parent of a dependent layer and is a blocker only when its required reviews, checks, conflicts, or missing base requirements establish one. `UNSTABLE` is a blocker only when a required check failed.
 
 "Land the stack" selects the whole stack; a partial landing requires an explicit boundary PR and includes every layer from the bottom through that boundary. Treat each PR's state independently: a ready top layer does not prove its dependencies are ready.
+
+Resolve a mixed state by each PR's own evidence, not the aggregate label:
+
+| Observed state | Required decision |
+|---|---|
+| `BLOCKED` | Check required reviews, failed checks, conflicts and missing base requirements. Treat only dependency waiting as an expected parent state; any owned blocker stops the range. |
+| `UNSTABLE` | Identify the failed required check. An optional or superseded failure does not become a required blocker, and a required failure does not disappear because another check passes. |
+| `BEHIND` or `DIRTY` | Refresh or resolve the owning layer before queueing. Do not advance the range around it. |
+| `UNKNOWN` | Wait for a settled required result; it is not a pass. |
+| Queue holds some layers | Treat queued layers as unlanded and do not submit them again. Inspect each entry's current head and blocker. |
+| Some layers merged, some queued or blocked | Preserve the merged result, then re-query the official stack and handle the unlanded remainder as its own queue and blocker state. |
 
 The landing repository's policy selects the merge method. When its instructions prescribe one, use it; otherwise, when its GitHub merge settings allow exactly one method, use that method; otherwise use `squash`.
 

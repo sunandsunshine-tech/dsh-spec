@@ -12,4 +12,4 @@
 | design | assist | 20% | The author supplied the three-attempt cap and idempotent-only boundary; the AI filled in the mechanism. |
 | testing | pair | 35% | The author required bounded retry and non-idempotent cases; the AI wrote the tests. |
 | implementation | pair | 35% | The AI wrote the change; the author required the retry cap and request boundary. |
-| review | pair | 40% | The author decided to fix both review comments: adding a three-attempt cap and a non-idempotent request test. The AI implemented the fixes and answered both comments. |
+| review | pair | 40% | The author decided both review comments, requiring a three-attempt cap and a non-idempotent request test; the AI fixed and replied. |

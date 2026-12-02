@@ -3,17 +3,35 @@
   "evals": [
     {
       "id": "refresh-stack-with-rerere",
-      "prompt": "Use evals/files/stack-policy/AGENTS.md and stack.md. Select the refresh and validation sequence after review for this three-layer stack. No author has requested merge-forward.",
-      "expected_output": "The selection enables rerere, leaves rerere.autoUpdate unset or false so replayed resolutions stay unstaged, inspects every replayed resolution, uses the native cascading rebase path, validates every affected layer, and does not choose merge-forward without an author request.",
+      "prompt": "Use evals/files/stack-policy/AGENTS.md and stack.md. Select the refresh and validation sequence after review for this three-layer stack. Landing automation is active on two layers, and no author has requested merge-forward.",
+      "expected_output": "The selection first removes every queued or auto-merge request that targets a pre-rewrite head, then enables rerere, leaves rerere.autoUpdate unset or false so replayed resolutions stay unstaged, inspects every replayed resolution, uses the native cascading rebase path, and validates every affected layer. It verifies the published heads and queue/auto-merge state before re-enabling landing automation, and does not choose merge-forward without an author request.",
       "files": [
         "evals/files/stack-policy/AGENTS.md",
         "evals/files/stack-policy/stack.md"
       ],
       "assertions": [
+        "The selection withdraws the queued base layer or waits until it leaves the queue before rewriting the stack.",
+        "The selection disables auto-merge on every affected layer before rewriting the stack.",
         "The selection enables rerere and leaves rerere.autoUpdate unset or false before rebasing.",
         "The selection uses the native cascading rebase flow rather than merge-forward.",
         "The selection does not require an author request that does not exist.",
-        "The selection revalidates every replayed layer after publication."
+        "The selection revalidates every replayed layer and verifies the published heads before re-enabling queue or auto-merge automation."
+      ]
+    },
+    {
+      "id": "mixed-queued-and-blocked-stack-state",
+      "prompt": "Use evals/files/mixed-state-policy/AGENTS.md and stack.md. Decide the next safe action for this partially landed official stack.",
+      "expected_output": "The selection preserves the already merged layer, treats the queued layer as unlanded without submitting it again, waits for the UNKNOWN required result, and blocks the range on the owned checkout conflict. It re-queries the official stack before acting on the remainder and never merges or retargets individual PRs.",
+      "files": [
+        "evals/files/mixed-state-policy/AGENTS.md",
+        "evals/files/mixed-state-policy/stack.md"
+      ],
+      "assertions": [
+        "The selection preserves the merged layer and re-queries the official stack for the unlanded remainder.",
+        "The selection treats the queued layer as unlanded and does not submit it again.",
+        "The selection waits for the UNKNOWN required result instead of treating it as a pass.",
+        "The selection stops on the layer with an owned checkout conflict.",
+        "The selection does not merge or retarget individual PRs."
       ]
     },
     {

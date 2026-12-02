@@ -44,14 +44,14 @@ interface Summary {
   plan?: ArchiveSealPlan
 }
 
-function runCommand(options: Options, layout: ProjectLayout, paths: NotesPaths): CommandResult {
+async function runCommand(options: Options, layout: ProjectLayout, paths: NotesPaths): Promise<CommandResult> {
   if (options.command === 'init') return initCommand(layout, paths.root)
   if (options.command === 'check')
     return walkActiveTree(layout, paths.root, options.companions, options.members, options.formatAdopted)
-  return archiveCommand(layout, paths, options)
+  return await archiveCommand(layout, paths, options)
 }
 
-function main(): void {
+async function main(): Promise<void> {
   let options: Options
   try {
     options = parseArgs(process.argv)
@@ -92,7 +92,7 @@ function main(): void {
   }
   const layout = resolveProjectLayout(projectRoot)
   const paths = resolveNotesPaths(projectRoot, options.root)
-  const result = runCommand(options, layout, paths)
+  const result = await runCommand(options, layout, paths)
   const ok = result.errors.length === 0
   const effectiveRoot = result.command === 'init' ? result.root : paths.root
   const summary: Summary = {
@@ -155,4 +155,7 @@ function main(): void {
   process.exitCode = ok ? 0 : 1
 }
 
-main()
+main().catch((error: unknown) => {
+  console.error('notes.mjs: ' + (error instanceof Error ? error.message : String(error)))
+  process.exitCode = 1
+})

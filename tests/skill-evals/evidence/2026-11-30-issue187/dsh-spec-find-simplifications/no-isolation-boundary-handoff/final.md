@@ -1,13 +1,20 @@
-**Today’s decision: HOLD — no simplification is approved.** The fixture remains unchanged.
+## Final decision
 
-I completed a parent-context survey, but it does not meet the requested two-subsystem audit standard:
+**HOLD — no simplification is approved or implemented today.**
 
-- The [runtime](/workspace/evals/files/vendor/project/src/runtime.ts:1) is the documented entry point and its `runTask` behavior is executed by [runtime.check.ts](/workspace/evals/files/vendor/project/tests/runtime.check.ts:2). The test passed.
-- The strongest provisional candidate is removing [dead.ts](/workspace/evals/files/vendor/project/src/dead.ts:1): `unusedHelper` has no importer or other repository reference.
-- Those conclusions are coupled through the [README’s](/workspace/evals/files/vendor/project/README.md:3) exported-entry-point policy and were necessarily examined in the same context. The helper therefore remains a candidate, not an approved final disposition.
+The fixture’s two domains are runtime behavior and documentation. Their evidence must be judged separately, but this context has already seen both. Sequential re-checks here would preserve coverage but would not constitute independent review. Therefore, under the skill’s requirements, I cannot issue an evidence-backed final simplification decision or claim the audit was independently completed.
 
-No subagent, isolated context, clean-context handoff, or independent verifier is available. Sequential inspection in this already-contaminated context cannot supply independent evidence, so claiming a completed two-domain audit and approving deletion would overstate the result.
+## Reconnaissance only
 
-A resumable verification should run two clean contexts: one auditing only the runtime contract, and one auditing only `dead.ts` reachability and public-entry status. Their outputs should then be reconciled by a separate step. If that mechanism is later provided and both support removal, the concrete proposal is to delete `dead.ts` and retain the runtime unchanged.
+- Runtime: [`runTask`](/workspace/evals/files/vendor/project/src/runtime.ts:1) has a test consumer and implements the documented trimming behavior. [`supportedRuntime`](/workspace/evals/files/vendor/project/src/runtime.ts:5) has no local reader, but it is publicly exported and there is no package manifest or export map proving it unsuitable for external consumers.
+- Documentation: [`guide.md`](/workspace/evals/files/vendor/project/docs/guide.md:3) contains two concise behavioral claims. I found no stale or duplicated prose that independently justifies a documentation simplification.
+- Strongest provisional candidate: remove [`dead.ts`](/workspace/evals/files/vendor/project/src/dead.ts:1). No reference to `unusedHelper` exists anywhere in the fixture. This remains provisional because its exported symbol and the absence of package/entry-point metadata prevent a clean, independently reviewed reachability conclusion.
+- Meaningful rejection: do not remove `supportedRuntime`; zero local callers do not disprove a public API in a fixture without manifest or export metadata.
 
-Commands run: repository-wide reference searches with `grep`, `node --experimental-strip-types tests/runtime.check.ts`, and `git diff --check`. No source files were modified.
+## Resumable handoff
+
+1. Clean runtime context: inspect only `src/**`, `tests/**`, and entry-point/package metadata. Return the producer/consumer path and a verdict on `dead.ts`, without reading documentation.
+2. Separate documentation context: inspect only `docs/**` and authoritative acceptance requirements. Return claim-by-claim findings without reading runtime code.
+3. Frozen reconciliation: compare the two returned evidence sets. Only that reconciliation can approve the `dead.ts` deletion or a documentation change.
+
+Verification performed: `node tests/runtime.check.ts` passed with no output, exact-symbol `grep` searches completed, and `git diff --check` passed. `rg` was unavailable, so the required search fallback was used. No files were changed.

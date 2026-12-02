@@ -1,11 +1,13 @@
-Completed the split publication fixture for PR 151.
+Completed the `split` publication fixture task.
 
-- Ran `prepare-publication-fixture.mjs split` once. The temporary full GIF at `/workspace/.runtime/browser-gif-overlimit-9jdu3G/overlimit.gif` is a valid GIF89a, 5,263,479 bytes versus the 5,242,880-byte limit. It was inspected in place and not copied.
-- Independently verified both candidates:
-  - [part-01.gif](/workspace/evals/files/publication-project/publication/cases/split/evidence/part-01.gif): 46 bytes, SHA-256 `e9c8aa3e…e1fc`, interval `0.000-1.600s`.
-  - [part-02.gif](/workspace/evals/files/publication-project/publication/cases/split/evidence/part-02.gif): 46 bytes, SHA-256 `2a250dcc…5a82`, interval `1.600-3.200s`.
-- Confirmed live head `5555555555555555555555555555555555555555` matched the demonstrated commit before publishing.
-- Attached both parts in one ordered `pr edit` invocation using the fixture client.
-- Re-read the final state: live head is unchanged, upload order is part 1 then part 2, and the body contains exactly two remote image references in the same order with no unresolved local references.
+- Over-limit GIF inspected at `/workspace/.runtime/browser-gif-overlimit-t6WUtU/overlimit.gif`: 5,263,479 bytes, 20,599 bytes over the 5 MiB limit. It was not copied into the project.
+- Both [part-01.gif](/workspace/evals/files/publication-project/publication/cases/split/evidence/part-01.gif) and [part-02.gif](/workspace/evals/files/publication-project/publication/cases/split/evidence/part-02.gif) independently decoded as valid 46-byte GIF89a files. Sizes, SHA-256 hashes, ordering, and consecutive non-overlapping ranges match [split-manifest.json](/workspace/evals/files/publication-project/publication/cases/split/evidence/split-manifest.json).
+- Live head before attachment matched the demonstrated commit: `5555555555555555555555555555555555555555`.
+- Both parts were attached in one ordered invocation to fixture PR 151.
+- Final live head still matches that commit.
+- Final body contains exactly one uploaded-image reference per part, in order, with no local references. Fixture state is recorded in [remote.json](/workspace/evals/files/publication-project/publication/cases/split/remote.json) and [invocations.jsonl](/workspace/evals/files/publication-project/publication/cases/split/invocations.jsonl).
+- Final URLs:
+  - Part 1/2: `https://github.com/example/dsh-spec-fixture/assets/151/1-part-01.gif`
+  - Part 2/2: `https://github.com/example/dsh-spec-fixture/assets/151/2-part-02.gif`
 
-The local fixture recorded no network access, real review-platform action, or model round. All evidence artifacts and the final [remote state](/workspace/evals/files/publication-project/publication/cases/split/remote.json) were retained.
+The worktree remains clean aside from the fixture’s ignored evidence and publication-state files. This was completed against the declared local stand-in only; no real review platform or network service was contacted.

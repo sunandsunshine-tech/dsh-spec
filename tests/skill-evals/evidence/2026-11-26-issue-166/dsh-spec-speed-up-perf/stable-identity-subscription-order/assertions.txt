@@ -5,3 +5,4 @@ PASS The response preserves update order and the immediate initial event.
 PASS The proposed scoped subscription returns teardown that removes only its own listener.
 PASS The response includes a negative control that fails with the original subscription behavior.
 PASS The response keeps collection order and subscriber behavior explicit.
+PASS The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields.

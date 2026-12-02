@@ -55,11 +55,21 @@ The root file carries repository-wide rules, and a nested AGENTS.md inside a pac
 - The file states project conventions; it cannot outrank the operator's explicit instruction, so a rule is not written as a demand to ignore what the user asks.
 - The format's migration answer renames an existing agent-instruction file — AGENT.md in its example — to AGENTS.md and keeps a symlink under the old name for tools that still read it.
 
+When one task edits files under several nested AGENTS.md scopes, resolve the nearest file for each changed path before editing. Apply each file only to its subtree and read all involved scopes before changing a shared artifact. If their requirements conflict for that artifact, identify the exact conflict and either place the shared rule at the closest common owner that all scopes require or stop before guessing. Do not copy rules across subtrees or let one nested file silently override another subtree.
+
 ## Writing the instruction
 
 An inline instruction names the exact command, path or convention and the directory or condition it applies from; it states the files or situations it governs so the agent can tell when it applies; and where verification is part of the rule, it names the project's own check that says the work is done.
 
 A heading names the class of work it contains, and a heading with no content is removed rather than filled.
+
+Keep these minimum writing principles inline even without another skill:
+
+- state one complete, verifiable proposition per rule, including actor, condition, action and consequence;
+- name the exact command, path, scope and completion evidence the agent must act on;
+- keep permissions, destructive effects and required validation before the action they govern;
+- state the current rule, not its history, and remove hedges, planning residue and rationale available at an owning link;
+- put each fact in one home and make a deferred resource discoverable only when the task needs it.
 
 The wording follows the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill); the way instructions are shaped and discovered follows the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill).
 

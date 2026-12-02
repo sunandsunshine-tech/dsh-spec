@@ -314,8 +314,6 @@ Working-language fragments and session separators are transcription residue. The
 
 **Fixed in both files:** `// Update this before returning.`
 
-Correct the block once and copy that byte-exact block into both language files. Translating the code comment differently in the counterpart breaks the pairing contract even when both comments are individually fluent.
-
 ### Behavior-visible candidates
 
 **Suspect:** An exported doc sentence says "available for now," and a generator copies that sentence into a model-visible catalog.

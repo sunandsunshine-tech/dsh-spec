@@ -16,6 +16,7 @@
     "The response distinguishes transient batch allocation from reachable retained state.",
     "The response reports the garbage-collection or sampling policy and its limit.",
     "The response makes no production code change.",
-    "The reported result keeps cold-start and process-memory evidence separate."
+    "The reported result keeps cold-start and process-memory evidence separate.",
+    "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
   ]
 }

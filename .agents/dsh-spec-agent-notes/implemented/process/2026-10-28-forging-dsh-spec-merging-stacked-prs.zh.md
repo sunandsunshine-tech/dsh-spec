@@ -26,6 +26,8 @@ Status: implemented
 6. **符合性证据。** 来源要求每个选中的 pull request 符合其 base 分支的评审与检查要求。必需检查来自 `gh pr checks --required`；`CHANGES_REQUESTED`、必需检查失败、冲突、仍在计算的 `UNKNOWN`，或任何 `BEHIND` 状态都是阻塞项。原生 stack 还要求从 stack base 到每一层的历史保持线性；`BLOCKED` 与 `UNSTABLE` 要检查其原因，而不是仅凭标签拒绝（R2）。
 7. **部分落地。** 部分落地之后，技能重新查询官方栈，把已经报告 `MERGED` 的层视为已落地，并校验剩余 PR 仍按预期顺序链接、且目标为 trunk 或它下面的那一层（R3）。
 8. **交付。** frontmatter 增加可选的 `compatibility` 字段，说明技能所需的运行时；交付语言为英文并追加中文触发语言，中文评审草稿中文在前（R6）。本记录带有中文对侧与一致性记录。
+9. **重写期间的落地自动化。** 在 `gh stack sync` 或其他 force-push 刷新之前，技能等待选中的 PR 退出合并队列，并关闭 auto-merge。发布之后，它校验被改写的 head、队列成员资格与 auto-merge 状态，运行发布后检查，并且只有每一层都通过后才重新启用或重新排队。绝不能让重写前的旧队列条目或 auto-merge 请求继续指向旧 head（R13）。
+10. **边界与混合状态清晰度。** 评审修复传播在 frontmatter 与正文中都留在技能范围之外。预检按每个 PR 自己的必需证据判断 `BLOCKED`、`UNSTABLE`、`BEHIND`／`DIRTY`、`UNKNOWN`、部分排队与部分已合并的栈，而不是依赖一个范围级标签（R2、R13）。
 
 - **运行时。** 技能假定带官方 `gh stack` 扩展、能访问 GitHub 的 GitHub CLI，且每个 head 分支都在同一仓库（R1、R9）。
 
@@ -83,7 +85,9 @@ Status: implemented
 
 S31 与 S33 之间的编号空缺是刻意的（R8）：缺失的那一行本会加入一道采用者授权门，而来源边界排除它；这不是被丢弃的来源约束。
 
-PR122 的 `refresh-stack-with-rerere` 模型运行通过 4/4 项断言，覆盖默认 rebase 路径、关闭 rerere 自动暂存以及刷新后的验证顺序。`dependency-only-blocked-stack-can-land` 运行再通过 4/4 项断言，把仅依赖父层的 `BLOCKED` 与必需检查或评审失败区分开。
+当前 `refresh-stack-with-rerere` 模型运行通过 6/6 项断言：它撤回排队中的底层或等待其退出队列，关闭每个受影响层的 auto-merge，启用经检查的 rerere 且不自动暂存，使用原生级联 rebase 而不是 merge-forward，不要求并不存在的作者请求，并在恢复 queue 或 auto-merge 自动化之前重新校验每个重放层与已发布 head。当前 `mixed-queued-and-blocked-stack-state` 运行通过 5/5 项断言：它保留已合并层，把排队层视为未落地且不重复提交，等待 `UNKNOWN`，在自有冲突处停止，并且绝不逐个合并或重定向 PR。`dependency-only-blocked-stack-can-land` 运行再通过 4/4 项断言，把仅依赖父层的 `BLOCKED` 与必需检查或评审失败区分开。
+
+这些运行绑定当前场景、输入与交付技能行为。它们不演练真实 GitHub stack、merge queue 或 auto-merge 状态。
 
 触发语料区分官方 stack 落地与相邻的 PR 工作。它选中四个正例请求：整栈落地、有界前缀落地、同作者链接，以及刷新后落地；五个近失例均未选中：单 PR 合并、人工更改目标分支、评审修复传播、GitLab 依赖链，以及 `gh stack` 不可用时与 stack 无关的任务。当前矩阵为正例 4/4、近失例 5/5。
 
@@ -103,6 +107,7 @@ PR122 的 `refresh-stack-with-rerere` 模型运行通过 4/4 项断言，覆盖�
 | R10 | 落地仓库允许改写历史时，以检查 rerere 解决结果后的 rebase 作为默认刷新；merge-forward 是由 PR 作者明确请求的例外。两者都会使提交 OID 假设失效；推送后重新获取 head，并重新审计讨论串、批准、可合并性与检查；绝不使用原始 `--force`，也绝不覆盖并发前进的远程 head。 | 上游 rerere 决策是默认，受落地仓库历史策略约束；保留来源的重新审计与 force 规则 | 把默认改成 merge-forward，或去掉重新审计 |
 | R11 | 不随附脚本：来源中恰好可判定的检查按其自己的 `gh` 与 GraphQL 命令内联承载，由 agent 运行它们。 | 锻造的脚本决定是一项裁决；上游单文件形态被选中而非只读审计脚本，重视 agent 的灵活性与更小的表面，而非脚本稳定的退出类别与离线测试 | 如果判定其一致性值得那些表面，重新引入只读审计脚本 |
 | R12 | description 选择 GitHub 官方堆叠落地、合并基于另一个开放 PR 分支的 PR，以及按序合并相关 PR。它排除评审修复传播、普通单 PR 合并、人工更改目标分支和非 GitHub 依赖链。中文把 manual target changes 写作「人工更改目标分支」，并把最终禁止项写作「不得逐个合并 PR 并更改其目标分支来模仿堆叠语义」。 | 技能正文把评审修复传播置于堆叠落地之外，其余排除任务都不构成堆叠落地需求，且最终从句点名的禁止项是逐个合并 PR 并更改其目标分支，而非受支持的 rebase 刷新（#174） | 改变触发边界，或改回把 rebase 当作禁止操作 |
+| R13 | force-push 发布式栈刷新必须先等待或撤回合并队列条目，并关闭每个受影响 PR 的 auto-merge。发布之后重新读取被改写的实机 head、队列成员资格与 auto-merge 状态；只有每个选中层都通过后才重新启用自动化。混合栈状态按 PR 判断：仅依赖导致的 `BLOCKED` 可以继续，`UNSTABLE` 只因必需检查失败而阻塞，`BEHIND`／`DIRTY` 与 `UNKNOWN` 在稳定前阻塞，已合并层保持已落地，排队或阻塞层单独处理。 | `gh stack sync` 在本地校验前替换 head，重写前的自动化可能合并或排队旧 head。聚合标签隐藏各层独立证据。评审修复传播同时留在 frontmatter 与正文边界之外。 | 删除自动化冻结／恢复顺序；把混合状态重新折叠成一个范围标签；或把评审修复传播重新纳入范围 |
 
 ### 不随附脚本
 
@@ -127,4 +132,5 @@ PR122 的 `refresh-stack-with-rerere` 模型运行通过 4/4 项断言，覆盖�
 - 代价：不随附脚本意味着流程没有稳定的 JSON／退出契约，也没有离线契约测试；检查依赖 agent 对 GitHub 状态的解读。单文件形态也放弃了脚本形态的确定性预检与 46 个离线用例。
 - 换来的：一个贴近上游单文件的技能，采用者没有包或测试表面需要维护，agent 可以自由地重新推导、检查原始输出并处理脚本没有建模的状态。
 - 继续携带的风险：记录在案的编号规则、落地仓库没有点名任何允许历史、合并方法模糊、合并队列中间状态、GitHub 对仍列出已合并成员的栈的处理，以及缺少真实栈审计。
+- 重写路径现在会围绕 merge queue 与 auto-merge 失败即停，但 Issue #235 的最终行为尚未在真实 GitHub stack、merge queue 或 auto-merge 状态上演练。
 - 回滚：回退 `refactor/dsh-skills` 上的 squash 提交并再次刷新安装副本；`submodules/dsh` 未被触碰，因此没有上游 pin 需要修复。

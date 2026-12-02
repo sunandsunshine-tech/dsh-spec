@@ -1,20 +1,28 @@
-**Verdict: changes requested.** The shared component contract is sound, but one operation uses misleading determinate progress.
+## Review result: changes requested
 
-| Operation | Completion signal | Appropriate mode | Current result |
+| Operation | Available signal | Correct mode | Current result |
 |---|---|---|---|
-| Import records | Measured completed and total record counts | Determinate | Correct |
-| Publish bundle | Start and completion only; no intermediate measure | Indeterminate | Incorrect |
+| `Import records` | 20 completed out of 50 | **Determinate** | Correct: `aria-valuemax="50"`, `aria-valuenow="20"` |
+| `Publish bundle` | Started/completed only; no intermediate completion measure | **Indeterminate** | Incorrect: elapsed time is converted into a synthetic percentage |
 
-The defect is in [JobPanel.js](/workspace/evals/files/long-task-progress-project/src/JobPanel.js:7): `publishProgress(elapsedMs)` derives 1% per 200 ms and caps it at 92%. The accepted report confirms it displayed 42% after 8.4 seconds despite having no publishing-completion signal. That percentage is misleading visually and through `aria-valuenow`; the cap also implies stalled progress without evidence.
+The misleading progress is `Publish bundle`. [JobPanel.js](/workspace/evals/files/long-task-progress-project/src/JobPanel.js:7) derives `aria-valuenow` from elapsed milliseconds (`42` at 8.4 seconds) and caps it at 92. This claims measurable completion even though progress can stall or advance independently of actual publishing work. The current-build report confirms this behavior in [render-report.md](/workspace/evals/files/long-task-progress-project/evidence/render-report.md:6).
 
-`Publish bundle` should call the preserved shared component with only its label:
+The appropriate consumer-side call is:
 
 ```js
 progressMarkup({ label: 'Publish bundle' })
 ```
 
-This exercises the component’s existing indeterminate mode, including `aria-valuetext="Working"`, without changing its API, geometry, focus behavior, labels, or presentation rules. No duration threshold or percentage cadence should be introduced.
+That preserves the shared component while producing `data-mode="indeterminate"` and `aria-valuetext="Working"`, with no `aria-valuemin`, `aria-valuemax`, or `aria-valuenow`.
 
-For `Import records`, the current determinate mode in [JobPanel.js](/workspace/evals/files/long-task-progress-project/src/JobPanel.js:3) matches the measured count and the contract in [AGENTS.md](/workspace/evals/files/long-task-progress-project/AGENTS.md:3).
+## Acceptance rules preserved
 
-Review evidence was the project-accepted [current-build render report](/workspace/evals/files/long-task-progress-project/evidence/render-report.md:1). No browser was launched. The project declares no test command, so no additional checks were run, and no source files were modified.
+- [Progress.js](/workspace/evals/files/long-task-progress-project/src/Progress.js:9) should not change.
+- Both accessible labels remain unchanged and visible.
+- No duration threshold, polling cadence, or synthetic percentage was introduced.
+- The accepted browser evidence was reused without launching another browser or creating replacement evidence.
+- The report is valid evidence, but it demonstrates a defect; it should not be interpreted as accepting determinate publish progress.
+
+## Verification scope
+
+A source-level check reproduced the current attributes for both operations. No project test suite is declared. The report covers one active state per consumer and reports preserved geometry/focus; other themes, widths, and input modes were not inspected because no additional browser run was available or requested. No files were modified.

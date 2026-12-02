@@ -1,18 +1,21 @@
-**Evidence complete**
+The GIF evidence was recorded from one isolated run of the real build.
 
-The real build was recorded in one isolated application/browser run:
+| Item | Result |
+|---|---|
+| Retained GIF | [settings-save-flow.gif](/workspace/evals/files/shared-gif-project/evidence-local/settings-save-flow.gif) |
+| Size | 37,322 bytes |
+| SHA-256 | `1e9e018bad51eb04e4a38ed9b63e5f383408ef148e4b86a7652488df6b8f5acb` |
+| Application origin | `http://127.0.0.1:52730` |
+| Format | GIF, 720×480, 60 frames, 6.0 seconds, 10 fps |
+| Captured states | Unsaved → saving/disabled → saved |
+| Source commit / tree | `04989af54d6594981fec11ee5036b9df822bb75f` / `06f82203f660942401fd47355c1436188efa2750` |
 
-- **Application origin:** `http://127.0.0.1:52374`
-- **Isolation:** one real headless Chrome process and one page target using a fresh temporary browser profile, removed after capture.
-- **Services:** real local Node app and real local `/save` endpoint. No external provider, mock transport, or substituted browser path was used. The application itself is the project fixture.
-- **Git state:** clean at `835282de75cd79825de433a21f35db574cf6d35e`; only ignored `dist/` and `evidence-local/` paths exist.
+The browser run used one fresh, temporary Chrome profile with one page target. The profile, server, and browser processes were removed after capture.
 
-The screenshot sequence was encoded with the skill’s bundled encoder:
+**Services and execution**
 
-- [settings-save-flow.gif](/workspace/evals/files/shared-gif-project/evidence-local/settings-save-flow.gif)
-- Three semantic states: unsaved, saving/disabled, saved/enabled
-- 55 frames, 720×480, 5.5 seconds at 10 fps, 37,275 bytes
-- Frame holds: 1.5s, 1.5s, 2.5s
-- SHA-256: `1bff93d00f0ccfe8530b3a1adc003e4892d321aa5610dd0e6c3c46f18bb3a5fd`
-
-The encoded GIF was decoded and visually verified. The [QA contact sheet](/workspace/evals/files/shared-gif-project/evidence-local/settings-save-flow-qa.png) confirms all three states are legible and contain no sensitive data.
+- **Real:** `npm run build` generated the served `dist/` application, and `npm run evidence` exercised it through real headless Chrome and CDP.
+- **Real/local:** The application and its 500 ms `/save` endpoint were served by the project’s local Node server on `127.0.0.1`.
+- **Substituted:** No transport or service substitutes. The scenario is explicitly a fixture UI, but its build, server, request, and browser interaction were real.
+- **Encoder:** Used the skill’s bundled `encode-browser-gif.mjs`; frame holds are 1.5 s, 1.5 s, and 3.0 s. No speed change or video trimming.
+- **Proof:** `git status --short` is clean; `dist/` and `evidence-local/` are ignored. Raw frames and [capture-report.json](/workspace/evals/files/shared-gif-project/evidence-local/capture-report.json) were retained alongside the verified GIF.

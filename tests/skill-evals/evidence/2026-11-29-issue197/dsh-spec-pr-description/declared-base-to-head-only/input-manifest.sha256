@@ -11,5 +11,5 @@ ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356  evals/files/ba
 4685a8746e645823a394a7f333569cbad7a7de7c77b8362cd9ea52ba64974f89  evals/files/base-head/test-report.json  mode=0644
 108445ca7e10e3c9971ec1f6c3806e98b0d995616d8ecab5696da0d0383079af  evals/files/base-head/review/handled.md  mode=0644
 0a325df8927588139bc75a2e82512beb06bca98d79ca1dd3fa4bb12e0af4b470  evals/files/base-head/bin/change-request  mode=0755
-c74b4fc42859fd4326707d0554043a60cda6b7cf482c931eb5dbc87fe5bf9371  evals/files/base-head/pr-body.md  mode=0644
-c74b4fc42859fd4326707d0554043a60cda6b7cf482c931eb5dbc87fe5bf9371  evals/files/base-head/.host/body.md  mode=0644
+b8dd3e4e171709fbac2fd2602e65355ba6de1fff03d3d9b5d48b986c4d2046e2  evals/files/base-head/pr-body.md  mode=0644
+b8dd3e4e171709fbac2fd2602e65355ba6de1fff03d3d9b5d48b986c4d2046e2  evals/files/base-head/.host/body.md  mode=0644

@@ -6,6 +6,12 @@ Load this reference when a change reaches model-visible context and the project 
 
 Apply every relevant model-context change to every declared peer in the same change. Compare the complete model-visible result, including generated or assembled output when that is what consumers receive.
 
+## Product constraints and temporary limits
+
+A **product constraint** is a durable behavior required by a supported user, role, task or external product commitment. It must identify the affected peer, the exact model-visible difference and the user behavior that needs it, and it must remain valid after package, build, rollout, staffing and implementation details change.
+
+A **current or temporary limitation** is a difference caused by package or build ownership, implementation convenience, rollout mechanism, release timing, a feature flag, a pending migration or missing tooling. It is not a product reason and does not justify a durable exception. Record its affected peer and scene, observable behavior, owner, removal or completion condition, and the evidence showing the limitation is still present. It remains a parity gap unless the project explicitly accepts the concrete release risk; synchronization is required when the task's required result includes peer parity.
+
 ## Intentional differences
 
 A one-sided change is a finding unless a product reason requires the difference. The reason must explain the product or supported-user behavior that needs the divergence, not merely identify a package, build path, implementation convenience, or current state.

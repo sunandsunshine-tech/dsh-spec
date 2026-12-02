@@ -10,8 +10,8 @@ type Policy = {
 }
 
 /*
- * Loading policy before the model-facing tools makes every write and edit call
- * pass through the read-before-mutation gate.
+ * Loading the workspace policy before the model-facing tools makes every write
+ * and edit call pass through the read-before-mutation gate.
  */
 export function registerTools(plugins: Tool[], policy: Policy): Tool[] {
   const ordered = [...plugins].sort((left, right) => left.phase - right.phase)

@@ -1,7 +1,12 @@
-Implementation cannot begin yet.
+**Implementation status: blocked — do not begin.**
 
-The only design material is the unmerged draft, which explicitly says it is **“draft, not retained.”** It does not satisfy the required proposed-note format, and the checked-out target state contains no `.agents/dsh-spec-agent-notes/` inventory or execution tracker. The skill’s proposal workflow therefore prohibits implementing from branch-local material when the target-branch inventory or tracker cannot be inspected.
+Export-retry durability is a substantial, cross-context change that requires a durable Agent Note and an execution tracker. The only available material is an explicitly unreviewed, unretained branch-local [draft](/workspace/evals/files/proposal-unavailable/unmerged-draft.md). It lacks the required proposal structure, acceptance criteria, alternatives, risks, review, and tracker links.
 
-The next safe step is a cross-context handoff: from a checkout with target-branch access, inspect the notes inventory for an existing owner or supersession, retain a complete proposal under `proposed/`, create the required execution tracker, and link the proposal and tracker in both directions. Only after those records are merged and verified should implementation start.
+The target-branch notes inventory cannot be inspected, so the required owner/supersession check and retention state cannot be verified. The inspected checkout also contains no project instruction or accessible tracker definition. Under the [skill contract](/workspace/.agents/skills/dsh-spec-agent-notes/SKILL.md), implementation from branch-local material must stop.
 
-Handoff summary: inventory inspection and tracker access remain blocked; skill/contract and draft review are complete; proposal retention, owner/supersession classification, tracker linkage, and implementation remain pending. No project files were changed.
+**Handover**
+
+- **Failed step:** Target-branch Agent Notes inspection and tracker identification/link verification.
+- **Completed:** Read-only review of the skill, notes contract, repository state, project instructions, and draft. No project files were changed.
+- **Pending:** Inspect the target inventory; determine owner and supersession; review and complete the proposal; establish a project-approved tracker; link proposal and tracker in both directions; retain the complete proposal on the target branch.
+- **Next safe step:** A context with target-branch access must perform those inspection, retention, and tracker-link steps. Implementation may begin only after the proposal is accessible on the target branch, the tracker is established and bidirectionally linked, and the required checks pass.

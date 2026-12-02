@@ -25,6 +25,8 @@ Classify from recorded evidence, not from the eventual fix:
 
 If evidence supports more than one independent fact, report each one. Do not collapse a timeout, signal, exit code, and assertion into one inferred outcome.
 
+Treat contention as measured only when failures on the same revision track an explicit overlapping resource namespace and the isolated or reduced topology separates that condition from a logical defect. A forced-overlap barrier that reproduces the failure without external load identifies a deterministic race; retries and timeout increases do not repair it. Insufficient separation remains an unresolved classification, not permission to retry.
+
 ## Reproduce the smallest relevant topology
 
 Start with the owning test file or focused test name. Increase concurrency only to the first topology that reproduces the signature:
@@ -37,13 +39,13 @@ Start with the owning test file or focused test name. Increase concurrency only 
 
 Match the active test configuration, environment controls, source/build mode, and platform. Do not lower a production timeout or add random load merely to manufacture a different failure.
 
-Where the signature belongs to a platform the available host cannot run, the ladder stops at the last reachable rung. Record that limit rather than substituting a passing run on another platform, then use CI as the reproduction and change one suspected owner per run.
+Where the signature belongs to a platform the available host cannot run, the ladder stops at the last reachable rung. Record that limit rather than substituting a passing run on another platform. A diagnosis-only investigation inspects existing CI evidence and stops there; when repair is explicitly authorized, use CI as the reproduction environment and change one suspected owner per run.
 
-For a suspected race, replace probabilistic timing with a barrier at the contested transition. For a suspected host collision, prove simultaneous acquisition of the same identifier or prove that atomic unique allocation removes the conflict.
+For a suspected race, apply the skill's synchronization-on-state requirement at the contested transition. For a suspected host collision, prove simultaneous acquisition of the same identifier or prove that atomic unique allocation removes the conflict.
 
 ## Fix at the owner
 
-When implementation is authorized, fix the component that allocates the resource, publishes readiness, mutates global state, or owns teardown. Do not hide the failure in a snapshot normalizer, retry wrapper, broader timeout, global serialization setting, or weaker assertion.
+When implementation is authorized, fix the component that allocates the resource, publishes readiness, mutates global state, or owns teardown. Apply the skill's rejection rules instead of placing a masking fix around the failing test.
 
 Keep stable fixture data separate from live resource allocation. A recorded URL can remain stable while the fixture maps its transport to an operating-system-assigned port; a stable expected path can remain an assertion without becoming a shared writable directory.
 

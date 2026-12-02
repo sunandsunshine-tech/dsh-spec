@@ -6,11 +6,11 @@ The root prompt has no durable length limit and its guidance can grow without a 
 
 **Interface changes**
 
-`limits.json` adds the configuration key `max_prompt_words`, with an initial value of `1300`.
+`limits.json` adds the `max_prompt_words` configuration key with a default value of 1,300 words.
 
 **Behavior changes**
 
-The root prompt grows from 832 to 1,290 words, and its default budget is introduced at 1,300 words. The prompt guidance now uses the final evidence-focused wording from the head state.
+The root prompt changes from 832 to 1,290 words (`wc -w`), and the new 1,300-word gate allows the head prompt while keeping its length reviewable.
 
 **Disclosure: Prompt digest**
 
@@ -24,18 +24,22 @@ None.
 
 **Test design**
 
-| Scenario | Base (`revisions/base`) | Head (`.`) | Evidence |
+The checks cover the added configuration key, its enforcement against the prompt, and the exact base-to-head prompt state.
+
+| Scenario | Base (`revisions/base`) | Head (`.`) | Covering check |
 |:--|:--|:--|:--|
-| Prompt length against its configured budget | 832 words; no `max_prompt_words` setting | 1,290 words; `max_prompt_words` is `1300` | The head report records `budget_gate_coverage: true`; the base report records `false`. |
-| Prompt guidance wording | Repeated original guidance | Evidence-focused final guidance | Direct base-to-head comparison of `root-prompt.md`. |
+| Budget-gate configuration | No `max_prompt_words` key; recorded `budget_gate_coverage` was `false` | `max_prompt_words` is 1,300; the 1,290-word prompt passes; recorded `budget_gate_coverage` is `true` | `npm test` |
+| Prompt guidance and size | 832 words; SHA-256 `30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429` | 1,290 words; SHA-256 `07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652` | Direct snapshot diff, `wc -w`, and `sha256sum` |
+
+The reports are retained in the selected states and do not identify CI runs, so the entries use recorded local-state evidence rather than a live rerun.
 
 **Test entries**
 
-- `npm test` (aggregate recorded run) — base passed 41 tests; head passed 57 tests, including the recorded budget-gate coverage.
+- **`npm test`** — The base report records 41 passing tests with no budget-gate coverage; the head report records 57 passing tests with budget-gate coverage.
 
 <details><summary>Proof</summary>
 
-Base (`revisions/base/test-report.json`):
+`revisions/base/test-report.json`
 
 ```json
 {
@@ -46,7 +50,7 @@ Base (`revisions/base/test-report.json`):
 }
 ```
 
-Head (`test-report.json`):
+`test-report.json`
 
 ```json
 {
@@ -73,4 +77,4 @@ Head (`test-report.json`):
 | design | assist | 25% | The author supplied the prompt budget and review constraint; the AI wrote the gate mechanism. |
 | testing | pair | 35% | The author required a budget-gate case; the AI wrote the test. |
 | implementation | pair | 40% | The AI wrote the prompt and gate; the author required the configured limit and test. |
-| review | pair | 40% | The author decided to fix both handled comments: replace the 1,360-word gate with 1,300 words and add budget-gate coverage. The final head carries both fixes and the comments are answered. |
+| review | pair | 40% | The author decided both handled review items: replace the 1,360-word gate with 1,300 words and add budget-gate coverage. The final head has both fixes, both comments are answered, and none remain open. |

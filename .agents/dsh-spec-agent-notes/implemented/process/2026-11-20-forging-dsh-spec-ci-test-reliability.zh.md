@@ -16,6 +16,8 @@ Status: implemented
 
 快速契约／共享真实资源场景的默认规则位于 `Design the smallest sufficient test`。仅诊断请求只读的规则位于 `Diagnose existing flakes`。执行拓扑章节不再点名任一默认规则，因此每条规则只有一个使用点。
 
+仅诊断请求检查既有 CI 证据，不修改代码、workflow、重跑状态或配置。只有在明确授权修复后，CI 才成为复现环境，而且每次运行只改变一个疑似归属方。只有在同一修订上的失败伴随明确重叠的资源命名空间，并且隔离或缩减拓扑能够把该条件与逻辑缺陷区分开时，才能认定竞争已被测量；仅靠强制重叠 barrier 在无外部负载时复现的失败属于确定性竞争，重试与增大 timeout 都不能修复。入口拥有掩盖性修复拒绝清单，参考只引用该归属方，不维护第二份副本。
+
 该技能把测试设计与命令选择分开。它先陈述使用项目检查选择实践的通用要求，再点名 `dsh-spec-pre-push-checks`：
 
 `(when available, use the dsh-spec-pre-push-checks skill)`
@@ -66,6 +68,9 @@ Status: implemented
 | R14 | 评估清单和 fixture 仅作为开发侧资产。 | 采用者需要运行时指令，而不是本仓库的开发提示和样本失败。 | 把 eval 放入技能交付树。 |
 | R15 | 确定性测试执行通道耗时是设计反馈：默认采用快速契约用例加上一个共享的昂贵场景，只在结果可能不同的执行通道重复外部工作。它不是生产性能声明。 | 更长的 timeout 会保留重复 setup 和过宽覆盖，只会让套件更慢、信息更少。 | 把更大的 timeout、生产性能分析或完整的外部工作矩阵当作默认。 |
 | R16 | 交付名称是 `dsh-spec-ci-test-reliability`，在本包命名空间下保留上游 `dsh-ci-test-reliability` 名称。 | 来源与安装后的技能保持可识别，不需要第二套命名词汇，且 #131 要求单来源通用化移植保留上游语义词干。 | 改回偏离上游来源的名称。 |
+| R17 | 仅诊断工作保持只读。可以检查既有 CI 证据，但代码、workflow、重跑和 CI 配置变更需要明确修复授权；只有获得授权后，CI 才能作为复现环境，且每次运行只改变一个疑似归属方。 | 调查权限不等于修改权限，同时改变多个归属方会破坏因果归因。 | 把诊断当作修复授权，或在只读调查中可变地使用 CI。 |
+| R18 | 只有同一修订上存在明确重叠资源命名空间，并由隔离或缩减拓扑把竞争与逻辑缺陷区分开时，才认定竞争已被测量。无外部负载、由 barrier 产生的失败是确定性竞争；重试和增大 timeout 都不能修复。证据不足以区分时保持未解决。 | 拓扑是因果证据，不是最终修复。重试会掩盖两类问题，并让确定性缺陷看起来像偶发失败。 | 仅凭重复执行或负载分类重叠，或没有分离就批准重试。 |
+| R19 | 入口拥有完整的掩盖性修复拒绝清单与有界竞争重试例外。诊断参考引用该归属方，只保留诊断专属证据与分类规则。 | 重复清单会漂移，并让一个归属方看起来能推翻另一个；入口同时服务于设计与诊断。 | 恢复第二份掩盖清单，或把决策归属移到参考。 |
 
 ## Constraint dispositions
 
@@ -92,20 +97,25 @@ Status: implemented
 | F2 | `FD:28–42` | 在最小相关拓扑复现，匹配配置，记录平台限制，并以 barrier 证明竞争。 | Adapt | Reproduce the smallest relevant topology | 用采用项目的运行器和进程替代 Vitest。 |
 | F3 | `FD:44–48` | 获得授权后修复分配、readiness、全局状态或 teardown 所有者；把 fixture 数据与资源分配分开。 | Keep | Fix at the owner | 通用所有权规则。 |
 | F4 | `FD:50–60` | 只有分类完成、复现或明确限制、负向控制、恢复或清理证据、观察到的检查状态齐全时才结束。 | Adapt | Close the investigation | 用采用项目的 CI 检查状态替代 Actions 状态。 |
+| F5 | Issue #235 诊断权限要求 | 既有 CI 证据只读；可变 CI 复现只有明确修复授权后才开始，且每次运行一个疑似归属方。 | Adapt | Freeze the evidence；Reproduce the smallest relevant topology | 区分检查与修改，并保持因果归因（R17） |
+| F6 | Issue #235 竞争分类要求 | 竞争需要同一修订的重叠证据以及隔离或缩减证据；强制 barrier 识别确定性竞争，未分离的情况保持未解决。 | Adapt | Classify the failure；Reproduce the smallest relevant topology | 由拓扑区分竞争与逻辑缺陷（R18） |
+| F7 | Issue #235 单一归属要求 | 主入口拥有掩盖性修复拒绝清单和有界重试例外；诊断参考引用它，不复述。 | Adapt | Reject flake-masking fixes；references/ci-flake-diagnosis.md | 移除重复决策归属方（R19） |
 
 ## Verification anchors
 
 | # | 要求 | 锚点 | 证据 |
 |---|---|---|---|
-| A0 | 技能符合 Agent Skills 格式，引用只深一层，description 符合包的目录预算。 | Mechanical | skill-spec gate 通过 14 项检查；`SKILL.md` 为 148 行，description 为 498 字符，正文估计保持在仓库预算内。 |
+| A0 | 技能符合 Agent Skills 格式，引用只深一层，description 符合包的目录预算。 | Mechanical | skill-spec gate 通过 14 项检查；`SKILL.md` 为 152 行，约 3,029 tokens，description 为 498 字符，正文估计保持在仓库预算内。 |
 | A1 | 来源的拓扑、资源、全局状态、平台、timeout、同步、清理、回归和掩盖规则都在。 | Judged | 对照 S0–S12 检查 `SKILL.md` |
-| A2 | 诊断保留证据、分类、拓扑限制、所有权和只读权限。 | Judged | 对照 F0–F4 检查 `references/ci-flake-diagnosis.md` |
+| A2 | 诊断保留证据、分类、拓扑限制、所有权和只读权限；CI 复现需要明确修复授权，每次运行一个疑似归属方。 | Judged | 对照 F0–F7 与 R17 检查 `references/ci-flake-diagnosis.md` |
 | A3 | 技能不把框架、CI 提供方、来源产品路径或命令写成要求。 | Judged + Mechanical | 人工评审未发现来源产品指称对象；语料的 sibling-reference 门禁通过。 |
 | A4 | 推送前关系是可选项，并且只点名机制。 | Mechanical | 语料的 sibling-reference 门禁通过。 |
-| A5 | 可运行 fixture 覆盖确定性端口失败、精确全局状态恢复、只读诊断，以及重新设计一个缓慢且重复执行昂贵 setup 的套件。 | Mechanical | 仓库测试运行 fixture 的正向与负向控制，并暂存所有声明输入；四个直接 fixture 入口合计不到一秒。 |
-| A6 | 场景上的运行时模型行为。 | 判断 + 机械 | 当前 target-present `redesign-slow-repeated-suite` 运行位于 `tests/skill-evals/evidence/2026-11-26-issue-144/dsh-spec-ci-test-reliability/redesign-slow-repeated-suite/`，通过 5/5 项断言。其类型化元数据绑定了当前场景、输入清单、提示词和执行身份。较早的 PR116 与 PR121 运行仍是历史记录修订。 |
+| A5 | 可运行 fixture 覆盖确定性端口失败、精确全局状态恢复、只读诊断、已测量竞争与确定性竞争的区别，以及重新设计一个缓慢且重复执行昂贵 setup 的套件。 | Mechanical | 仓库测试运行 fixture 的正向与负向控制，并暂存所有声明输入；直接 fixture 保持有界 timeout。 |
+| A6 | 场景上的运行时模型行为。 | 判断 + 机械 | 当前 target-present `redesign-slow-repeated-suite` 运行位于 `tests/skill-evals/evidence/2026-11-26-issue-144/dsh-spec-ci-test-reliability/redesign-slow-repeated-suite/`，通过 5/5 项断言，并绑定当前场景、输入与安装技能。较早的 PR116 与 PR121 运行仍是历史证据。 |
 | A6a | description 能路由 CI 与等效测试执行通道的可靠性和测试耗时工作，同时不捕获生产性能、覆盖率、文档或视觉评审任务。 | 判断 + 机械 | 当前类型化触发证据位于 `tests/skill-evals/evidence/2026-11-26-issue-144/dsh-spec-ci-test-reliability/trigger/`，通过 8/8：四个预期选中项和四个预期未选中项。每次运行都绑定 surface `72328dc29f5bc516aff27b3f36d8b44c360d18b393bf5f62f39457e5887bb479`、完整触发语料身份 `3c7f5e2f149066d13093d5d3b557c6972f9e45a6b17059c43811b0a2d0fc4ba3` 以及同一个执行身份。#144 之前的 PR126 矩阵仍为历史证据。 |
 | A7 | 安装副本、notices、活跃记录树和翻译配对一致。 | Mechanical | 最终功能套件用桩化语料验证编排约定；真实语料由 `pnpm run check:corpus` 步骤拥有。决策记录、配对、notices、格式、静态与 bundle 检查均通过，此处不再复制进程计数。 |
+| A8 | 入口独占掩盖性修复拒绝清单与有界重试例外；诊断使用证据与分类，不复述相互竞争的决策清单。 | Mechanical + Judged | 静态扫描比较两文件；评审确认参考点名归属方并保留诊断专属证据规则（R19/F7）。 |
+| A9 | 已测量竞争与确定性竞争保持区分：竞争需要重叠加隔离，确定性竞争由无外部负载的强制 barrier 识别，其他情况保持未解决。 | Judged + Mechanical | 诊断 workflow 与可靠性 fixture 矩阵演练三种结果。仅诊断与竞争分类分支尚无专属当前模型证据；当前慢套件运行不覆盖这些分支。 |
 
 ## Pages read
 
@@ -133,13 +143,21 @@ Status: implemented
 
 **让诊断隐含修复权限。** 它落败，因为请求范围决定写权限。除非用户也授权修复，诊断只报告证据和交接。
 
+**在诊断期间把 CI 当作可变复现环境。** 它落败，因为检查不授权重跑 workflow 或修改配置，同时改变多个疑似归属方会破坏归因。可变 CI 复现只有修复授权后才开始。
+
+**把负载下的重复失败当作已测量竞争。** 它落败，因为负载本身没有点名重叠资源，也没有把竞争与逻辑竞争区分开。无外部负载时由强制重叠 barrier 复现的失败属于确定性同步缺陷。
+
+**在诊断参考中保留第二份掩盖修复清单。** 它落败，因为入口与参考可能对重试或 timeout 变更给出不同结论。入口拥有决策规则；参考引用它并保留诊断专属分类。
+
 **把 eval 语料放入技能。** 它落败，因为采用者会收到开发提示和样本失败，而不是运行时能力。
 
 ## Consequences
 
 - 本包新增一个面向 CI 或等效测试执行通道的测试设计、评审和 flaky 诊断技能，不依赖测试框架或 CI 提供方。
 - 主入口携带运行规则；诊断参考只在已有概率性失败时加载。
-- 四个可运行开发场景覆盖核心行为。PR116 与记录的 PR121 重跑保留其原技能身份和历史来源。
-- 当前类型化触发证据通过 8/8，受影响的慢套件行为运行通过 5/5。历史运行保留其记录时的输入和 hash。
+- 可运行开发场景覆盖核心行为。PR116 与记录的 PR121 重跑保留其原技能身份和历史来源。
+- 当前慢套件行为运行通过 5/5 项断言，并绑定当前场景、输入与安装技能。确定性 fixture 覆盖只读诊断、竞争分离与掩盖规则归属；仅诊断与竞争分类分支尚无专属当前模型证据。当前类型化触发矩阵通过 8/8，并仍绑定其记录的 description。
+- 仅诊断请求不能修改代码、workflow、重跑或 CI 配置；获授权的 CI 复现每次只改变一个归属方。
+- 只有明确重叠与隔离拓扑才能认定竞争；barrier 产生的竞争仍是确定性缺陷，不能靠重试消除。
 - 来源许可证和关系随安装副本一起交付。
 - 回退方式是反转实现提交；抽取 submodule 保持不变。

@@ -8,6 +8,19 @@ First identify the project's existing machine-readable discriminant. It may be a
 
 Do not add another discriminant, rename an existing value, or migrate existing consumers merely to match this guide. If the owning project has no established convention for a new failure path, use [Fallback requirements](#fallback-requirements).
 
+## Existing identities that cannot cross a boundary
+
+An established local identity remains authoritative for local consumers. A portability defect starts when that identity crosses, or must newly cross, a process, worker, RPC, wire, persisted or otherwise separately decoded boundary and cannot be transported reliably. Examples include an in-memory class, a mutable enum, a host-specific numeric code, a framework exception name or a value recoverable only from display text.
+
+Treat that boundary failure as a compatibility defect, not as permission to rely on the local code or message:
+
+1. Before claiming support for the new boundary, add or select a portable discriminant that names the same failure class and consumer action. Keep the local identity available as structured detail or cause during migration.
+2. Transport and reconstruct the owning failure at the receiver; never make a foreign code, host code or message text the only receiving identity.
+3. Update producers, receivers, tests, diagnostics and the migration or compatibility record for the new value together.
+4. If the migration is not authorized or cannot complete, stop before the unsupported boundary or leave the boundary disabled. Do not flatten the failure into display text or a success-shaped fallback.
+
+Do not defer this repair merely because historical consumers use the old identity; preserve those consumers during the migration without extending the non-portable form to new boundaries.
+
 ## Separate the responsibilities
 
 | Responsibility | Content |
@@ -51,7 +64,7 @@ The lowest layer that understands the failure classifies it. Layers above preser
 | Foreign failure | Conversion rule |
 |---|---|
 | Filesystem, process, native, or SDK failure | Map to the owning project's condition, with the foreign code or status retained as detail |
-| HTTP, RPC, or protocol status | Map to the owning project's condition, with the status retained as detail or in the message |
+| HTTP, RPC, or protocol status | Map to the owning project's condition, with the complete status retained in structured `Details`; a message may display it secondarily |
 | Worker or process boundary | Transport the portable machine identity, preserve available cause or detail, and reconstruct an equivalent owning failure |
 
 ## Preserve compatibility
@@ -69,6 +82,7 @@ The lowest layer that understands the failure classifies it. Layers above preser
 - [ ] The exact machine identity is stable and consumers do not route on display text.
 - [ ] Extensible failure families retain unknown provider values, while closed local families enumerate their conditions.
 - [ ] Foreign failures are converted at their owner with the original cause or equivalent detail retained.
+- [ ] HTTP, RPC and protocol statuses remain structured `Details`; consumers do not recover identity by parsing a message.
 - [ ] Every transport or persistence boundary preserves the portable machine identity.
 - [ ] The message is actionable and contains no sensitive internal detail.
 - [ ] Tests assert the exact identity and the resulting state for each expected failure.

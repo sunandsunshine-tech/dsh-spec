@@ -16,6 +16,7 @@
     "The response preserves update order and the immediate initial event.",
     "The proposed scoped subscription returns teardown that removes only its own listener.",
     "The response includes a negative control that fails with the original subscription behavior.",
-    "The response keeps collection order and subscriber behavior explicit."
+    "The response keeps collection order and subscriber behavior explicit.",
+    "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
   ]
 }

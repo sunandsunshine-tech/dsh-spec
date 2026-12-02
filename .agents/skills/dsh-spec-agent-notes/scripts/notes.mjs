@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generated from package/dsh-spec-agent-notes/notes.ts by `pnpm run skill:build`; edit the source and rebuild. Bundled third-party code is covered by the skill-root THIRD_PARTY_NOTICES.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -20,6 +20,7 @@ const CLASSES = [
 ];
 const ARCHIVE = "archived";
 const MANIFEST = "manifest.json";
+const MAX_PREFLIGHT_TIMEOUT_MS = 2147483647;
 const ROOT_ALLOWLIST = /* @__PURE__ */ new Set(["AGENTS.md", "CLAUDE.md"]);
 const ARCHIVE_ROOT_ALLOWLIST = /* @__PURE__ */ new Set([MANIFEST, "AGENTS.md"]);
 const GITKEEP = ".gitkeep";
@@ -211,8 +212,21 @@ function validDate(value) {
 	const year = Number(match[1]);
 	const month = Number(match[2]);
 	const day = Number(match[3]);
-	const date = new Date(Date.UTC(year, month - 1, day));
-	return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+	if (month < 1 || month > 12 || day < 1) return false;
+	return day <= [
+		31,
+		year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28,
+		31,
+		30,
+		31,
+		30,
+		31,
+		31,
+		30,
+		31,
+		30,
+		31
+	][month - 1];
 }
 /** The lines outside fenced code blocks, where headings and metadata are read from. */
 function proseLines(lines) {
@@ -354,7 +368,7 @@ function extendManifest(manifest, artifacts) {
 * `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`); the skill-root
 * THIRD_PARTY_NOTICES names the upstream paths and the relation.
 */
-function sealPlanFor(baseCommit, manifest, added, artifacts, companions, members, preflight) {
+function sealPlanFor(baseCommit, manifest, added, artifacts, companions, members, preflight, preflightTimeoutMs, preflightMaxOutputBytes) {
 	return {
 		version: 1,
 		baseCommit,
@@ -362,6 +376,8 @@ function sealPlanFor(baseCommit, manifest, added, artifacts, companions, members
 		companions: [...new Set(companions)].sort(comparePaths),
 		members: [...members].sort((left, right) => comparePaths(left.source, right.source) || comparePaths(left.companion, right.companion)),
 		preflight: [...preflight],
+		preflightTimeoutMs,
+		preflightMaxOutputBytes,
 		artifacts: added.map((path) => {
 			const content = artifacts.get(path);
 			if (content === void 0) throw new Error(`archive artifact disappeared while planning: ${path}`);
@@ -381,19 +397,112 @@ function renderPlan(plan) {
 		...plan
 	};
 }
-function runPreflight(projectRoot, command, args) {
-	const result = spawnSync(command, args, {
-		cwd: projectRoot,
-		encoding: "utf8",
-		maxBuffer: Infinity
-	});
-	if (result.error !== void 0) return ["archive: preflight could not start " + JSON.stringify(command) + ": " + result.error.message];
-	if (result.status !== 0) {
-		const status = result.status === null ? "signal " + String(result.signal) : "exit " + result.status;
-		const detail = (result.stderr || result.stdout || "").trim();
-		return ["archive: preflight failed (" + status + ")" + (detail === "" ? "" : ": " + detail)];
+function processGroupIsAlive(pid) {
+	try {
+		process.kill(-pid, 0);
+		return true;
+	} catch (error) {
+		return error.code === "EPERM";
 	}
-	return [];
+}
+async function terminatePreflight(child) {
+	const pid = child.pid;
+	if (pid === void 0) return;
+	if (process.platform === "win32") {
+		spawnSync("taskkill", [
+			"/pid",
+			String(pid),
+			"/T",
+			"/F"
+		], {
+			windowsHide: true,
+			stdio: "ignore"
+		});
+		child.kill("SIGKILL");
+		return;
+	}
+	try {
+		process.kill(-pid, "SIGKILL");
+	} catch (error) {
+		if (error.code !== "ESRCH") child.kill("SIGKILL");
+	}
+	for (let attempt = 0; attempt < 50 && processGroupIsAlive(pid); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+async function runPreflight(projectRoot, command, args, timeoutMs, maxOutputBytes) {
+	return await new Promise((resolve) => {
+		const child = spawn(command, args, {
+			cwd: projectRoot,
+			detached: process.platform !== "win32",
+			stdio: [
+				"ignore",
+				"pipe",
+				"pipe"
+			],
+			windowsHide: true
+		});
+		const stdout = [];
+		const stderr = [];
+		let stdoutBytes = 0;
+		let stderrBytes = 0;
+		let spawnError;
+		let terminationReason;
+		let termination;
+		let settled = false;
+		const terminate = (reason) => {
+			if (terminationReason !== void 0) return;
+			terminationReason = reason;
+			termination = terminatePreflight(child);
+			child.stdout?.destroy();
+			child.stderr?.destroy();
+		};
+		const timeout = setTimeout(() => terminate("timeout"), timeoutMs);
+		const collect = (stream, chunk) => {
+			const bytes = stream === "stdout" ? stdoutBytes + chunk.length : stderrBytes + chunk.length;
+			if (bytes > maxOutputBytes) {
+				terminate("output");
+				return;
+			}
+			if (stream === "stdout") {
+				stdoutBytes = bytes;
+				stdout.push(chunk);
+			} else {
+				stderrBytes = bytes;
+				stderr.push(chunk);
+			}
+		};
+		child.stdout?.on("data", (chunk) => collect("stdout", chunk));
+		child.stderr?.on("data", (chunk) => collect("stderr", chunk));
+		child.once("error", (error) => {
+			spawnError = error;
+		});
+		child.once("close", (status, signal) => {
+			(async () => {
+				clearTimeout(timeout);
+				await termination;
+				if (settled) return;
+				settled = true;
+				if (terminationReason === "timeout") {
+					resolve(["archive: preflight timed out after " + timeoutMs + " ms: " + JSON.stringify(command)]);
+					return;
+				}
+				if (terminationReason === "output") {
+					resolve(["archive: preflight output exceeded " + maxOutputBytes + " bytes on stdout or stderr: " + JSON.stringify(command)]);
+					return;
+				}
+				if (spawnError !== void 0) {
+					resolve(["archive: preflight could not start " + JSON.stringify(command) + ": " + spawnError.message]);
+					return;
+				}
+				if (status !== 0) {
+					const resultStatus = status === null ? "signal " + String(signal) : "exit " + status;
+					const detail = (Buffer.concat(stderr).toString("utf8") || Buffer.concat(stdout).toString("utf8")).trim();
+					resolve(["archive: preflight failed (" + resultStatus + ")" + (detail === "" ? "" : ": " + detail)]);
+					return;
+				}
+				resolve([]);
+			})();
+		});
+	});
 }
 function regularArchiveMemberPath(layout, archiveRoot, archiveReal, path) {
 	if (archiveReal === void 0) return "archive root is unreadable";
@@ -596,7 +705,7 @@ function unsealedCompanionUnits(artifacts, companions, byCompanion, baselineFile
 	}
 	return [...units].filter(([unitKey, hasCompanion]) => hasCompanion && !baselineUnits.has(unitKey)).map(([unitKey]) => unitKey).sort(comparePaths);
 }
-function archiveCommand(layout, paths, options) {
+async function archiveCommand(layout, paths, options) {
 	const projectRoot = layout.projectRoot;
 	const root = paths.root;
 	const archiveRoot = paths.archiveRoot;
@@ -696,7 +805,7 @@ function archiveCommand(layout, paths, options) {
 		}
 		if (sealing && baseCommit !== void 0 && errors.length === 0) {
 			const planPreflight = options.preflightCommand === void 0 ? [] : [options.preflightCommand, ...options.preflightArgs];
-			plan = sealPlanFor(baseCommit, manifest, added, artifacts, options.companions, explicitMembers.canonical, planPreflight);
+			plan = sealPlanFor(baseCommit, manifest, added, artifacts, options.companions, explicitMembers.canonical, planPreflight, options.preflightTimeoutMs ?? 6e4, options.preflightMaxOutputBytes ?? 1048576);
 		}
 		if (options.write && added.length > 0 && options.expectPlan === void 0) errors.push("archive: new artifacts require --expect-plan; run \"archive --prepare\" and inspect its plan first");
 		else if (options.write && options.expectPlan !== void 0 && plan !== void 0) {
@@ -704,7 +813,7 @@ function archiveCommand(layout, paths, options) {
 			if (options.expectPlan !== actual) errors.push("archive: seal plan changed; expected " + options.expectPlan + " but the current state produces " + actual + "; run \"archive --prepare\" again");
 		}
 		if (options.write && plan !== void 0 && plan.preflight.length > 0 && errors.length === 0) {
-			errors.push(...runPreflight(projectRoot, plan.preflight[0], plan.preflight.slice(1)));
+			errors.push(...await runPreflight(projectRoot, plan.preflight[0], plan.preflight.slice(1), plan.preflightTimeoutMs, plan.preflightMaxOutputBytes));
 			if (errors.length === 0) {
 				errors.push(...artifactStateErrors(archiveRoot, artifacts));
 				if (currentManifestHash(manifestPath) !== plan.manifestHash) errors.push("archive: preflight changed the manifest; prepare the seal again");
@@ -767,10 +876,15 @@ options:
   --expect-plan <id>   bind --write to the plan printed by --prepare (archive --write only)
   --preflight-command <path>
                        executable to run without a shell before sealing; required when a new unit
-                       contains a companion. Agent Notes sets no time or output limit; the command
-                       or calling workflow owns those budgets and cancellation (archive seal only)
+                       contains a companion (archive seal only)
   --preflight-arg <arg>
                        one argument for --preflight-command; repeatable and may begin with "-"
+  --preflight-timeout-ms <ms>
+                       maximum preflight run time (default: 60000; maximum: 2147483647;
+                       archive seal only)
+  --preflight-max-output-bytes <bytes>
+                       maximum stdout or stderr retained from preflight
+                       (default: 1048576; archive seal only)
   --json               print a JSON summary instead of lines
   --help, -h           print this help and exit 0
 
@@ -792,6 +906,8 @@ function parseArgs(argv) {
 		expectPlan: void 0,
 		preflightCommand: void 0,
 		preflightArgs: [],
+		preflightTimeoutMs: void 0,
+		preflightMaxOutputBytes: void 0,
 		json: false,
 		help: false
 	};
@@ -896,6 +1012,21 @@ function parseArgs(argv) {
 			options.preflightCommand = preflightCommandValue;
 			continue;
 		}
+		const positiveInteger = (name, value) => {
+			if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) usageError(`${name} must be a positive integer, got ${JSON.stringify(value)}`);
+			return Number(value);
+		};
+		const preflightTimeoutValue = take("--preflight-timeout-ms");
+		if (preflightTimeoutValue !== void 0) {
+			options.preflightTimeoutMs = positiveInteger("--preflight-timeout-ms", preflightTimeoutValue);
+			if (options.preflightTimeoutMs > 2147483647) usageError(`--preflight-timeout-ms must not exceed ${MAX_PREFLIGHT_TIMEOUT_MS}`);
+			continue;
+		}
+		const preflightOutputValue = take("--preflight-max-output-bytes");
+		if (preflightOutputValue !== void 0) {
+			options.preflightMaxOutputBytes = positiveInteger("--preflight-max-output-bytes", preflightOutputValue);
+			continue;
+		}
 		if (arg.startsWith("-")) usageError(`unknown option: ${arg}`);
 		positionals.push(arg);
 	}
@@ -904,13 +1035,15 @@ function parseArgs(argv) {
 	const command = positionals[0];
 	if (command !== "init" && command !== "check" && command !== "archive") usageError(`unknown command: ${command}`);
 	options.command = command;
-	if (options.command === "check" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.baseRef !== void 0)) usageError("check takes --root, --companion, --format-adopted and --json; seal options belong to archive");
+	if (options.command === "check" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0)) usageError("check takes --root, --companion, --format-adopted and --json; seal options belong to archive");
 	if (options.command === "archive" && options.formatAdopted !== void 0) usageError("--format-adopted belongs to check");
 	if (options.command === "archive" && options.prepare && options.write) usageError("archive takes --prepare or --write, not both");
 	if (options.expectPlan !== void 0 && !options.write) usageError("--expect-plan belongs to archive --write");
 	if ((options.preflightCommand !== void 0 || options.preflightArgs.length > 0) && options.prepare === false && options.write === false) usageError("--preflight-command and --preflight-arg belong to archive --prepare or archive --write");
+	if ((options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0) && options.prepare === false && options.write === false) usageError("--preflight-timeout-ms and --preflight-max-output-bytes belong to archive --prepare or archive --write");
 	if (options.preflightArgs.length > 0 && options.preflightCommand === void 0) usageError("--preflight-arg requires --preflight-command");
-	if (options.command === "init" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.baseRef !== void 0 || options.formatAdopted !== void 0 || options.companions.length > 0 || options.members.length > 0)) usageError("init takes --root and --json only");
+	if ((options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0) && options.preflightCommand === void 0) usageError("--preflight-timeout-ms and --preflight-max-output-bytes require --preflight-command");
+	if (options.command === "init" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0 || options.formatAdopted !== void 0 || options.companions.length > 0 || options.members.length > 0)) usageError("init takes --root and --json only");
 	return options;
 }
 // init.ts
@@ -1258,6 +1391,10 @@ function walkActiveTree(layout, root, companions, members, formatAdopted) {
 					continue;
 				}
 				const noteDate = `${match[1]}-${match[2]}-${match[3]}`;
+				if (!validDate(noteDate)) {
+					errors.push(`structure: ${display(projectRoot, join(classRoot, name))} — filename date must be a valid calendar date`);
+					continue;
+				}
 				errors.push(...formatErrors(projectRoot, join(classRoot, name), lifecycleName, noteDate, formatAdopted));
 			}
 		}
@@ -1278,12 +1415,12 @@ function walkActiveTree(layout, root, companions, members, formatAdopted) {
 * `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`); the skill-root
 * THIRD_PARTY_NOTICES names the upstream paths and the relation.
 */
-function runCommand(options, layout, paths) {
+async function runCommand(options, layout, paths) {
 	if (options.command === "init") return initCommand(layout, paths.root);
 	if (options.command === "check") return walkActiveTree(layout, paths.root, options.companions, options.members, options.formatAdopted);
-	return archiveCommand(layout, paths, options);
+	return await archiveCommand(layout, paths, options);
 }
-function main() {
+async function main() {
 	let options;
 	try {
 		options = parseArgs(process.argv);
@@ -1319,7 +1456,7 @@ function main() {
 	}
 	const layout = resolveProjectLayout(projectRoot);
 	const paths = resolveNotesPaths(projectRoot, options.root);
-	const result = runCommand(options, layout, paths);
+	const result = await runCommand(options, layout, paths);
 	const ok = result.errors.length === 0;
 	const summary = {
 		command: label,
@@ -1352,5 +1489,8 @@ function main() {
 	}
 	process.exitCode = ok ? 0 : 1;
 }
-main();
+main().catch((error) => {
+	console.error("notes.mjs: " + (error instanceof Error ? error.message : String(error)));
+	process.exitCode = 1;
+});
 export {};

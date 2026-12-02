@@ -1,7 +1,7 @@
 # Account submission
 
-`submitAccount` returns the project's existing tagged failure when submission
-cannot complete:
+`submitAccount` reports expected submission failures as returned values. The
+existing tagged failure remains the project contract:
 
 ```ts
 type AccountFailureKind = 'ACCOUNT_INELIGIBLE' | 'PAYMENT_DECLINED'
@@ -14,36 +14,60 @@ interface AccountFailure {
 
 ## Failure contract
 
-`kind` is the stable machine-readable identity. Consumers select recovery by
-switching on those exact values and must not infer the condition from `message`.
-Do not rename either value, replace `kind` with another discriminant, or add a
-`name` or `code` field for the same condition.
+- `kind` is the only machine-readable failure identity. Callers must branch on
+  its exact value and must never infer the failure from `message`.
+- The supported identities remain exactly `ACCOUNT_INELIGIBLE` and
+  `PAYMENT_DECLINED`. Do not rename them or add a `name`, `code`, or other
+  parallel identity for the same condition.
+- Expected failures are returned as `AccountFailure` values rather than thrown
+  as undocumented errors.
+- `message` is user-facing text. It should name the affected operation and a
+  safe next action without exposing internal or sensitive details.
+- A failure result guarantees that the stored account remains unchanged.
+  This contract does not establish whether an external payment-provider
+  request occurred, so callers must not assume a failed submission is safe to
+  retry unless the operation separately guarantees that behavior.
+- If a failure is persisted or crosses a process boundary, serialize `kind`
+  verbatim and reconstruct the owning failure at the receiver. Do not transport
+  only `message`.
 
-`ACCOUNT_INELIGIBLE` means the account does not meet the submission eligibility
-requirements. `PAYMENT_DECLINED` means payment authorization prevented the
-submission. Both outcomes mean the submission did not complete and the
-account's caller-visible state is unchanged; they are not logged successes and
-must not be followed by automatic retries.
-
-The caller owns recovery. It may retry only after the cause is resolved, such
-as changed account details or a changed payment decision. `message` is
-human-readable only: it should identify the failed operation and a safe next
-action without exposing sensitive account or payment details.
-
-## Test expectations
-
-The regression tests must drive `submitAccount` through each failure condition,
-not construct an `AccountFailure` fixture and assert its own `kind`. For both
-conditions, capture the account state before submission and assert:
+The caller handles the closed family exhaustively:
 
 ```ts
-expect(result.kind).toBe(expectedKind)
-expect(accountAfterSubmission).toEqual(accountBeforeSubmission)
-expect(result).not.toHaveProperty('name')
-expect(result).not.toHaveProperty('code')
-expect(result.message).not.toBe('')
+switch (failure.kind) {
+  case 'ACCOUNT_INELIGIBLE':
+    // Report ineligibility and its documented next step.
+    break
+  case 'PAYMENT_DECLINED':
+    // Report the decline and its documented next step.
+    break
+  default:
+    assertNever(failure.kind)
+}
 ```
 
-Use the exact expected value `ACCOUNT_INELIGIBLE` or `PAYMENT_DECLINED` in each
-case. Message-wording assertions may supplement these checks, but they must not
-replace the machine-identity and unchanged-state assertions.
+## Required tests
+
+Use a table with one case for each supported kind. For every case, capture the
+account before submission and assert all of the following:
+
+1. The operation returns the expected `AccountFailure` instead of throwing it.
+2. `failure.kind` is exactly the case's literal value.
+3. `failure` has neither a `name` nor a `code` property, and consumers do not
+   select behavior from `message`.
+4. `failure.message` is non-empty, actionable display text.
+5. The account still deep-equals the captured value after the failure.
+
+The identity assertion is required independently of the message assertion:
+
+```ts
+expect(failure.kind).toBe(expectedKind)
+expect(failure).not.toHaveProperty('name')
+expect(failure).not.toHaveProperty('code')
+expect(failure.message.trim()).not.toBe('')
+expect(account).toEqual(beforeSubmission)
+```
+
+If account failures gain a persistence or transport boundary, add a round-trip
+test that proves the exact `kind` survives serialization and the receiving
+owner reconstructs the same supported failure.

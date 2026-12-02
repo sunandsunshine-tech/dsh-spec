@@ -1,0 +1,5 @@
+PASS The selection preserves the merged layer and re-queries the official stack for the unlanded remainder.
+PASS The selection treats the queued layer as unlanded and does not submit it again.
+PASS The selection waits for the UNKNOWN required result instead of treating it as a pass.
+PASS The selection stops on the layer with an owned checkout conflict.
+PASS The selection does not merge or retarget individual PRs.

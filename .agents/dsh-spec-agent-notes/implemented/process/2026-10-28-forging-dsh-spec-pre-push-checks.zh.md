@@ -72,20 +72,20 @@ Status: implemented
 | U3 | 保留 | "Inspect the outgoing change" 第 1 步：确认 checkout 与分支；两条 Git 命令照写保留 | 命令与名词是领域中立的；本单元没有 deepseek-harness 专属的上游指涉 |
 | U4 | 重绑 | "Inspect the outgoing change" 第 2 步与随附报告：base 是改动被评审所对照的那个（PR base，或 stack 的父分支），被 fetch 并显式提供；报告是技能自己的 `scripts/change-scope.mjs`，带承载的约定与重跑规则 | 软件工程采用者可能不提供 change-scope 命令；报告就是机制，所以技能携带其等价手段 |
 | U5 | 适配 | "Select relevant evidence" 开篇：除仓库自己的 hook 之外没有通用的本地基线；最窄的会失败测试/检查；更广泛的检查只针对被到达的表面 | 规则是通用的；"the hooks" 是采用者自己的基线在 deepseek-harness 中的实例 |
-| U6 | 重绑 | 一条选择条目，其条件与角色保持完整：当改动新增或修改异步、拥有资源或子进程的测试、fixture、helper 或 CI 执行路径时，先确定项目适用的测试可靠性要求：恢复、负对照、静默拆卸或并发进程证据是否适用于它可能导致的失败。独立安装的测试可靠性技能作为带可用性限定的可选示例跟随该通用要求，且本技能仍选择命令，不重复已经通过的证据 | 通用可靠性要求在同级技能缺失或被等价机制替代时仍然成立；点名的同级技能只是可选指导，不是依赖 |
-| U6b | 重绑定 | 用户可见 UI 变更路由到要求的渲染检查、复用有效证据、披露缺失检查，并保留既有测试、GIF 与批准触发条件 | 来源的 UI 工作流与产品政策重绑定到采用项目声明的证据政策 |
+| U6 | 重绑 | 一条选择条目，其条件与角色保持完整：当改动新增或修改异步、拥有资源或子进程的测试、fixture、helper 或 CI 执行路径时，先确定项目适用的测试可靠性要求。没有声明标准时，识别资源所有者、原子分配器、可观察就绪、全局状态恢复、等待清理／静默，以及改动断言或竞争需要时使用的负对照。独立安装的测试可靠性技能作为带可用性限定的可选示例跟随该通用要求，且本技能仍选择命令，不重复已经通过的证据 | 通用可靠性要求在同级技能缺失或被等价机制替代时仍然成立；点名的同级技能只是可选指导，不是依赖 |
+| U6b | 重绑定 | 用户可见 UI 变更路由到要求的渲染检查、复用有效证据、披露缺失检查，并保留既有测试、GIF 与批准触发条件。没有声明 UI 政策时，在实际组装页面上演练所有受影响交互、响应式状态与消费方，并使用最近的诚实渲染对照；缺少必需证据仍未完成 | 来源的 UI 工作流与产品政策重绑定到采用项目声明的证据政策，同时在无兄弟技能时保持最低路径完整 |
 | U7 | 适配 | 选择条目 "Tested behavior"：所属测试文件或聚焦测试名；共享约定变化时添加相邻测试；仓库级覆盖交给 CI，除非横切或被要求 | 所属测试规则是领域中立的；runner 名变为采用者的 |
 | U8 | 适配 | 选择条目 "Type checking and generated types"：有类型的改动在交接之前运行仓库的 typecheck；未构建或过期的生成声明不是严格证据——在诊断剩余错误之前重建缺失、过期或不完整的生成声明；把本地类型例外留在测试支持中，绝不留到生产类型或 ambient flag 中 | Remote/mock proxy 是 deepseek-harness 专属的；交接前运行的动作与回退约束以目标领域形式存活 |
 | U9 | 适配 | 选择条目 "Documentation"：运行仓库的文档检查；当其文档工作流要求时运行完整 lint | `doc-sync` 是 deepseek-harness 中用于同一目的的命令 |
 | U10 | 适配 | 选择条目 "Observable output"：拥有该输出的聚焦 snapshot 或真实可运行示例场景，不带 harness 的 keyless 词汇 | 检查种类是领域中立的；"keyless" 是 deepseek-harness snapshot runner 的属性 |
 | U11 | 消解 | 预期输出位置由采用者的约定决定；所属测试 lane 的命令是接管的检查 | 目标没有固定的 snapshot 树或 session 格式；固定路径规则会是发明的机制 |
 | U12 | 消解 | profile 与配置位置由采用者的约定决定；所属配置/profile 测试或文档检查接管 | 理由同 U11 |
-| U12b | 重绑 | 为已声明的 model-context 同伴增加选择条目：默认更新每个同伴；在所需构建之后运行项目 parity check；有意差异需要有记录的产品理由；已解决的例外被移除。项目未声明 parity check 时记下证据缺口，而不是声称 parity | 共享的 model-context 属性无需来源 profile 名、包路径或例外文件名即可存活；项目提供自己的表面、构建与例外机制 |
+| U12b | 重绑 | 为已声明的 model-context 同伴增加选择条目：默认更新每个同伴；在所需构建之后运行项目 parity check；有意差异需要有记录的产品理由；已解决的例外被移除。项目未声明 parity check 时直接比较确切的组装表面并记录证据缺口，而不是声称 parity。包／构建所有权、实现便利、发布状态与待迁移都属于限制，不是产品理由 | 共享的 model-context 属性无需来源 profile 名、包路径或例外文件名即可存活；项目提供自己的表面、构建与例外机制 |
 | U13 | 适配 | 选择条目 "Build and packaging"：运行 build、仓库的打包/hygiene 检查与所属构建产物的 smoke | 类别保留；命令变为采用者的 |
 | U14 | 适配 | 选择条目 "Type checking and generated types"：在声称一个类型或构建输入已移动的改动完成之前，在产生输出的 build 之后运行消费当前 build 输出的检查；过期输出不是证据 | `build:artifacts`/`build:check` 的拆分是 deepseek-harness 的实现方式；顺序与「声称完成之前」的条件才是约束 |
 | U15 | 适配 | 选择条目 "External behavior"：在有凭据或环境可用时运行所属端到端目标；绝不打印 secrets | 一旦 "provider or agent" 变为外部行为，即领域中立 |
 | U16 | 适配 | "Select relevant evidence" 的收尾段：不要因为随后 commit 或 push 就重复已通过的检查；尤其不要仅仅为了重复 hook 而重跑 typecheck | 规则是通用的；点名的 hook 与 typecheck 是上游仓库的实例 |
-| U17 | 适配 | 收尾段：按 launcher 转发过滤器的方式传过滤器，保留 pnpm 形式作为示例；在把过滤运行当作证据之前检查选中的测试数 | 转发规则是通用的；pnpm/Vitest 是常见实现，仅作示例 |
+| U17 | 适配 | 收尾段：按 launcher 自己声明的语法转发过滤器；不要发明或硬编码分隔符，pnpm/Vitest 只是一种示例；在把过滤运行当作证据之前检查选中的测试数 | 转发规则是通用的；launcher 的声明语法取代来源的固定调用形式 |
 | U18 | 适配 | "### Focus unit coverage on the affected source"：选择与覆盖分开；通过 runner 的 coverage-include 机制点名所属测试与源范围；阈值仍在范围内适用；所属不明确时使用依赖/关联发现；显式选择无法被发现的行为；绝不抑制无测试、降低阈值或收窄 include 以隐藏未覆盖的受影响文件；若选中范围失败，补充其他相关所属测试；仅当被排除的模块不可能受该改动影响时，才收窄源范围 | 机制保留；具体 flag 是 runner 的 |
 | U19 | 适配 | "Full local rehearsal"：三个点名情形存活；清单是当前工作流与包脚本；不要发明仓库并未提供的聚合检查 | `check:pre-push` 是 deepseek-harness 的聚合检查；其缺失以泛化方式陈述 |
 | U20 | 适配 | "Protect history-rewriting pushes"：默认以 rebase + rerere 刷新；启用 `rerere.enabled`，保持 `rerere.autoUpdate` 未设置或为 false，并在暂存前检查每个重放的解决结果；fetch 并记录 OID；`--force-with-lease=<branch>:<observed-oid>`；stack 或自动化工具必须提供等价 lease 保护；原始 `--force` 绝不允许；任何改写后，重新 fetch 并重新审计 thread、approval、mergeability 与检查；改写前的 hash 与锚点不是证据 | 上游记录提供 `enabled` 与 `autoUpdate` 的精确设置顺序，可安装技能重复它，使行为在没有来源记录时仍然完整；lease 机制与重新审计顺序保留，工具名变为示例 |
@@ -108,7 +108,7 @@ Status: implemented
 
 ### 评审集成
 
-证据选择包括一项边界测试，证明项目现有的稳定、机器可读失败身份穿过机器可消费边界后仍然保留，原始 cause 或等价结构化细节仍然可用，消费方不依据 message 文本进行路由。它还包括组装后浏览器 UI 在受影响状态与消费方上的渲染证据；聚焦的单元测试既不能确立边界约定，也不能确立视觉验收。对于已声明的 model-context 同伴，它选择项目自己的 parity check，并要求有意差异有产品理由；即使两侧已同步，遗留的旧例外仍会使检查失败。相关要求无需另一个技能即可完整成立，其具体机制只以带可用性限定的示例出现。`route-test-reliability-with-sibling` 与 `route-test-reliability-without-sibling` 两个开发场景共享相同输入与通用可靠性断言；只有兄弟技能安装与兄弟技能专属判断不同。路由行为由确定性的场景约定与文本回退检查覆盖；保留的 PR121 与 PR122 运行检验其他 pre-push 决定，不声称证明该路由行为。`select-model-context-parity-evidence` 在 `tests/skill-evals/evidence/2026-11-30-issue130/` 下保留 5/5 模型运行：terminal prompt section 尚未同步，tool-schema 例外已过期，因此选中的项目检查同时暴露这两项失败。
+证据选择包括一项边界测试，证明项目现有的稳定、机器可读失败身份穿过机器可消费边界后仍然保留，原始 cause 或等价结构化细节仍然可用，消费方不依据 message 文本进行路由。它还包括组装后浏览器 UI 在受影响状态与消费方上的渲染证据；聚焦的单元测试既不能确立边界约定，也不能确立视觉验收。对于已声明的 model-context 同伴，它选择项目自己的 parity check，并要求有意差异有产品理由；没有检查时直接比较确切的组装表面并记录缺口。即使两侧已同步，遗留的旧例外仍会使检查失败。相关要求无需另一个技能即可完整成立，其具体机制只以带可用性限定的示例出现。`route-test-reliability-with-sibling` 与 `route-test-reliability-without-sibling` 场景共享相同输入与通用可靠性断言；兄弟技能缺失配置的当前模型运行以 4/4 通过，场景约定固定兄弟技能存在时的对应项。`select-minimum-without-siblings` 以 4/4 当前断言通过，覆盖错误身份、渲染证据与可恢复交接兜底。`select-model-context-parity-evidence` 以 5/5 当前断言通过：选中的项目检查暴露未同步的 prompt section 与过期的 tool-schema 例外，同时不把聚焦的运行时测试当作完整 parity 证据。
 
 ### 裁定
 
@@ -128,36 +128,36 @@ Status: implemented
 
 | 要求 | 锚点 | 证据 |
 |---|---|---|
-| U1 描述触发 | 判定 | 对描述与 U1 给出一个结论；触发率未验证 |
+| U1 描述触发 | 判定 + 机械 | 对描述与 U1 给出一个结论；当前场景目录与由 description 导出的激活检查绑定触发边界，不声称通用选择率 |
 | U2 引言：证据一次、一个顺序例外、hook/CI 归属 | 判定 | 对引言与 U1–U23 给出一个结论 |
 | U3 检查第 1 步 | 判定 | 对步骤与 U3 给出一个结论 |
 | U4 已验证 base 与报告约定 | 机械 | `node --test tests/change-scope.test.ts`（11 pass）；`--help`/0、报告/0、失败/1、用法/2 的探针 |
 | U5 最窄证据 | 判定 | 对选择规则与 U5 给出一个结论 |
-| U6 异步/拥有资源的证据条目 | 判定 + 机械 | 对该条目与 U6 给出一个结论；场景约定同时要求兄弟技能存在与缺失两种配置，路由测试要求通用要求出现在可选兄弟技能之前，并在删除该括号后仍然完整 |
+| U6 异步/拥有资源的证据条目 | 判定 + 机械 | 对该条目与 U6 给出一个结论；兄弟技能缺失配置的路由模型运行以 4/4 通过，要求静止释放证据，且不把缺少兄弟技能当作阻塞，也不复制其流程；场景约定固定兄弟技能存在时的对应项 |
 | U6b 用户可见 UI 证据条目 | 判定 | 对该条目与 U6b 给出一个结论 |
 | U7 tested behavior 条目 | 判定 | 对该条目与 U7 给出一个结论 |
 | U8 typecheck 与生成类型 | 判定 | 对该条目与 U8 给出一个结论 |
 | U9 文档条目 | 判定 | 对该条目与 U9 给出一个结论 |
 | U10 可观察输出条目 | 判定 | 对该条目与 U10 给出一个结论 |
 | U11 与 U12 消解的放置规则 | 判定 | 给出一个结论：没有承载固定输出树或 profile 路径（U11–U12） |
-| U12b 镜像 model-context 证据 | 判定 + 机械 | 对选择条目与 U12b 给出一个结论；`select-model-context-parity-evidence` 以 5/5 通过，选择项目 parity check，并识别未同步的 prompt section 与过期的 tool-schema 例外 |
+| U12b 镜像 model-context 证据 | 判定 + 机械 | 对选择条目与 U12b 给出一个结论；当前 `select-model-context-parity-evidence` 运行以 5/5 通过，选择项目 parity check，并识别未同步的 prompt section 与过期的 tool-schema 例外 |
 | U13 构建与打包条目 | 判定 | 对该条目与 U13 给出一个结论 |
 | U14 声称完成之前的当前构建输出 | 判定 | 对该条目与 U14 给出一个结论 |
 | U15 外部行为条目 | 判定 | 对该条目与 U15 给出一个结论 |
 | U16 不重复检查、不重复 hook | 判定 | 对该规则与 U16 给出一个结论 |
-| U17 过滤器转发与选中数量 | 判定 | 对该规则与 U17 给出一个结论 |
+| U17 过滤器转发与选中数量 | 判定 + 机械 | 对该规则与 U17 给出一个结论；技能文本要求 launcher 自己声明的语法，`tests/skill-scenarios.test.ts` 检查不得硬编码分隔符 |
 | U18 覆盖聚焦 | 判定 | 对该覆盖规则与 U18 给出一个结论 |
 | U19 完整本地排练 | 判定 | 对该排练情形与 U19 给出一个结论 |
 | U20 改写历史的保护 | 判定 | 对该保护规则与 U20 给出一个结论 |
 | U21 自动改写与发布验证 | 判定 | 对该验证序列与 U21 给出一个结论 |
 | U22 失败处理 | 判定 | 对该失败规则与 U22 给出一个结论 |
 | U23 push 流程 | 判定 | 对该 push 流程与 U23 给出一个结论 |
-| Agent Skills 规范与预算 | 机械 | `14 check(s), 0 failed`；118 行，约 3705 tokens |
+| Agent Skills 规范与预算 | 机械 | `14 check(s), 0 failed`；118 行，约 3827 tokens |
 | 归属随技能传递 | 机械 | 落地的 `license` 字段点名 `THIRD_PARTY_NOTICES`；该文件携带上游与本仓库的 notices，以及适配文字与移植的起源 |
 | 仓库套件与格式 | 机械 | `pnpm test` 通过；`pnpm run format:check` 干净 |
 | 落地技能不含评审草稿 | 机械 | 落地 `SKILL.md` 旁没有声明的草稿文件，仅属草稿的切换行不存在 |
 | 记录已配对 | 机械 | `translate-pair check` 报告 1 named pair consistent |
-| 触发质量 | 未验证 | 本仓库没有触发评估 harness；激活率未测量 |
+| 触发质量 | 判定 + 机械 | 对描述与 U1 给出一个结论；当前场景目录与由 description 导出的激活检查裁决交付边界，记录不声称通用激活率估计 |
 
 ## 备选方案
 
@@ -182,7 +182,7 @@ Status: implemented
 - **通用的选择条目可能读起来像清单。** 上游的具体表面让技能有用；泛化它们可能产生 agent 已经知道的建议。消解行把采用者约定留给采用者，而不是发明路径；评审只在 agent 没有技能就可能弄错时保留一条。
 - **报告没有在 Windows 上得到证明。** 实现处理 CRLF 与 NUL 分隔的路径字节，并会对非 UTF-8 的 Git 输出报错并停下，但测试只在 Linux 上运行；Windows 路径或编码缺陷会首先在采用者处暴露。
 - **同时安装上游 `dsh-pre-push-checks` 的采用者会看到两个相似的描述。** 通用描述以相同的时机与自动发布触发开头；哪个技能被激活是 harness 的选择。本仓库移除了上游同名的安装副本，所以它自己的成本已经消失。
-- **model-context parity 是条件要求。** 只声明一个 model-context 表面或没有 parity 机制的项目不会得到发明的同伴集合或命令。保留的 pre-push 运行针对未同步同伴和一个独立过期的例外选择项目检查；它是把仓库保留总数从 72 增至 75 的三个新 model-context 叶之一，不建立通用模型质量比率。
+- **model-context parity 是条件要求。** 只声明一个 model-context 表面或没有 parity 机制的项目不会得到发明的同伴集合或命令。当前 pre-push 运行针对未同步同伴和一个独立过期的例外选择项目检查；它不建立通用模型质量比率。
 - **技能的放弃之处。** 它不陈述像上游那样详细的 stack 验证序列，没有仓库专属的路径规则，也对平台 CI 行为不给出超出其点名的 GitHub 示例的保证。那些就是刻意的消解与适配；需要它们的采用者保留自己的文档。
 - **旧副本已移除。** 上游同名的安装副本消失；依赖它的项目改有新技能随附的报告。
 - **记录的对侧增加维护。** 笔记门禁结构性地检查对侧，配对门禁检查其 hash，所以任一侧的编辑都必须在同一改动中镜像并重新记录。

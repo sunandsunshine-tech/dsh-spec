@@ -1,0 +1,6 @@
+PASS The response measures the real HTTP parent path with retained raw samples.
+PASS The response profiles or stage-times the production entry to attribute material cost before changing code.
+PASS The response invokes the production implementation through the existing stage-instrumentation seam without adding a measurement-only export or copying the algorithm.
+PASS The candidate preserves duplicate removal and deterministic ordering, and the focused test passes.
+PASS The response labels the isolated stage result as component evidence rather than product latency and keeps the parent samples visible.
+PASS The response reports a negative control or controlled reintroduction that makes the targeted duplicate-scan cost reappear.

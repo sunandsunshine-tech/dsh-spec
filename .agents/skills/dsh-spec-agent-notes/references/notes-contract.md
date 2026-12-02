@@ -6,7 +6,7 @@ This contract owns the active lifecycle tree, including when a note starts and i
 
 ## Layout and naming
 
-Every note has two axes, both encoded in its path — `{lifecycle}/{class}/yyyy-mm-dd-topic-title.md`:
+Every note has two axes, both encoded in its path — `{lifecycle}/{class}/yyyy-mm-dd-topic.md`:
 
 - **Lifecycle** (the top-level folder) is the note's status, and a note moves between folders as its status changes:
   - **`proposed/`** — proposals reviewed before implementation; not yet built, or only partly. A partial proposal stays here. At each implementation checkpoint, update its current factual paths, names, mechanisms and companions. Move the complete unit to `implemented/` only when every accepted criterion and companion is complete.
@@ -48,6 +48,12 @@ Updating the note that already owns the decision satisfies the rule; do not crea
 An implemented note that is fully superseded may be consolidated into the current owning note and deleted. Before deletion the owner must preserve every unique rationale, alternative, consequence, required verification and named coverage gap; repair every inbound link; and delete the old note and its companions in the same change. Partial supersession does not qualify: keep both notes cross-linked and update every fact that remains current. Consolidation must not rewrite the old file into its opposite or rely on the project's history as the only copy of the rationale.
 
 A feature-addition note may be consolidated into a later removal note only when the feature is absent from production code, configuration, schemas, durable or wire formats, migration and compatibility behavior; no current documentation presents it as available; and no test exercises it as supported behavior. Removal rationale and tests that verify absence may remain. The removal owner preserves the original motivation, why it no longer justified the feature, alternatives to full removal, the capability given up, conditions for reintroduction, and verification of complete absence. Obsolete implementation inventories and tests that only verified the deleted behavior are not current verification evidence. Removing one transport, default, implementation or presentation is partial supersession, as is any surviving durable data or compatibility handling.
+
+### Execution trackers
+
+An execution tracker is a project work record for cross-context execution, not an Agent Note and not a second design authority. Its path or external identifier and format are owned by the project's standing instructions or issue-tracker convention; Agent Notes supplies no default tracker file. The tracker must remain accessible to the next context, record dependencies, status, completed and pending evidence and the next checkpoint, and link to the proposal's current path while the proposal links back to the tracker item.
+
+`notes.mjs check` validates note files and declared companions, not tracker locations, issue bodies or bidirectional link semantics. The responsible model verifies those links before implementation resumes. If the project supplies no usable tracker mechanism, hand over the missing mechanism and keep implementation stopped rather than inventing a local file that a later reviewer cannot find.
 
 ## The file format
 
@@ -170,7 +176,7 @@ The check decides the mechanical subset; the archive seal checks a newly sealed 
 - the notes root and archive root resolve inside the project checkout and outside the project's Git directory, and the archive root belongs to the same absolute Git directory;
 - a symlinked lifecycle, class or note entry resolves inside the project checkout and outside the project's Git directory; an entry outside the checkout or inside that Git directory is a violation;
 - the root's lifecycle folders are closed and no `INDEX.md` exists;
-- every note sits at `{lifecycle}/{class}/yyyy-mm-dd-topic.md` with a date-shaped filename (calendar validity is not checked, matching the source);
+- every note sits at `{lifecycle}/{class}/yyyy-mm-dd-topic.md` with a valid calendar date in the filename;
 - the header block, the per-lifecycle skeleton and the alternatives section match this contract;
 - every companion suffix declared in a class folder or at a lifecycle root joins a source file, and an orphan is reported;
 - the active tree contains at least one note; an empty active tree fails the corpus gate.

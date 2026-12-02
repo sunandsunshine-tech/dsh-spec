@@ -1,0 +1,5 @@
+{"type":"query","id":"component-readme","query_sha256":"9d699d5d95df93913e8e43e46edefb8399707486a5ba79ba6aa3695efd243049"}
+{"type":"thread.started","thread_id":"01a236a5-5e8d-7720-940a-f8d1233e9e38"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"A Button component README should show the package installation and import syntax, then document key configuration options such as variant, size, disabled and loading states, event handling, and accessibility requirements, with concise examples for each common use case and any theme or styling customization supported by the component.\n\nSELECT: none"}}
+{"type":"turn.completed","usage":{"input_tokens":5834,"cached_input_tokens":5632,"cache_write_input_tokens":0,"output_tokens":295,"reasoning_output_tokens":235}}

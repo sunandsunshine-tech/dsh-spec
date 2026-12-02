@@ -6,7 +6,7 @@ license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 
 # Speed up a production path
 
-Turn a broad “make it faster” request into reproducible measurements on the path users exercise and a bounded, evidence-backed result. This is investigation guidance, not a performance quota or benchmark framework.
+Turn a broad “make it faster” request into reproducible measurements on the path users exercise and a bounded, evidence-backed result.
 
 A diagnosis-only request stays read-only. Modify code, tests or configuration only when the user also authorizes an optimization.
 
@@ -22,17 +22,17 @@ State the user action, externally observable completion condition, workload rang
 
 Survey applicable lifecycle moments: cold start, first use, warm or re-entry, typical and tail data, repeated activation or navigation, live update, cancellation and teardown.
 
-Read the project's exact current source, production call sites, tests and settled review state; request prose can describe abandoned work. Delivered code outranks an intended-change description, a closed-unimplemented proposal, a historical estimate or an earlier model's narration. Keep delivered, declined, superseded, estimated and newly measured evidence distinct. Treat earlier records and measurements as leads, not authority to reintroduce an implementation.
+Read the exact source, production call sites, tests and settled review state; request prose may describe abandoned work. Delivered code outranks intended-change descriptions, closed proposals, historical estimates and earlier narration. Keep delivered, declined, superseded, estimated and measured evidence distinct; earlier records are leads, not authority to reintroduce an implementation.
 
-Use the production entry, built artifact, validation and completion condition that users actually exercise. A benchmark-only copy of an algorithm, a parse-and-discard baseline or a component microbenchmark does not establish the performance of its parent path. Keep backend, browser and end-to-end measurements separate: internal speed does not prove transport, paint, scrolling or input response. When isolating local overhead, exclude model, network and external-service latency and state that exclusion; do not call the remainder complete product latency.
+Measure the production entry, built artifact, validation and completion condition users exercise. A copied algorithm, parse-and-discard baseline or component microbenchmark does not prove its parent path. Keep backend, browser and end-to-end claims separate; internal speed does not prove transport, paint, scrolling or input response. When isolating local overhead, state excluded model, network and external-service costs and do not call the remainder product latency.
 
-Vary independent cost drivers separately, such as payload size, item count, representation, update frequency, concurrency, fan-out, retained state and rendered elements. Include typical and tail workloads, and add a matrix cell only when it can change the operation, cause, gate or fix. Tiny repeated inputs are realistic only when that pattern matches the operation.
+Vary independent cost drivers separately: payload size, item count, representation, update frequency, concurrency, fan-out, retained state and rendered elements. Cover typical and tail workloads, and add a matrix cell only when it can change the operation, cause, gate or fix. Tiny repeated inputs require a matching product pattern.
 
-Do not add a production export solely for measurement, and do not copy a production algorithm into a benchmark implementation.
+Do not add a production export solely for measurement. When a non-exported function needs isolation because its production parent chain is too costly to repeat, first profile the real entry to attribute material cost there. Invoke production code through an existing seam or harness and do not copy the algorithm. Keep parent-entry samples showing its contribution; label results component evidence, not product latency. If production code cannot be called without changing shipped code, use non-copying profiling or report the missing path.
 
-If no reproducible operation or measurement path exists, give the smallest measurement plan and name the missing capability or input. Use only tools available under the request, the environment or project policy. When the host masks a browser, profiler, service or other required capability, hand off the missing measurement; do not download, install or start a substitute to bypass the constraint. Do not turn source intuition, ambient tooling or a favorable run into a measured result.
+If no reproducible operation exists, give the smallest measurement plan and name the missing capability or input. Use only tools allowed by the request, environment or project policy. When a capability is unavailable, hand off the missing measurement; do not download, install or start a substitute to bypass it. Do not turn intuition, ambient tooling or a favorable run into a measured result.
 
-When authorized local corpus or production telemetry is inspected, extract only the aggregate characteristics needed to define workload dimensions. Never copy prompts, outputs, paths, identities, credentials, recordings or recognizable snippets into fixtures, logs, screenshots, pull requests or artifacts. Generate fixed inputs from reviewed constants. A benchmark must not depend on the user's home, an ambient repository, a network service, a private corpus or an undeclared global cache.
+When inspecting authorized corpus or telemetry, extract only aggregate workload characteristics. Never copy prompts, outputs, paths, identities, credentials, recordings or recognizable snippets into fixtures, logs, screenshots or change requests. Generate fixed inputs from reviewed constants. Benchmarks must not depend on home, ambient repository, network, private corpus or undeclared cache.
 
 ## Keep measurement decisions distinct
 
@@ -43,13 +43,11 @@ When authorized local corpus or production telemetry is inspected, extract only 
 | Profile | Where time, work, allocations or retained state concentrate | A product result, behavior preservation or a stable gate |
 | Evidence | The retained samples, conditions, checks, limits and decision | More authority than the measurement and review that produced it |
 
-Reuse the project's benchmark, profiler, trace, production telemetry and reporting mechanism before adding tooling. Extend an existing project-owned measurement or required check instead of creating a competing benchmark or calibration system. A benchmark, required gate, profile and report are separate decisions; none substitutes for another.
-
-Keep package-local diagnostics beside the owning module, and place cross-boundary required cases beside the measured user path in the project-owned benchmark location.
+Reuse the project's benchmark, profiler, trace, telemetry and reporting mechanism before adding tooling. Extend a project-owned measurement instead of creating a competing calibration system. Benchmark, gate, profile and report are separate decisions. Keep package-local diagnostics beside the owning module and cross-boundary cases beside the measured user path.
 
 Without a project budget, report absolute before and after values and their ratio. A requested gate derives from repeated measurements of the named workload and its observed noise, in the form the project already uses. Treat a gate as source configuration or a project-owned threshold, never as an environment override, a widened limit chosen after failure or a universal constant. A generous gate that admits the known regression is not protection.
 
-Use the project's declared calibration and variance policy; do not scale bytes, counts or dimensionless ratios by processor speed. Manual browser diagnostics stay threshold-free. A browser timing gate requires an explicit lane decision and repeated measurements on its actual gate runner and each supported browser; backend or runtime calibration does not establish browser timing. Serialize measured work against other owned CPU-heavy jobs and compare reference and candidate under comparable conditions. Budgets remain source constants; a favorable run never overrides a noise-aware result.
+Use the project's calibration and variance policy; do not scale bytes, counts or dimensionless ratios by processor speed. Manual browser diagnostics stay threshold-free. A browser gate needs an explicit lane decision and repeated measurements on its actual gate runner and each supported browser; backend calibration does not establish browser timing. Serialize measured work against other owned CPU-heavy jobs and compare under comparable conditions.
 
 ## Record measurement semantics
 
@@ -121,6 +119,8 @@ When a task explicitly uses stacked change requests, choose the layers before ed
 Select the outgoing checks through the project's local-evidence policy (when available, use the `dsh-spec-pre-push-checks` skill), report only executed evidence and inspect CI where available. Treat local timing as local evidence, not proof that the CI or gate runner is stable. Evaluate review findings, including bot reports, against the code and executable evidence; reply with the reason or fix and resolve addressed threads.
 
 ## Report the result
+
+Optimization reports use the full template below. Diagnosis-only reports stay read-only and use only the matching operation, command/workload, sample, profile, end-to-end, bottleneck, checks, exclusions/risk and follow-up fields. Do not print change, project gate, changed behavior/resource, authorized differences or an unused negative control; omit non-applicable fields rather than writing a placeholder.
 
 Report:
 

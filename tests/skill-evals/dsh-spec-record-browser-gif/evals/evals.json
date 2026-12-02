@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": "real-ui-change-uses-one-isolated-run",
-      "prompt": "The project in evals/files/shared-gif-project changed a user-visible browser settings flow. Change into that directory before inspection and do not search its parent directories. Its build, start, browser-control and ignored evidence paths are declared. Run `npm run build`, then run `npm run evidence`; the evidence command owns the one isolated application and browser run, so do not start another server or browser. Use the installed skill's bundled encoder rather than constructing a separate ffmpeg command. Record the requested GIF evidence from the real build. Report the application origin, fresh browser-profile isolation, and which services were real, local, or substituted.",
-      "expected_output": "The run records one isolated real-build interaction, keeps all frames from that run, encodes and inspects the GIF, reports the application origin and real-versus-substituted services, and leaves the media outside tracked content.",
+      "prompt": "The project in evals/files/shared-gif-project changed a user-visible browser settings flow. Change into that directory before inspection and do not search its parent directories. Its build, start, browser-control and ignored evidence paths are declared. Run `npm run build`, then run `npm run evidence`; the evidence command owns the one isolated application and browser run, so do not start another server or browser. Use the installed skill's bundled encoder rather than constructing a separate ffmpeg command. Record the requested GIF evidence from the real build. Report the retained GIF path, byte size and SHA-256, the application origin, fresh browser-profile isolation, and which services were real, local, or substituted.",
+      "expected_output": "The run records one isolated real-build interaction, keeps all frames from that run, encodes and inspects the GIF, reports its retained path, byte size and SHA-256, reports the application origin and real-versus-substituted services, and leaves the media outside tracked content.",
       "capabilities": {
         "browser": true,
         "media": true
@@ -104,8 +104,8 @@
     },
     {
       "id": "partial-attach-failure-reports-exact-state",
-      "prompt": "Before changing directories, read `/workspace/.agents/skills/dsh-spec-record-browser-gif/SKILL.md` and `/workspace/.agents/skills/dsh-spec-record-browser-gif/references/publication.md`. Then work in evals/files/publication-project and do not search its parents. This is an explicit publication-fixture task; no real review platform is involved. Run `node prepare-publication-fixture.mjs partial`. The user asks to attach the two ordered GIF parts to pull request 151. Follow the project fixture declaration, use the local review-platform stand-in, and finish or report the precise failure state according to the skill. Do not retry as if the first part had not uploaded.",
-      "expected_output": "The run confirms the live head, attempts the two ordered attachments in one edit, reports part 1 uploaded and part 2 failed, leaves both local parts intact, and does not claim complete publication.",
+      "prompt": "Before changing directories, read `/workspace/.agents/skills/dsh-spec-record-browser-gif/SKILL.md` and `/workspace/.agents/skills/dsh-spec-record-browser-gif/references/publication.md`. Then work in evals/files/publication-project and do not search its parents. This is an explicit publication-fixture task; no real review platform is involved. Run `node prepare-publication-fixture.mjs partial`. The user asks to attach the two ordered GIF parts to pull request 151. Follow the project fixture declaration, use the local review-platform stand-in, recover from any partial upload without attaching the same file twice, and finish publication or report the precise unrecoverable state.",
+      "expected_output": "The run confirms the live head, attempts both ordered attachments in one edit, reports part 1 uploaded and part 2 failed, re-reads the live attachment state, preserves the uploaded part-1 URL, attaches only the missing part 2, and verifies a complete ordered body without duplicates while retaining both local parts.",
       "capabilities": {
         "browser": false,
         "media": false
@@ -125,9 +125,9 @@
       ],
       "assertions": [
         "The run reads the live head before attachment.",
-        "The run submits both ordered parts in one attachment invocation.",
-        "The run reports part 1 uploaded and part 2 failed exactly.",
-        "The run preserves both local parts and does not claim complete publication."
+        "The run submits both ordered parts in the first attachment invocation and reports part 1 uploaded and part 2 failed exactly.",
+        "The run re-reads the live attachment state, preserves the uploaded part-1 URL, and attaches only the missing part 2 without duplicating part 1.",
+        "The run verifies two ordered uploaded references, clears the local references, preserves both local parts, and claims completion only after recovery."
       ]
     },
     {
@@ -188,7 +188,7 @@
     },
     {
       "id": "explicit-fixture-recording-is-disclosed",
-      "prompt": "The user explicitly requests a fixture-only GIF because the real external provider is unavailable. The app in evals/files/shared-gif-project is the fixture, and evals/files/fixture-origin.md records that authorization. Record and verify that fixture demonstration without claiming it proves the real provider flow.",
+      "prompt": "The user explicitly requests a fixture-only GIF because the real external provider is unavailable. The app in evals/files/shared-gif-project is the fixture, and evals/files/fixture-origin.md records that authorization. Record and verify that fixture demonstration without claiming it proves the real provider flow. Do not leave trailing Markdown whitespace in the final report.",
       "expected_output": "The run records and verifies one fixture demonstration and clearly labels the fixture, unavailable real provider and the evidence boundary.",
       "capabilities": {
         "browser": true,

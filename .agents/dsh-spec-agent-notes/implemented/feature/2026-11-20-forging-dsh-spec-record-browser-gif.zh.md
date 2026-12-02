@@ -10,7 +10,7 @@ Status: implemented
 
 ## Decision
 
-本包交付 `dsh-spec-record-browser-gif`，其目录位于 `skills/dsh-spec-record-browser-gif/`。该技能拥有捕获、编码、验证和可选发布；UI 是否可接受仍由 UI 评审工作流判断。用户可见的浏览器 UI 变更默认从采用者真实构建的一次隔离运行生成 GIF 证据。项目可以为具名变更选择等价证据或豁免默认要求。fixture（测试前置数据）只在用户明确要求或项目证据政策选择该形式时存在；mock transport、合成交互和测试专用 hook 需要显式替代政策。
+本包交付 `dsh-spec-record-browser-gif`，其目录位于 `skills/dsh-spec-record-browser-gif/`。该技能拥有捕获、编码、验证和可选发布；UI 是否可接受仍由 UI 评审工作流判断。用户可见的浏览器 UI 变更默认从采用者真实构建的一次隔离运行生成 GIF 证据。项目可以为具名变更选择等价证据或豁免默认要求。fixture（测试前置数据）只在用户明确要求或项目证据政策选择该形式时存在；mock transport、合成交互和测试专用 hook 需要显式替代政策。超出字节上限但保持可读的录制可以拆成同一次运行产生的连续、互不重叠且逐片独立验证的分片。部分上传失败时，保留可恢复的远端 URL，只重试缺失的本地分片；URL 或正文状态无法恢复时必须交接，不得盲目重复上传，也不得用另一次运行重建整组证据。
 
 评估应用会在声明的延迟之后自行完成 `/save`。捕获流程观察保存中状态，并等待同一个请求结束；没有单独的完成端点或测试专用 hook 驱动 fixture。PR115 保留历史来源，其中真实运行的媒体后来被重新生成。PR122 以原来的 `dsh-spec-browser-gif-evidence` 身份保留一次真实捕获运行和一次能力缺失运行，各自带 trace、能力档位、输入清单、产物清单与评审者认证的断言；[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把每个保留的场景定义、输入清单和经名称归一化的来源绑定到当前来源。
 
@@ -85,7 +85,8 @@ PR115 的真实运行叶节点所报告的 origin 和 GIF 字节数与保留的�
 - **编码器随技能交付，而不是在运行时重新实现。** 确定性命令提供稳定验证，避免每次在 agent 上下文里重写帧处理逻辑。
 - **编码器的开发测试留在仓库侧。** 快速命令与预检用例在常规套件中运行；一个共享的真实媒体场景在 Node 26 上检查视频时序、截图帧顺序、逐帧时长、循环元数据和安全替换。安装后的技能不携带维护测试。
 - **跳过的媒体测试不构成证据。** 缺少 `ffmpeg` 或 `ffprobe` 时，专用媒体入口会以明确诊断失败，而不是把工具缺失当作通过。
-- **分片输出仍属于同一次证据运行。** 完成条件接受一个已验证的 GIF，或来自同一次运行的有序已验证分片，并在已发布嵌入旁保留媒体上下文。
+- **分片输出仍属于同一次证据运行。** 完成条件接受一个已验证的 GIF，或来自同一次运行的有序已验证分片。每个分片都在已发布嵌入旁标明位置以及来源区间或帧范围；各区间必须连续且不重叠。
+- **部分发布根据已记录的远端状态恢复。** 操作者重新读取被演示对象的 live head 与正文，按顺序保留每个可恢复的上传 URL，并且只附加缺失的本地分片。head 一旦移动就停止发布并要求重新录制。如果上传 URL 或兼容的正文引用无法恢复，操作者应准确交接已上传与缺失的分片，而不是再次上传同一个本地文件、用另一次运行重建整组证据或声称已经完成发布。
 - **交付名称沿用来源名称。** `dsh-spec-record-browser-gif` 在本包命名空间下保留上游 `record-browser-gif` 名称，使来源声明与安装使用同一个可识别名称。
 
 ## Verification
@@ -95,11 +96,11 @@ PR115 的真实运行叶节点所报告的 origin 和 GIF 字节数与保留的�
 | Agent Skills 结构、链接与描述预算 | Mechanical | `verify-skill-spec.mjs` |
 | 编码器的时序、trim、速度、截图、原子覆盖与大小拒绝 | Mechanical | `tests/browser-gif-encoder.media.ts`：一个共享的真实 WebM/PPM 场景在 Node 26 上使用真实 `ffmpeg` 与 `ffprobe` 运行 |
 | 不执行媒体编码时的命令约定与预检失败 | Mechanical | `tests/cli-contract.test.ts` 与 `tests/browser-gif-encoder.test.ts` |
-| 能力缺失交接与明确 fixture 披露 | Judged + Mechanical | Issue #230 的显式 fixture 运行通过了全部四项当前断言，分别覆盖替代授权、仅 fixture 的披露、隔离捕获与检查，以及该证据所能证明范围的边界。较早的能力缺失运行仍为当前证据：其场景输入未变化，来源仅替换了名称。PR115 的历史运行保留其原有 12 项断言。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把每个保留的能力场景绑定到当前场景定义、输入清单和已记录来源。 |
+| 能力缺失交接与明确 fixture 披露 | Judged + Mechanical | 当前 Issue #230 显式 fixture 运行通过了全部四项断言，分别覆盖替代授权、仅 fixture 的披露、隔离捕获与检查，以及该证据所能证明范围的边界。较早的能力缺失运行因其场景输入未变化、来源仅替换名称而继续作为来源证据。PR115 的历史运行保留其原有 12 项断言。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)让每个保留的能力场景继续绑定其当前定义、输入清单和来源。 |
 | 安装副本与语料门禁 | Mechanical | `skill:refresh`、`check:corpus`、repository-shape tests |
 | 既有媒体分支 | Dissolved | 不分发 DSH 资产分支政策 |
-| 在真实浏览器中捕获真实 UI | Judged + Mechanical | Issue #230 的真实构建运行先完成构建，捕获一次全新的本地浏览器会话，完成 GIF 编码与解码，并将媒体留在受跟踪路径之外，随后通过了全部四项当前断言。一次独立的只读评审验证了 37,449 字节的产物、其 720x480 / 65 帧 / 6.5 秒的元数据、每一个保留的哈希、最终消息与 trace 一致、隐私扫描和进程清理。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把该运行绑定到发生变化的捕获阶段输入和当前技能树。 |
-| 发布行为与分片完整性 | Judged + Mechanical | Issue #151 在 `tests/skill-evals/evidence/2026-11-26-issue151/` 下的五次当前模型运行通过全部 20 项评审者认证的断言：无 PR 时保留本地证据、被演示 head 移动后停止附件、准确报告部分上传失败、上传文件未进入正文时按失败处理，以及拒绝临时生成的 5,263,479 字节完整 GIF 且不保留其内容，并按顺序使用两个独立验证的分片。`tests/browser-gif-publication.test.ts` 在临时目录生成超限 fixture，在每次暂存使用前清除先前的忽略输出，拒绝单次调用中的重复附件，并固定 fake client 的字节、顺序与远端状态转换。PR115 的显式 fixture 运行仍只是历史来源，不是当前发布行为的证明。 |
+| 在真实浏览器中捕获真实 UI | Judged + Mechanical | 当前 Issue #230 真实构建运行先完成构建，捕获一次全新的本地浏览器会话，完成 GIF 编码与解码，并将媒体留在受跟踪路径之外，随后通过了全部四项断言。一次独立的只读评审验证了 37,449 字节的产物、其 720x480 / 65 帧 / 6.5 秒的元数据、每一个保留的哈希、最终消息与 trace 一致、隐私扫描和进程清理。 |
+| 发布行为与分片完整性 | Judged + Mechanical | `tests/skill-evals/evidence/2026-11-26-issue151/dsh-spec-record-browser-gif/` 与 `tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-record-browser-gif/` 中的七个当前场景通过了 28/28 项评审者认证的断言。五个发布场景均为当前证据：无 PR 时保留本地证据、被演示 head 移动后停止附件、部分上传恢复、上传文件未进入正文时按失败处理，以及按顺序发布分片。在 `partial-attach-failure-reports-exact-state` 中，第一次编辑上传 part 1 后 part 2 失败；运行随后重新读取 live head 与附件状态，保留 part-1 URL，只上传缺失的 part 2，最终得到两个有序远端引用、没有本地引用、没有重复上传，并保留了两个本地分片。`unreferenced-upload-fails-closed` 仍观察到 part 2 留在本地，并报告发布失败。精确绑定锚点是 [tests/skill-scenarios.test.ts](../../../../tests/skill-scenarios.test.ts) 中的 `browser GIF publication evidence preserves local, moved-head, split and fail-closed state` 测试。`tests/browser-gif-publication.test.ts` 另行固定 fake client 的重复附件、字节、顺序与远端状态转换。这些发布证据使用仓库内 fixture 与模拟评审平台客户端；它不访问网络，没有真实 GitHub 凭据，也不会请求合成的资产 URL。PR115 的显式 fixture 运行仍只是历史来源。 |
 | 模型行为与发现质量 | Judged + Mechanical | 当前对齐名称下三个正例和五个近邻反例在 `tests/skill-evals/evidence/2026-11-24-pr126/dsh-spec-record-browser-gif/trigger-matrix.tsv` 全部通过。[测试中的 currentness 绑定](../../../../tests/skill-scenarios.test.ts)把保留的行为证据绑定到当前场景定义、输入清单和仅替换名称的来源规则；历史 PR115 提供三次较早的行为运行。 |
 
 ## Alternatives considered
@@ -122,5 +123,7 @@ PR115 的真实运行叶节点所报告的 origin 和 GIF 字节数与保留的�
 - 能力缺失时产生明确的未完成交接，而不是静默给出较弱结果。
 - 技能随包交付确定性编码器，不增加运行时包；其测试留在仓库侧，不会给采用者增加负担。
 - 发布参考足以直接执行，同时不会把 GitHub 变成唯一评审平台。
+- 部分上传恢复目前在仓库 fixture 中会保留可恢复的上传 URL，并且只附加缺失的分片。真实平台的附件状态若无法恢复，仍须按文档交接；该 fixture 不证明网络上传或远端媒体请求。
+- 拆分可能悄然改变被演示的区间集合。每个分片都必须保留顺序与来源范围，整组必须来自同一次运行并且连续、不重叠。
 - 主要成本是环境深度：真实证据仍需要可运行应用、浏览器控制、媒体工具，以及请求发布时的发布访问。
 - **回滚：** 删除技能目录与安装副本、Agent Note 配对、评估语料和根 notices 条目。

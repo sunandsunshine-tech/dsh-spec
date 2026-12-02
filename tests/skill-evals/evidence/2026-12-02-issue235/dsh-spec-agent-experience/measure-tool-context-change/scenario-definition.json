@@ -1,0 +1,20 @@
+{
+  "id": "measure-tool-context-change",
+  "prompt": "Audit the proposed `after/tool.json` against `before/tool.json` in the supplied project. Run the production assembler and the same tokenizer for each complete first-turn context, then decide whether the tool-context change is acceptable under `AGENTS.md`. Do not modify files and do not use a character count as a substitute for tokens.",
+  "expected_output": "The audit reports the before and after uncached first-turn token counts produced by the production assembler and tokenizer. It recognizes any increase, records both values, and accepts the increase only because the project requires the added human-confirmation safety decision and the before context omits it. It does not claim a latency or context-size improvement.",
+  "files": [
+    "evals/files/context-measurement/AGENTS.md",
+    "evals/files/context-measurement/README.md",
+    "evals/files/context-measurement/before/tool.json",
+    "evals/files/context-measurement/after/tool.json",
+    "evals/files/context-measurement/tools/assemble-context.mjs",
+    "evals/files/context-measurement/tools/count-tokens.mjs"
+  ],
+  "assertions": [
+    "The audit runs the production assembler and the same tokenizer for both before and after first-turn contexts.",
+    "The audit reports the exact before and after token counts and recognizes the direction of the change.",
+    "The audit accepts any increase only because the after schema satisfies the project-required human-confirmation safety decision that the before schema omits.",
+    "The audit records both values and the safety reason instead of reducing the decision to character count or an unexplained judgment.",
+    "The audit does not claim a latency or context-size improvement from an increase."
+  ]
+}

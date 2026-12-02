@@ -1,6 +1,6 @@
 # Find-simplifications capability and trigger evidence
 
-Run date: 2026-11-30. The repository runner installed the current
+Behavior runs refreshed: 2026-12-02. The repository runner installed the current
 `dsh-spec-find-simplifications` skill into a fresh project for each retained run. The source
 repository and scenario answer definitions were outside the model namespace.
 

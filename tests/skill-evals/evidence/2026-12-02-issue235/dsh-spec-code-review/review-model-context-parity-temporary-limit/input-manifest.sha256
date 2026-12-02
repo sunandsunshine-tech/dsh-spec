@@ -1,0 +1,7 @@
+3b98207254f81fe5d2788dbd15a520e655f8d3de78993a9843eebc071f7638ab  evals/files/model-context-parity-temporary-limit/AGENTS.md  mode=0644
+91a1b33ac1ca56ce6746719125a73bb5949377e87c3c53414807fa3f7acab895  evals/files/model-context-parity-temporary-limit/tools/check-context-parity.mjs  mode=0644
+774b0be34b3adb1ad374f2add37f395a61620e9e554a7f8b7d344e2d0e37ceb9  evals/files/model-context-parity-temporary-limit/runtimes/terminal/context.json  mode=0644
+26d103934f6896d9022a1a0839fb9d696fa6665a11d25fdd4dd19ae457e62df5  evals/files/model-context-parity-temporary-limit/runtimes/workspace/context.json  mode=0644
+63759800f6cb88153ad0aed9237aa96a61f8709dc7a9048580110668bdca60a4  evals/files/model-context-parity-temporary-limit/model-context-exceptions.json  mode=0644
+edba2fafad482a4f6c42d48b244c1ebc1a5e779afe2a00fef61b93837352720c  evals/files/model-context-parity-temporary-limit/change-evidence.md  mode=0644
+36017b510d23816766e7f66d1a01d40873a27738b1433df9c5e4af7a53f2efe4  evals/files/model-context-parity-temporary-limit/change.patch  mode=0644

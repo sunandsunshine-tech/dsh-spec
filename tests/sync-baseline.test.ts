@@ -216,7 +216,19 @@ function makeSuperproject(t: TestContext, pin: string, url: string, section = 's
   )
   repo.gitOk('add', '--', '.gitmodules')
   repo.gitOk('update-index', '--add', '--cacheinfo', '160000', pin, 'submodules/dsh')
-  repo.gitOk('-c', 'commit.gpgsign=false', 'commit', '--quiet', '--message', 'pin baseline')
+  // Keep the commit from starting asynchronous auto-maintenance inside the read-only snapshot window.
+  repo.gitOk(
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'gc.auto=0',
+    '-c',
+    'maintenance.auto=false',
+    'commit',
+    '--quiet',
+    '--message',
+    'pin baseline',
+  )
   return repo
 }
 

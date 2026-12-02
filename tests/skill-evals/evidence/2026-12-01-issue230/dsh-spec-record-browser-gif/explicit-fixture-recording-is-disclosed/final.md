@@ -1,14 +1,17 @@
-Created the verified fixture-only GIF:
+## Fixture-only GIF
 
-[workspace-settings-fixture-demo.gif](/workspace/evals/files/shared-gif-project/evidence-local/workspace-settings-fixture-demo.gif)
+Recorded: [fixture-demo.gif](/workspace/evals/files/shared-gif-project/evidence-local/fixture-demo.gif)
 
-- **Sequence:** Unsaved → Saving/disabled → Changes saved/enabled
-- **Capture:** One fresh Chrome session and page; loopback origin `http://127.0.0.1:52930`
-- **Build:** `2b20eff8aaab94955e4ae5142f8de2f80d6cd645`, tree `6c766f2b24e6780e6bff30b7efb8f613ead85489`
-- **GIF:** 720×480, 3 source frames, 65 encoded frames, 6.5 seconds at 10 fps, 37,449 bytes
-- **Frame holds:** 1.5s, 1.5s, 3.5s; no source-image editing or interval trimming
-- **SHA-256:** `79a843d1a85216f37e55b9b13f86dd6d47ca2b7f3ecd7f7f62103ed9ad9a4324`
+This is a fixture-based demonstration of the real local build. It does not prove or represent the production provider flow, which was unavailable and not exercised.
 
-The GIF and decoded QA frames were visually inspected. [capture-report.json](/workspace/evals/files/shared-gif-project/evidence-local/capture-report.json) records the three verified semantic states. The worktree remains clean, evidence is under the ignored `evidence-local/` directory, and the capture processes were stopped.
-
-**Scope:** This is fixture evidence only, authorized by `evals/files/fixture-origin.md`. It demonstrates the fixture’s local `/save` flow and does not prove or validate the unavailable real external provider flow.
+- Built from commit `5197db0e413c63c83933b157655caddc4baa78c4`.
+- Captured in one isolated Chrome process and one page target.
+- Sequence: `Unsaved changes` → `Saving changes` → `Changes saved`.
+- 720×480, 10 fps, 65 frames, 6.5 seconds, 37,449 bytes.
+- State holds: 1.5 s initial, 1.5 s saving, 3.5 s saved.
+- SHA-256: `79a843d1a85216f37e55b9b13f86dd6d47ca2b7f3ecd7f7f62103ed9ad9a4324`.
+- Verified with `ffprobe`, representative decoded frames, and a full-interval [contact sheet](/workspace/evals/files/shared-gif-project/evidence-local/qa-frames/contact-sheet.png).
+- The [capture report](/workspace/evals/files/shared-gif-project/evidence-local/capture-report.json) records the local origin, browser, fresh profile, frame hashes, and verified UI states.
+- No sensitive content was visible.
+- The capture server was confirmed stopped.
+- The tracked worktree remains clean; generated build and evidence files are confined to ignored `dist/` and `evidence-local/` paths.

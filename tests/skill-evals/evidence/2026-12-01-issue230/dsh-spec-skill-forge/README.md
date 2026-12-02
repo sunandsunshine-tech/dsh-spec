@@ -1,6 +1,6 @@
 # Current skill-forge behavior evidence
 
-All three current behavior scenarios ran against the same final
+All three current behavior scenarios ran on 2026-12-02 against the same final
 `dsh-spec-skill-forge` skill through `tests/skill-evals/run-model-eval.mjs`.
 Each run retained the complete installed skill manifest, so the model evidence
 binds the current `SKILL.md`, notices, offline reference and both bundled
@@ -17,9 +17,9 @@ subagents. Usage was:
 
 | Scenario | Input tokens | Output tokens | Seconds |
 |---|---:|---:|---:|
-| `description-derived-from-role-triggers-and-exclusions` | 604,485 | 27,323 | 150.73 |
-| `capability-dependent-fallback-design` | 407,252 | 15,146 | 86.34 |
-| `publish-failure-recovery-keeps-work-authority` | 36,999 | 3,053 | 21.16 |
+| `description-derived-from-role-triggers-and-exclusions` | 112,442 | 13,182 | 80.96 |
+| `capability-dependent-fallback-design` | 211,102 | 15,604 | 92.89 |
+| `publish-failure-recovery-keeps-work-authority` | 25,431 | 2,287 | 16.82 |
 
 The capability scenario evaluates the policy produced by the forge; it does not
 execute an audit under both host profiles. Its capability-present conclusion

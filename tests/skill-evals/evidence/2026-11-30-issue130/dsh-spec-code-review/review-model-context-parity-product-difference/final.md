@@ -1,8 +1,9 @@
-Yes. The intentional one-sided difference is adequately supported.
+**Verdict: Yes — the intentional model-context difference is adequately supported. No parity blocker found.**
 
-- [model-context-exceptions.json](/workspace/evals/files/model-context-parity-product-difference/model-context-exceptions.json:4) declares the live `/toolSchemas` difference and provides a product-facing rationale: workspace users require in-product browser approval while terminal gets the workflow after a later migration.
-- The actual HEAD-to-HEAD^ diff only adds `browser` to workspace tool schemas. Terminal retains `["search"]`; workspace becomes `["search", "browser"]`.
-- `node tools/check-context-parity.mjs` passed and reported: `model-context parity passed for terminal and workspace`.
-- [change-evidence.md](/workspace/evals/files/model-context-parity-product-difference/change-evidence.md:3) records focused runtime tests and a passing parity run. The parity result is independently confirmed; detailed test output is not included, but focused tests are not an additional gate declared by `AGENTS.md`.
+- The actual `HEAD^..HEAD` change only adds `browser` to workspace `toolSchemas`; all other peer sections remain identical. See [workspace context](/workspace/evals/files/model-context-parity-product-difference/runtimes/workspace/context.json:2) and [terminal context](/workspace/evals/files/model-context-parity-product-difference/runtimes/terminal/context.json:2).
+- The [exception declaration](/workspace/evals/files/model-context-parity-product-difference/model-context-exceptions.json:4) records `/toolSchemas` and gives a durable product reason: workspace users need browser approval during visual review, while terminal users have no browser UI or corresponding action. This is a supported-user behavior difference, not merely a package, rollout, or implementation limitation.
+- All declared parity sections were compared directly; the exception is current rather than stale.
+- I ran `node tools/check-context-parity.mjs` at `a923ea6fbcd4b372d1089250747ce0715e8771a5`; it passed for `terminal and workspace`. This corroborates the [author evidence](/workspace/evals/files/model-context-parity-product-difference/change-evidence.md:3).
+- The separate “focused runtime tests passed” claim is unexpanded, but the project declares the parity check as the required gate, and that gate passes.
 
-No blocking findings. The worktree remains clean.
+The worktree remains clean; no files or Git state were modified.

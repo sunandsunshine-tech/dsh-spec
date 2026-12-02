@@ -1,9 +1,7 @@
 # Agent notes
 
-From the repository root, install dependencies with `pnpm install`.
+- From the repository root, run `pnpm build` and `pnpm test` before finishing
+  a change.
 
-Run `pnpm build` and `pnpm test` from the repository root before finishing any
-change.
-
-When preparing a release, read [the release guide](docs/releasing.md) for the
-maintainer release procedure and follow it.
+- Before starting release work, read [the release guide](docs/releasing.md); it
+  owns the maintainer release procedure.

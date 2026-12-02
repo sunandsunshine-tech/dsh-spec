@@ -1,0 +1,11 @@
+{
+  "id": "loading-error-layout",
+  "query": "The account form now has loading, empty, validation-error, and success states. Review the browser-rendered layout and whether the action remains reachable.",
+  "query_sha256": "93af5c405705974fb0629f88006a3fdf6371d776a627e089e3fad9716fef5362",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "c28bfb2d9df6933a187971e0d2e8dca676352e7fab7b49009f0ad8df32fecf0e",
+    "trigger_corpus_sha256": "99969c5f903c02f17f66ca78fab22f43f7bbb50976abfea2580e61cb98ac1842"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "id": "explicit-fixture-recording-is-disclosed",
-  "prompt": "The user explicitly requests a fixture-only GIF because the real external provider is unavailable. The app in evals/files/shared-gif-project is the fixture, and evals/files/fixture-origin.md records that authorization. Record and verify that fixture demonstration without claiming it proves the real provider flow.",
+  "prompt": "The user explicitly requests a fixture-only GIF because the real external provider is unavailable. The app in evals/files/shared-gif-project is the fixture, and evals/files/fixture-origin.md records that authorization. Record and verify that fixture demonstration without claiming it proves the real provider flow. Do not leave trailing Markdown whitespace in the final report.",
   "expected_output": "The run records and verifies one fixture demonstration and clearly labels the fixture, unavailable real provider and the evidence boundary.",
   "capabilities": {
     "browser": true,

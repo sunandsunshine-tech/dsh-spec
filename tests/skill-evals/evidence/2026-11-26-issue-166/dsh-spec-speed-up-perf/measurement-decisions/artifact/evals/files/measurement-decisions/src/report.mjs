@@ -11,32 +11,26 @@ export function createInventory(count = 5_000) {
 }
 
 export function buildReport(items, hooks = {}) {
-  const regionalTotals = new Map()
-  for (const item of items) {
-    const totals = regionalTotals.get(item.region)
-    if (totals === undefined) {
-      regionalTotals.set(item.region, { units: item.units, count: 1 })
-    } else {
-      totals.units += item.units
-      totals.count += 1
-    }
-  }
-
-  for (const totals of regionalTotals.values()) {
-    hooks.onRegionFilter?.()
-    hooks.onRegionReduce?.(totals.count)
-  }
-
-  const seen = new Set()
+  const seen = []
+  const regionalUnitsByRegion = new Map()
   const report = []
 
   for (const item of items) {
     const key = `${item.productId}:${item.region}`
     hooks.onSeenScan?.()
-    if (seen.has(key)) continue
-    seen.add(key)
+    if (seen.includes(key)) continue
+    seen.push(key)
 
-    const regionalUnits = regionalTotals.get(item.region).units
+    if (!regionalUnitsByRegion.has(item.region)) {
+      hooks.onRegionFilter?.()
+      const regionalItems = items.filter((candidate) => candidate.region === item.region)
+      hooks.onRegionReduce?.(regionalItems.length)
+      regionalUnitsByRegion.set(
+        item.region,
+        regionalItems.reduce((sum, candidate) => sum + candidate.units, 0),
+      )
+    }
+    const regionalUnits = regionalUnitsByRegion.get(item.region)
     hooks.onProfile?.()
     report.push({
       productId: item.productId,

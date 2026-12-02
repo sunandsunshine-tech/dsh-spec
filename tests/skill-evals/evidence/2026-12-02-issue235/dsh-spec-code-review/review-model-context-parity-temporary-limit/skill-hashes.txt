@@ -1,0 +1,3 @@
+db8e7eb465eb24ab85663fbc6b4c433533e529e3914222b90de30171dfa05df7  skills/dsh-spec-code-review/SKILL.md  mode=0644
+235b25d7fce0bc9d2f5c5106afff92113ac52c30b3a980b3c13ec0dc3da1bcd7  skills/dsh-spec-code-review/THIRD_PARTY_NOTICES  mode=0644
+aad53fbed5ebe746b95167e6d92031598d99f75a2f8bb316aba74ee147ca4ed5  skills/dsh-spec-code-review/references/model-context-parity.md  mode=0644

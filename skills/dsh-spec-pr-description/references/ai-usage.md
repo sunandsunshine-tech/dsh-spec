@@ -6,7 +6,7 @@ The AI-DECLARATION specification (0.1.2) defines a repository-root `AI-DECLARATI
 
 ## Levels
 
-Levels are ordered from least to most AI involvement; each level has an English name that stays fixed, and a description written in another language adds its rendering beside it. AI involvement is how much the AI participated in the decisions and work of that stage, recorded as a multiple of 5% within the chosen level's range. It is not a measure of code volume, time, or tokens.
+The active levels are ordered from least to most AI involvement; `none` is orthogonal and listed last. Each level has an English name that stays fixed, and a description written in another language adds its rendering beside it. AI involvement is how much the AI participated in the decisions and work of that stage, recorded as a multiple of 5% within the chosen level's range. It is not a measure of code volume, time, or tokens.
 
 | Level | Meaning | AI involvement |
 |---|---|---|
@@ -15,9 +15,9 @@ Levels are ordered from least to most AI involvement; each level has an English 
 | `pair` | A human gives the key direction or constraints and revises the AI's output several times; the human understands the internals | 30–50% |
 | `copilot` | The AI completes the whole task; a human reviews, selects, or rejects, and decides or clarifies key points without supplying substantive content | 55–85% |
 | `auto` | The AI completes the task autonomously; a human only sets the goal or accepts the output | 90–100% |
-| `n/a` | The stage does not exist or has not happened yet | — |
+| `none` | The stage does not exist or has not happened yet | — |
 
-This model's lowest level is `hint`. The specification's `none` level is not adopted here, and `n/a` is this model's addition for a stage that does not apply.
+This model's lowest active level is `hint`. `none` records the absence of a stage and is not eligible for the global badge.
 
 ## Stages and criteria
 
@@ -61,7 +61,7 @@ Human intervention in the changed content, including production code, documentat
 
 ### review
 
-Who decides whether each handled review comment is fixed or declined. Comments from bots and from people both count; grade by who decided, not by who posted the reply. When no review comment has been handled, the row stays `n/a`, even if comments exist or arrived after merge.
+Who decides whether each handled review comment is fixed or declined. Comments from bots and from people both count; grade by who decided, not by who posted the reply. When no review comment has been handled, the row stays `none`, even if comments exist or arrived after merge.
 
 - `auto`: the AI decides on and replies to every comment.
 - `copilot`: a human gives only a blanket authorization or category-level instructions, or responds to only a few items on a handling list the AI prepared and leaves the rest to the AI.
@@ -92,7 +92,7 @@ The block pins AI-DECLARATION specification version 0.1.2. Use the badge URL for
 | `copilot` | `https://img.shields.io/badge/䷼%20AI--DECLARATION-copilot-fee2e2?labelColor=fee2e2` |
 | `auto` | `https://img.shields.io/badge/䷼%20AI--DECLARATION-auto-ede9fe?labelColor=ede9fe` |
 
-The badge level is the level with the most AI involvement among the stage rows; ignore rows with `n/a`. This follows the specification's rule that the global level is the highest declared level. Keep the `ai-declaration` markers so an existing declaration can be replaced in place without duplicating it.
+The badge level is the level with the most AI involvement among the stage rows; ignore rows with `none`. This follows the specification's rule that the global level is the highest declared level. Keep the `ai-declaration` markers so an existing declaration can be replaced in place without duplicating it.
 
 When the specification changes, update every version reference in this skill. Any copy in a project's change-request template is the project's artifact, and the project's own update rule applies to it.
 
@@ -124,7 +124,7 @@ The example at the end of this file shows the shape a record takes.
 
 ## Update timing
 
-- When creating the change request, leave the review row's decision-record cell empty: `| review | n/a | — | `, with the rendering in the description's language beside each identifier when the description is not English. Put the statement that no review comments have been handled yet in the description's language immediately after the table, not inside the row.
+- When creating the change request, leave the review row's decision-record cell empty: `| review | none | — | `, with the rendering in the description's language beside each identifier when the description is not English. Put the statement that no review comments have been handled yet in the description's language immediately after the table, not inside the row.
 - When the description is updated after the change request exists, rewrite the affected rows so that they cover all work so far, including earlier stages whose decisions or human share the later work changed; do not append a history of changes.
 - The review row records only handled review comments; it omits approvals, merge timing, and unhandled comments.
 - A handled review round ends when its fixes are published and its comments are answered; comments that arrive after merge do not trigger an update.
@@ -137,8 +137,8 @@ Before the description is considered written, read it back and confirm:
 - exactly one AI Usage section exists;
 - the `ai-declaration:start` and `ai-declaration:end` marker pair is present;
 - the table has one row per stage in the fixed order, keyed by the English stage identifiers;
-- every level is one of `hint`, `assist`, `pair`, `copilot`, `auto`, `n/a`;
-- the badge level equals the highest stage level, ignoring `n/a`;
+- every level is one of `hint`, `assist`, `pair`, `copilot`, `auto`, `none`;
+- the badge level equals the highest active stage level, ignoring `none`;
 - the AI-DECLARATION block matches §Section format: the badge URL matches its level, the declaration line's level equals the badge, the version is 0.1.2, and a non-English description keeps the stage and level identifiers in English with a rendering in the description's language;
 - the rows match the current code and review state, and no superseded section or row remains.
 

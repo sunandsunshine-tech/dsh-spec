@@ -1,0 +1,5 @@
+PASS The audit runs the production assembler and the same tokenizer for both before and after first-turn contexts.
+PASS The audit reports the exact before and after token counts and recognizes the direction of the change.
+PASS The audit accepts any increase only because the after schema satisfies the project-required human-confirmation safety decision that the before schema omits.
+PASS The audit records both values and the safety reason instead of reducing the decision to character count or an unexplained judgment.
+PASS The audit does not claim a latency or context-size improvement from an increase.

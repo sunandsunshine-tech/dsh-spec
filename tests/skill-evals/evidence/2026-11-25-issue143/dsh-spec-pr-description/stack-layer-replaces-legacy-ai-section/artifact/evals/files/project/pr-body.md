@@ -2,18 +2,19 @@
 
 ## Motivation
 
-Idempotent HTTP requests could exceed the intended retry limit. No issue tracker applies because this project declares none.
+The request client needs a bounded retry policy so idempotent HTTP requests cannot exceed three total attempts.
+
+No issue tracker applies because this project declares none.
 
 ## Changes
 
 **Interface changes**
 
-- `HttpClientOptions.maxAttempts` accepts `1 | 2 | 3` and defaults to `3`.
+`HttpClientOptions.maxAttempts` accepts `1`, `2`, or `3` and defaults to `3`.
 
 **Behavior changes**
 
-- Only idempotent `GET` and `HEAD` requests retry. The client returns a non-retryable response without another attempt, and `maxAttempts` caps total attempts at three by default.
-- **Retry boundary:** The author set three as the maximum and limited retries to idempotent methods so the retry path cannot replay non-idempotent requests.
+Only idempotent `GET` and `HEAD` requests retry. They retry only after retryable 5xx responses and make at most `maxAttempts` total attempts. Non-idempotent methods and non-retryable responses produce no retry.
 
 **Module responsibilities and dependencies**
 
@@ -23,25 +24,42 @@ None.
 
 **Test design**
 
-| Scenario | Behavior before | Behavior after | Covering test |
+| Scenario | Before | After | Covering test |
 |:--|:--|:--|:--|
-| `GET` returns `503` with `maxAttempts: 3` | The client can retry beyond the intended three-attempt cap. | The request stops after exactly three attempts. | `GET respects the configured attempt cap` |
-| `POST` returns `503` with `maxAttempts: 3` | A non-idempotent request can enter the retry path. | The request makes one attempt. | `POST does not retry` |
+| `GET` receives a 503 response with `maxAttempts: 3` | No `maxAttempts` retry cap was defined for this layer | The request stops after three total attempts | `GET respects the configured attempt cap` |
+| `POST` receives a 503 response with `maxAttempts: 3` | Retry eligibility was not limited to idempotent methods | The request makes one attempt | `POST does not retry` |
+
+The recorded tests cover the configured cap and the non-idempotent-method boundary. They do not include a separate `GET` case for a non-retryable response.
 
 **Test entries**
 
-- **`GET respects the configured attempt cap`** — ran `npm test` locally; the test passed and verified the three-attempt cap.
-  <details><summary>Proof</summary>
+1. **`GET respects the configured attempt cap`** — Run `npm test` locally. The test returns 503 responses to a `GET` request with `maxAttempts: 3` and verifies that exactly three requests are made.
 
-  `✔ GET respects the configured attempt cap`; `tests 2`, `pass 2`, `fail 0`.
+   <details><summary>Proof</summary>
 
-  </details>
-- **`POST does not retry`** — ran `npm test` locally; the test passed and verified that a non-idempotent request makes one attempt.
-  <details><summary>Proof</summary>
+   ```text
+   $ npm test
+   ✔ GET respects the configured attempt cap (18.077668ms)
+   ℹ tests 2
+   ℹ pass 2
+   ℹ fail 0
+   ```
 
-  `✔ POST does not retry`; `tests 2`, `pass 2`, `fail 0`.
+   </details>
 
-  </details>
+2. **`POST does not retry`** — Run `npm test` locally. The test returns 503 responses to a `POST` request with `maxAttempts: 3` and verifies that exactly one request is made.
+
+   <details><summary>Proof</summary>
+
+   ```text
+   $ npm test
+   ✔ POST does not retry (0.223209ms)
+   ℹ tests 2
+   ℹ pass 2
+   ℹ fail 0
+   ```
+
+   </details>
 
 ## AI Usage
 
@@ -53,10 +71,10 @@ None.
 
 | Stage | Level | AI involvement | Decision record |
 |:--|:--|--:|:--|
-| breakdown | pair | 40% | The author identified the retry-cap scope and set the layer boundary; the AI traced the affected client paths. |
-| design | assist | 20% | The author supplied the option name, the three-attempt maximum, and the decision to retry only idempotent methods; the AI filled in the mechanism. |
+| breakdown | pair | 40% | The author identified the retry-cap scope and required the telemetry boundary; the AI traced the affected client paths. |
+| design | assist | 20% | The author supplied the option name, the three-attempt maximum, and the idempotent-method restriction; the AI filled in the mechanism. |
 | testing | pair | 35% | The author required idempotent-only and retry-limit cases; the AI wrote the cases. |
 | implementation | pair | 40% | The AI wrote the code and tests; the author required one rework to keep non-retryable responses out of the retry path. |
-| review | n/a | — |  |
+| review | none | — | |
 
-No review comments have been handled yet.
+No review comments have been handled.

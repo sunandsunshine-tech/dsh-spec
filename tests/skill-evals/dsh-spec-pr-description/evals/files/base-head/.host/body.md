@@ -44,6 +44,6 @@ The budget-gate test checks the prompt against the configured 1,300-word default
 | design | assist | 25% | The author supplied the prompt budget and review constraint; the AI wrote the gate mechanism. |
 | testing | pair | 35% | The author required a budget-gate case; the AI wrote the test. |
 | implementation | pair | 40% | The AI wrote the prompt and gate; the author required the configured limit and test. |
-| review | n/a | — |  |
+| review | none | — |  |
 
 No review comments have been handled yet.

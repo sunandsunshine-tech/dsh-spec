@@ -10,7 +10,7 @@ The former `dsh-spec-performance-investigation` skill kept the main measurement 
 
 ## Decision
 
-The package ships `dsh-spec-speed-up-perf`, a generalized port of `.agents/skills/dsh-speed-up-perf/SKILL.md` from DeepSeek Harness `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`), read on 2026-11-26. It supersedes and consolidates the former performance-investigation record and applies [Single-source ports retain their upstream semantic stem](../../proposed/architecture/2026-11-25-single-source-ports-retain-upstream-semantic-stem.md). The former source and installed directories are removed without an alias.
+The package ships `dsh-spec-speed-up-perf`, a generalized port of `.agents/skills/dsh-speed-up-perf/SKILL.md` from DeepSeek Harness `dsh-v0.2.3-alpha.2` (`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`), read on 2026-11-26. It supersedes and consolidates the former performance-investigation record and applies [Single-source ports retain their upstream semantic stem](../../proposed/architecture/2026-11-25-single-source-ports-retain-upstream-semantic-stem.md). The former source and installed directories are removed without an alias. Diagnosis-only work uses the same measurement discipline but omits optimization-only report fields. A non-exported function may be isolated only after the real production entry attributes material cost there, through an existing non-copying seam; the result remains component evidence.
 
 Tracking: #166 (parent #135). Pull request: #179.
 
@@ -135,23 +135,26 @@ The generalized skill carries the candidate patterns as testable hypotheses: com
 - **The skill ships without infrastructure.** Performance workflows vary by language, profiler and runtime; a bundled benchmark would encode a toy path or become the platform the skill excludes.
 - **The test-reliability boundary is semantic.** User-path latency, throughput, responsiveness and retained memory belong here. Slow, flaky or resource-contended test execution stays with test reliability.
 - **Evidence types remain labeled.** Historical claims, fresh local measurements, production telemetry, project gate results and CI evidence are not interchangeable.
+- **A diagnosis keeps every diagnostic fact and drops only the optimization frame.** Operation, workload, raw samples, profile attribution, end-to-end result, bottleneck, checks, exclusions and risk, follow-ups and every executed diagnostic check remain. Change, project gate, change-specific behavior and resource evidence, authorized differences and an unused negative control are omitted rather than filled with placeholders.
+- **Internal-function isolation cannot manufacture a product claim.** The real entry is profiled first and must show material cost in the function. The benchmark calls production code through an existing seam, keeps parent-entry samples, and labels the result component evidence; it does not add a production export, copy the algorithm, or substitute for product latency. When a non-copying call path does not exist, non-copying profiling or an explicit handoff takes over.
 
 ### Verification
 
 | Requirement | Anchor | Evidence |
 |---|---|---|
-| Agent Skills format, links and description budget | Mechanical | `verify-skill-spec.mjs` reports 13 checks passed; `SKILL.md` is 145 lines, about 4,967 estimated tokens and the description is 481 BMP characters |
-| Production operation, benchmark/gate/profile separation, defensive and test-reliability rules, independent cost drivers, calibration and runner validation, gate serialization, scenario reduction, cold-start and memory semantics, privacy, pattern safeguards, cache-inflation ban, functional and resource preservation, reusable-procedure ownership, stacked-layer obligations and evidence labeling | Judged | `SKILL.md` against S01-S31 including S23a-S23h and the current behavior evidence |
+| Agent Skills format, links and description budget | Mechanical | `verify-skill-spec.mjs` reports 13 checks passed; `SKILL.md` is 145 lines, about 4,987 estimated tokens and the description is 481 BMP characters |
+| Production operation, benchmark/gate/profile separation, diagnosis-only reporting, internal-function isolation, defensive and test-reliability rules, independent cost drivers, calibration and runner validation, gate serialization, scenario reduction, cold-start and memory semantics, privacy, pattern safeguards, cache-inflation ban, functional and resource preservation, reusable-procedure ownership, stacked-layer obligations and evidence labeling | Judged | `SKILL.md` against S01-S31 including S23a-S23h and the two current rulings above; reviewers decide whether each rule is complete and reachable |
 | Runnable fixture boundaries | Mechanical | `speed-up-perf fixtures expose runnable production paths and measurement boundaries` passes the measurement, browser-build, end-to-end, cold-start, identity and authorized-difference fixtures |
-| Current behavior evidence | Judged + Mechanical | Eight candidate scenarios pass all 45 assertions under `tests/skill-evals/evidence/2026-11-26-issue-166/dsh-spec-speed-up-perf/`; each retains its scenario, inputs, skill hash and execution profile. `measurement-decisions` retains a same-harness seven-sample cache-only intermediate that isolates the duplicate-scan cost |
-| No-skill comparison | Judged + Mechanical | The target-absent arm performs the same basic optimization and passes 5 of 6 assertions because it also lacks the required negative control; the matched failure bounds the capability claim |
+| Current behavior evidence | Judged + Mechanical | Seven current candidate scenarios pass 46/46 assertions under `tests/skill-evals/evidence/2026-11-26-issue-166/dsh-spec-speed-up-perf/`, binding the current `SKILL.md` SHA-256 `e02582f7aec693d65c14f1dd883ee1dabc22351391a336f638168dd52e50a396`. Five diagnosis-only scenarios carry omission assertions; `non-exported-component-boundary` passes 6/6 in 124.10 s through the real HTTP parent and existing instrumentation seam. `measurement-decisions` retains a same-harness seven-sample intermediate that isolates the duplicate-scan cost. |
+| Notice-only and comparison evidence | Judged + Mechanical | `frontend-input-to-paint` and `authorized-deliberate-difference` retain their pre-Issue-#235 optimization-report runs because the diagnosis-only omission does not affect those report subjects. Their retained definitions, inputs, outputs and traces remain auditable as notice-only provenance drift, not current skill-tree claims. The no-skill `measurement-decisions` baseline used 60.19 s and passed 5/6 assertions because it omitted the required negative control; its comparison remains paired to the current candidate. |
+| No-skill comparison | Judged + Mechanical | The current target-absent arm performs the same basic optimization and passes 5 of 6 assertions because it also lacks the required negative control; the matched failure bounds the original capability claim and does not extend to the current branches |
 | Trigger precision | Judged + Mechanical | Six positive and seven near-miss probes match the expected selection marker under the new name and description, including benchmark/gate/profile and capacity-model boundaries |
-| Repository integration | Mechanical | `check:corpus` covers 16 skills, 57 notes, 59 pairs, sibling references, the archive and vendored notices; the full functional suite passes 590/590; static, bundle and notice checks pass |
+| Repository integration | Mechanical | `check:corpus` checks every skill entry, sibling reference, Agent Note, maintained translation pair, archive unit and vendored notice on the combined change head; static, bundle and functional suites are the final integration gates. This record stores no superseded corpus or suite count. |
 | Provenance | Mechanical | The skill notice names the upstream source, pin, semantic-stem relation and generalized dispositions |
 
 ### Capability conclusions
 
-The browser-present and browser-absent branches both have current model evidence. The browser-present run used a temporary Chrome for Testing installation outside the repository; the browser-absent run masked access. The skill never installs either capability.
+The browser-absent branch has current model evidence: `browser-measurement-unavailable` passed 6/6 with browser access masked. The browser-present `frontend-input-to-paint` run remains notice-only, pre-Issue-#235 evidence and is not a current skill-tree claim. The skill never installs either capability.
 
 Delegation is an optional execution route. With isolated execution available, independent measurement domains may be delegated when breadth warrants it. Without it, the required result remains complete in the main context; missing isolation is not a handoff condition. The current behavior runs disable subagents, so they exercise the capability-absent route and do not claim delegated fan-out evidence. A future broad multi-domain task is the resumable evidence path for the capability-present route.
 
@@ -172,6 +175,8 @@ Read on 2026-11-26:
 - The no-skill baseline already solved the small backend fixture, so the established value is consistent evidence discipline and capability boundaries rather than a better basic optimization.
 - The five-sample default is too small for some tail or noisy workloads; the skill requires more samples and never treats the minimum as statistical certainty.
 - Browser timing depends on the supplied Chrome build and host rendering path; the current headless software-rendering evidence does not establish every GPU or compositor path.
+- Omitting optimization-only fields can hide an executed measurement or check if treated as a generic report trim; the diagnosis ruling names the retained facts explicitly.
+- An internal-function benchmark can be mistaken for product latency or invite a measurement-only export; the real-entry attribution, existing-seam and component-evidence requirements are the fallback.
 - Rollback is restoration of the former skill directory and installed mirror, removal of the new eval/evidence identity, and restoration of the former record. Historical evidence remains historical either way.
 
 ## Alternatives considered
@@ -192,7 +197,7 @@ Read on 2026-11-26:
 
 - The shipped corpus remains at 16 independently installable skills while gaining a recognizable direct-port name.
 - The former directory and its installed mirror are absent; there is no compatibility alias or duplicate owner record.
-- Current trigger and affected-behavior evidence bind the renamed skill. PR #129 traces remain historical under their former name.
+- Trigger evidence binds the unchanged catalog surface. Body changes require rerunning only the behavior scenes they affect; PR #129 traces remain historical under their former name.
 - The skill deliberately supplies no fixed threshold, profiler wrapper, benchmark harness, DSH path, calibration mechanism, CI lane or universal optimization list.
 - Reviewers must judge whether the measured scenario represents the named user operation and whether a deliberate behavior difference was actually authorized.
 - Browser timings are local comparative evidence and do not define a universal browser threshold.

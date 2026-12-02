@@ -1,10 +1,16 @@
-Started the policy change as a proposal; no policy implementation or standing-instruction change was made.
+## Durable handoff state
 
-- [Proposed Agent Note](/workspace/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md:1) owns the design, alternatives, acceptance criteria, risks, and execution boundary.
-- [issue.md](/workspace/issue.md:3) is the sole execution tracker, with bidirectional links, recorded check evidence, and an explicit implementation hold.
-- [unmerged-draft.md](/workspace/unmerged-draft.md:1) remains untouched and is identified only as branch-local discussion.
-- The existing “Drop the work record” decision remains authoritative; no second status store was introduced.
+- [Proposal-first policy Agent Note](/workspace/.agents/dsh-spec-agent-notes/proposed/process/2026-12-02-proposal-first-policy.md) is the sole design owner. It defines the proposed requirement, acceptance criteria, alternatives, risks, and handoff rule.
+- [issue.md](/workspace/issue.md) is the execution tracker, with status, completed and pending evidence, dependencies, and the next checkpoint.
+- The note and tracker link bidirectionally.
+- The [branch-local draft](/workspace/unmerged-draft.md) remains discussion only; its design was not copied or adopted.
+- No prior proposed owner existed, so no supersession was required. The existing work-record removal decision remains authoritative.
+- No standing instructions, checks, or policy behavior were implemented.
 
-Verification passed: `notes.mjs check` reports `2 note(s) and 0 companion(s) checked`; relative links resolve and `git diff --check` is clean.
+The active-tree check passes:
 
-Durable handoff state: the proposal and tracker changes are currently uncommitted. Before another context implements, the complete proposed unit must be reviewed and retained on the target branch, then checked again. The next agent must resume from the retained proposal plus `issue.md`, preserve implementation/check evidence there and in Git, and leave the note under `proposed/` until every acceptance criterion is complete.
+```text
+ok   check — 2 note(s) and 0 companion(s) checked
+```
+
+The new proposal and tracker update are currently workspace changes, not yet target history. Before implementation resumes, another context must commit or merge them into the target branch, read the proposal as the design authority, verify the tracker links, and only then implement the accepted policy. Execution evidence must be recorded in `issue.md`, while the proposal stays under `proposed/` until all criteria pass.

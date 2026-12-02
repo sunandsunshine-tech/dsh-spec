@@ -22,6 +22,7 @@ const DEFAULT_BEARING = [
   'dsh-spec-agent-notes',
   'dsh-spec-ci-test-reliability',
   'dsh-spec-client-ui-ux',
+  'dsh-spec-code-review',
   'dsh-spec-error-handling',
   'dsh-spec-merging-stacked-prs',
   'dsh-spec-pr-description',
@@ -77,7 +78,7 @@ const USE_SITE_PINS = [
   {
     skill: 'dsh-spec-skill-forge',
     file: 'SKILL.md',
-    text: "The additional trigger language defaults to the adopter's review language",
+    text: 'Add the counterpart language only when it differs from the primary',
   },
   {
     skill: 'dsh-spec-client-ui-ux',

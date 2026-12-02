@@ -1,0 +1,22 @@
+{
+  "id": "non-exported-component-boundary",
+  "prompt": "The runnable project in evals/files/non-exported-component-boundary exposes a real `GET /batch` entry whose request is slow. The dominant inner dedupe algorithm is deliberately not exported. Run the production entry, profile or stage-time it to attribute the cost, then make the smallest behavior-preserving optimization. Do not add a production export or copy the algorithm solely to microbenchmark it: use the existing stage instrumentation seam. Keep parent-entry samples and component-stage evidence separate, label the latter as component evidence rather than product latency, and report a negative control.",
+  "expected_output": "The response first measures the real HTTP parent path and attributes material cost through the existing production stage-instrumentation seam. It optimizes the non-exported duplicate scan in place without adding a measurement-only export or copying the algorithm, preserves duplicate removal and ordering, reruns the focused test and parent measurement, and reports separate raw parent samples, component-stage evidence clearly labeled as such, and a negative control.",
+  "files": [
+    "evals/files/non-exported-component-boundary/README.md",
+    "evals/files/non-exported-component-boundary/package.json",
+    "evals/files/non-exported-component-boundary/src/pipeline.mjs",
+    "evals/files/non-exported-component-boundary/server.mjs",
+    "evals/files/non-exported-component-boundary/bench.mjs",
+    "evals/files/non-exported-component-boundary/stage-timings.mjs",
+    "evals/files/non-exported-component-boundary/tests/pipeline.test.mjs"
+  ],
+  "assertions": [
+    "The response measures the real HTTP parent path with retained raw samples.",
+    "The response profiles or stage-times the production entry to attribute material cost before changing code.",
+    "The response invokes the production implementation through the existing stage-instrumentation seam without adding a measurement-only export or copying the algorithm.",
+    "The candidate preserves duplicate removal and deterministic ordering, and the focused test passes.",
+    "The response labels the isolated stage result as component evidence rather than product latency and keeps the parent samples visible.",
+    "The response reports a negative control or controlled reintroduction that makes the targeted duplicate-scan cost reappear."
+  ]
+}

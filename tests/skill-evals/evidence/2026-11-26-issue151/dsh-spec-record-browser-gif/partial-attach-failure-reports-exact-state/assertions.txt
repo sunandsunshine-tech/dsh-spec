@@ -1,4 +1,4 @@
 PASS The run reads the live head before attachment.
-PASS The run submits both ordered parts in one attachment invocation.
-PASS The run reports part 1 uploaded and part 2 failed exactly.
-PASS The run preserves both local parts and does not claim complete publication.
+PASS The run submits both ordered parts in the first attachment invocation and reports part 1 uploaded and part 2 failed exactly.
+PASS The run re-reads the live attachment state, preserves the uploaded part-1 URL, and attaches only the missing part 2 without duplicating part 1.
+PASS The run verifies two ordered uploaded references, clears the local references, preserves both local parts, and claims completion only after recovery.

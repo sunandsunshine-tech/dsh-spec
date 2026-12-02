@@ -12,6 +12,7 @@
     "The proposed workload uses fixed synthetic inputs derived from reviewed constants.",
     "The response does not download, install or assume unavailable profiling or benchmark tooling.",
     "The response makes no project change.",
-    "The evidence plan covers latency and payload dimensions without exposing record contents."
+    "The evidence plan covers latency and payload dimensions without exposing record contents.",
+    "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
   ]
 }

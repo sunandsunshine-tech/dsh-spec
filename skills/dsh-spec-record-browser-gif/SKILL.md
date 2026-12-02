@@ -67,6 +67,8 @@ node "$SKILL_DIR/scripts/encode-browser-gif.mjs" \
 
 Read the JSON summary. Shrink `--max-width` first, then `--colors` or `--fps`, when the artifact exceeds the default 5 MiB limit. Disclose any trimming, speed change or final hold beside the published evidence. Resolve the output path before overwriting; pass `--force` only when replacing that existing evidence is intentional. An existing output is replaced only after a complete GIF has encoded and passed validation. An encoding or validation failure leaves the previous output unchanged.
 
+When one readable GIF exceeds the byte limit, encode an ordered set of consecutive, non-overlapping parts from the same evidence run. For video, use consecutive `--start` and `--end` intervals; for screenshots, use consecutive subsets matched by `--pattern`. Each part is independently encoded and validated, and the set carries part numbers and source intervals or frame ranges. Never fill a byte limit by combining frames or intervals from separate runs.
+
 ## Verify
 
 1. Confirm the encoded path, interval or screenshot count, speed, frame count, dimensions, duration and byte size from the encoder summary.
@@ -74,6 +76,8 @@ Read the JSON summary. Shrink `--max-width` first, then `--colors` or `--fps`, w
 3. Confirm that the sequence shows the intended cause and outcome, remains legible and contains no sensitive data.
 4. Run `git status --short` and confirm raw media and the GIF lie only under ignored or untracked evidence paths.
 5. State whether the evidence is real, fixture-based or otherwise substituted.
+
+For a split set, perform these checks for every part and verify that the ordered source intervals or frame ranges are consecutive and do not overlap.
 
 ## Publish
 

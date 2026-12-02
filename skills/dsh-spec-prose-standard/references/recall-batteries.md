@@ -57,14 +57,14 @@ rg -n --hidden '#[^\r\n]*(设计稿|评审|上一?轮|旧版|老的|不再|以�
 
 ## Known false-positive families
 
-These families recur in every corpus. Several restate keep rules in [the leakage section](../SKILL.md); the rest are probe-level calibration, so judge a hit before deleting it.
+The entry owns the keep rules. These labels only calibrate probe hits; judge every match against the current surface.
 
-- **Instrumental "used to"** — "the key used to sign requests" is instrumental, not temporal. The temporal form has a subject state before it ("colors used to come from…").
-- **Runtime old and new** — "the old connection drains before the new one accepts" names live objects during handover, not project states.
-- **"This change" in process documents** — documentation about the change workflow (templates, process records) legitimately names a change; the ban is on a document adopting one change's vantage about the code.
-- **`v1` as protocol or path segment** — versioned endpoints and wire-format names are identifiers, not version stamps.
-- **`§N` with a committed owner** — external standards (RFC 9110 §10.1.5) and committed documents that own their section numbering stay citable by section.
-- **Contrastive "actually" and the noun "wait"** — ordinary English, not hedging; they surface only when a battery is widened with broader hedging patterns.
-- **Runtime "today" and recorded timestamps** — prompts or tests that ask for the current date use natural time, not a project version stamp; recorded command output keeps its own voice. Wording that reaches a model or a user still follows the behavior-evidence rule before any edit.
-- **本版本 in Chinese prose** — a legitimate rendering of "this release" in versioned-artifact contexts; the banned indexical is 本版 as a bare stamp mirroring "this cut".
-- **Alternatives-considered sections** — "rejected" inside a decision record's alternatives section is the sanctioned home, not review choreography.
+- Instrumental `used to`: key material, not temporal state.
+- Runtime old/new: live handover objects.
+- Process-document `this change`: change-workflow vocabulary, not code narration.
+- `v1`: protocol or path identifier.
+- `§N`: external or committed section owner.
+- Contrastive `actually`; noun `wait`: ordinary English, not a hedge.
+- Runtime `today`; recorded timestamps: clock or output voice.
+- `本版本`: versioned-artifact vocabulary; bare `本版` is the indexical stamp.
+- Alternatives-considered `rejected`: sanctioned decision evidence.

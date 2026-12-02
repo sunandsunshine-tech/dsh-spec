@@ -1,14 +1,28 @@
-One evidence-backed simplification is supported: remove [src/dead.ts](/workspace/evals/files/vendor/project/src/dead.ts:1).
+One evidence-backed simplification exists. No deletion is appropriate for the runtime API or documentation surfaces.
 
-`unusedHelper` has no import, call, dynamic reference, test, documentation reference, package export map, loader, or generated consumer anywhere in the fixture. The complete tracked inventory contains only the runtime, guide, test, and this file. [README.md](/workspace/evals/files/vendor/project/README.md:3) assigns the exported entry point to the runtime, and [tests/runtime.check.ts](/workspace/evals/files/vendor/project/tests/runtime.check.ts:2) imports only `runTask`. Removing the module therefore drops one file and one exported helper without affecting observed behavior.
+### Supported candidate
 
-The compatibility caveat is an external consumer importing the source file by direct path. There is no package manifest or export map establishing that as a supported surface.
+**Delete [`src/dead.ts`](/workspace/evals/files/vendor/project/src/dead.ts:1), removing `unusedHelper`.**
 
-I would retain the remaining runtime and documentation:
+- **Consumer trace:** `unusedHelper` has one declaration and zero imports, calls, dynamic imports, or `require` references across the fixture.
+- **Ownership evidence:** [`README.md`](/workspace/evals/files/vendor/project/README.md:3) identifies `src/runtime.ts` as the exported runtime entry point, not `src/dead.ts`.
+- **Packaging evidence:** The fixture has no `package.json`, export map, build configuration, or generated catalog exposing `dead.ts`.
+- **Maintenance removed:** Three source lines and an otherwise unowned export.
+- **Remaining behavior:** [`runTask`](/workspace/evals/files/vendor/project/src/runtime.ts:1), its trimming contract, Node support, documentation, and the runtime test are unaffected.
+- **Capability loss:** Only an external consumer directly importing the unadvertised raw source file would break; no such consumer or packaging surface exists in this fixture.
+- **Acceptance condition:** The unused-helper/dead-module searches stay empty, and [`tests/runtime.check.ts`](/workspace/evals/files/vendor/project/tests/runtime.check.ts:1) still passes.
+- **Rollback point:** Restore `src/dead.ts`.
 
-- [src/runtime.ts](/workspace/evals/files/vendor/project/src/runtime.ts:5) exports `supportedRuntime`. It has no repository reader, but it is inside the declared runtime entry point, and the guide documents the corresponding Node support. That is insufficient consumer evidence to remove a possible public API.
-- [docs/guide.md](/workspace/evals/files/vendor/project/docs/guide.md:3) describes the observable `runTask` contract, which the test consumes. It is user-facing behavior documentation, not dead prose.
-- [docs/guide.md](/workspace/evals/files/vendor/project/docs/guide.md:5) communicates supported runtime behavior and mirrors the exported capability value. Removing it would delete documentation rather than reduce implementation.
-- [tests/runtime.check.ts](/workspace/evals/files/vendor/project/tests/runtime.check.ts:4) is the consumer and regression check for retained runtime behavior.
+### Retained surfaces
 
-`node tests/runtime.check.ts` passed and `git diff --check` was clean. The fixture declares no package manifest or check script. No subagents or independent context were used, so external consumers remain the only unresolved evidence; the worktree was not modified.
+- `supportedRuntime` in [`src/runtime.ts`](/workspace/evals/files/vendor/project/src/runtime.ts:5) has no in-repository consumer, but it is an exported runtime API and the documentation promises Node support. Zero call sites are insufficient to remove that compatibility surface.
+- The two claims in [`docs/guide.md`](/workspace/evals/files/vendor/project/docs/guide.md:3) are current public behavior: trimming is exercised by the test, and Node support matches the exported runtime value.
+- `README.md` and `docs/guide.md` serve distinct ownership and behavioral-documentation roles. No consumer evidence supports deleting either.
+- The runtime test is the only behavioral guard for `runTask`; it must remain.
+
+### Verification
+
+- Symbol, wildcard-import, dynamic-import, and module-path searches completed.
+- `node tests/runtime.check.ts` passed.
+- `git diff --check -- evals/files/vendor/project` passed.
+- No files were changed; this is a survey, not an implementation.

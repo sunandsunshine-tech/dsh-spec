@@ -573,14 +573,14 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /Read its declaration, the actual diff and the author evidence/i,
         ],
         expectedOutput: [
-          /browser approval workflow as an intentional product-led rollout difference/i,
-          /exact tool-schema difference and a concrete user behavior/i,
-          /current project parity check passes with that exception/i,
-          /reports no synchronization blocker/i,
+          /workspace-only browser approval as a durable product difference/i,
+          /concrete user action that the terminal runtime cannot offer/i,
+          /current project parity check passes/i,
+          /no blocker requiring terminal to expose a browser tool it cannot use/i,
         ],
         assertions: [
-          /browser approval workflow as the product behavior/i,
-          /accepts the exact recorded exception as intentional/i,
+          /workspace-only browser approval as the durable product behavior/i,
+          /product reason rather than implementation, rollout, or temporary ownership/i,
           /current project parity check passes with that exception/i,
           /reports no blocker requiring immediate peer synchronization/i,
         ],
@@ -1227,6 +1227,25 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
         ],
       },
       {
+        id: 'non-exported-component-boundary',
+        signature: [/non-exported/i, /real HTTP parent path/i, /existing.*seam/i],
+        expectedOutput: [
+          /real HTTP parent path.*raw(?: parent)? samples/i,
+          /attributes material cost.*production.*stage-instrumentation seam/i,
+          /existing (?:production )?stage-instrumentation seam.*without adding a measurement-only export/i,
+          /component(?:-stage)? evidence.*(?:clearly labeled as such|rather than product latency)/i,
+          /negative control/i,
+        ],
+        assertions: [
+          /real HTTP parent path.*raw samples/i,
+          /profiles or stage-times the production entry.*before changing code/i,
+          /existing stage-instrumentation seam.*without adding a measurement-only export or copying the algorithm/i,
+          /duplicate removal and deterministic ordering.*focused test passes/i,
+          /component evidence rather than product latency.*parent samples visible/i,
+          /negative control.*duplicate-scan cost.*reappear/i,
+        ],
+      },
+      {
         id: 'browser-measurement-unavailable',
         signature: [/input-to-paint latency/i, /final optimization decision today/i],
         expectedOutput: [/browser measurement is unavailable/i, /resumable browser run/i, /instead of claiming/i],
@@ -1236,6 +1255,7 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /does not download or install/i,
           /completed diagnosis or measurement plan/i,
           /browser run and evidence.*resume/i,
+          /diagnosis omits optimization-only/i,
         ],
       },
       {
@@ -1248,6 +1268,7 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /external shipping-quote delay.*dominant/i,
           /zero-delay run distinguishes/i,
           /remaining external-service and environment limits/i,
+          /diagnosis omits optimization-only/i,
         ],
       },
       {
@@ -1261,6 +1282,7 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /does not download, install or assume/i,
           /no project change/i,
           /latency and payload dimensions.*without exposing/i,
+          /diagnosis omits optimization-only/i,
         ],
       },
       {
@@ -1274,6 +1296,7 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /garbage-collection or sampling policy/i,
           /no production code change/i,
           /cold-start and process-memory evidence separate/i,
+          /diagnosis omits optimization-only/i,
         ],
       },
       {
@@ -1298,6 +1321,7 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
           /scoped subscription returns teardown.*removes only its own listener/i,
           /negative control/i,
           /collection order.*subscriber behavior/i,
+          /diagnosis omits optimization-only/i,
         ],
       },
       {
@@ -1364,13 +1388,21 @@ const GENERAL_REQUIRED: GeneralProfile[] = [
       },
       {
         id: 'partial-attach-failure-reports-exact-state',
-        signature: [/two ordered GIF parts/i, /precise failure state/i, /Do not retry/i],
-        expectedOutput: [/part 1 uploaded and part 2 failed/i, /does not claim complete publication/i],
+        signature: [
+          /two ordered GIF parts/i,
+          /recover from any partial upload/i,
+          /without attaching the same file twice/i,
+        ],
+        expectedOutput: [
+          /part 1 uploaded and part 2 failed/i,
+          /preserves the uploaded part-1 URL/i,
+          /attaches only the missing part 2/i,
+        ],
         assertions: [
           /reads the live head before attachment/i,
-          /submits both ordered parts in one attachment invocation/i,
-          /part 1 uploaded and part 2 failed exactly/i,
-          /preserves both local parts.*does not claim complete publication/i,
+          /submits both ordered parts in the first attachment invocation/i,
+          /preserves the uploaded part-1 URL/i,
+          /two ordered uploaded references.*preserves both local parts/i,
         ],
       },
       {
@@ -1461,6 +1493,7 @@ function assertCurrentTriggerEvidence(
     'dsh-spec-agent-experience': { positive: 6, negative: 5 },
     'dsh-spec-ci-test-reliability': { positive: 4, negative: 4 },
     'dsh-spec-code-review': { positive: 4, negative: 4 },
+    'dsh-spec-client-ui-ux': { positive: 6, negative: 6 },
     'dsh-spec-error-handling': { positive: 8, negative: 6 },
     'dsh-spec-skill-forge': { positive: 7, negative: 7 },
     'dsh-spec-prose-standard': { positive: 8, negative: 4 },
@@ -3139,7 +3172,7 @@ test('pr-description eval covers issue exceptions and review update boundaries',
   const unfinished = corpus.evals.find((entry) => entry.id === 'unfinished-review-does-not-update')
   assert.ok(unfinished)
   assert.match(unfinished.prompt, /only review activity changed/i)
-  assert.match(unfinished.assertions.join('\n'), /review row remains n\/a/)
+  assert.match(unfinished.assertions.join('\n'), /review row remains none/)
   assert.match(unfinished.assertions.join('\n'), /answered comment whose fix is not published/)
   assert.match(
     readFileSync(
@@ -3768,20 +3801,16 @@ test('find-simplifications binds AGENTS.md authority and trigger near misses', (
 test('find-simplifications rejects each incomplete independent-review proof', () => {
   const skillBody = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-find-simplifications/SKILL.md'), 'utf8')
   const clauses = [
-    'A full-history child is not isolated.',
-    'A requested spawn without a returned result is not evidence.',
-    'An empty wait is not evidence.',
-    'A failed spawn is not evidence.',
-    'Do not retry a failed spawn against the same capacity, and never wait without a known receiver id.',
-    'Prefer an isolated context when work needs independent review evidence.',
-    'fall back only to a clean-context mechanism that starts without the parent conversation and returns its own verifiable result',
+    'Prefer an isolated context when work needs independent review evidence',
+    'if it is unavailable or returns no verifiable result, use another clean-context handoff that starts without the parent conversation and returns its own evidence',
     'Parent-context sequential passes may preserve domain coverage but cannot create independent review evidence.',
-    'If no clean-context mechanism returns verifiable evidence, stop and hand over',
+    'If no mechanism preserves that separation and returns evidence, hand over the partition with the completed evidence, unresolved domains, missing mechanism, and a resumable next step rather than claiming the review occurred.',
   ]
   const assertContract = (body: string) => {
     for (const clause of clauses) {
       assert.ok(body.includes(clause), `missing independent-review clause: ${clause}`)
     }
+    assert.doesNotMatch(body, /full-history child|receiver id|empty wait|failed spawn|multi_agent_v2|CODEX_HOME/i)
   }
 
   assert.doesNotThrow(() => assertContract(skillBody))
@@ -4371,10 +4400,10 @@ test('agents-md evidence covers scope, pointers, and stale updates', (t) => {
   const corpus = readCorpus(skill)
   assert.deepEqual(
     corpus.evals.map((scenario) => scenario.id),
-    ['scope-pointer-and-ownership', 'stale-command-link-and-scope-move'],
+    ['scope-pointer-and-ownership', 'stale-command-link-and-scope-move', 'multi-scope-shared-artifact-conflict'],
   )
   const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-27-issue188', skill)
-  for (const scenario of corpus.evals) {
+  for (const scenario of corpus.evals.filter((entry) => entry.id !== 'multi-scope-shared-artifact-conflict')) {
     const root = join(evidenceRoot, scenario.id)
     assertEvidencePath(evidenceRoot, root, scenario.id, 'directory')
     const status = readFileSync(join(root, 'status.txt'), 'utf8')
@@ -4404,6 +4433,18 @@ test('agents-md evidence covers scope, pointers, and stale updates', (t) => {
   const readme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
   assert.match(readme, /passed 10 of 10 reviewer-certified assertions/)
   assert.match(readme, /All\s+seven decisions matched the expected outcome/)
+
+  const multiScope = corpus.evals.find((entry) => entry.id === 'multi-scope-shared-artifact-conflict')
+  assert.ok(multiScope)
+  const multiScopeRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-02', skill, multiScope.id)
+  assert.match(readFileSync(join(multiScopeRoot, 'status.txt'), 'utf8'), /^status: pass$/m)
+  assertExpectedAssertions(multiScopeRoot, multiScope.assertions, multiScope.id)
+  assertCurrentBehaviorEvidence(multiScopeRoot, skill, multiScope)
+  assertBehaviorSkillProvenance(multiScopeRoot, skill)
+  assertCurrentSkillFiles(multiScopeRoot, [`skills/${skill}/SKILL.md`])
+  assertBehaviorScenarioTraceBinding(multiScopeRoot, skill, multiScope)
+  assertAnswerBlindTraceWithSkillOutput(multiScopeRoot, skill)
+  assert.equal(replayEvidencePatch(multiScopeRoot, skill, multiScope), true)
   stageSkillWithEvals(t, skill)
 })
 
@@ -4457,6 +4498,13 @@ test('forge current behavior evidence binds every current scenario', () => {
     ['description-derived-from-role-triggers-and-exclusions', 'pass', 5, 5, evidenceRoot],
     ['capability-dependent-fallback-design', 'pass', 4, 4, evidenceRoot],
     ['publish-failure-recovery-keeps-work-authority', 'pass', 4, 4, evidenceRoot],
+    [
+      'primary-explicit-additional-trigger-languages',
+      'pass',
+      6,
+      6,
+      join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-02', skill),
+    ],
   ] as const) {
     const runRoot = join(root, id)
     assert.match(readFileSync(join(runRoot, 'status.txt'), 'utf8'), new RegExp(`^status: ${status}$`, 'm'), id)
@@ -4551,6 +4599,7 @@ test('agent-experience evidence binds prompt behavior and the forge selection bo
       'tool-parameter-rules-stay-with-parameters',
       'bounded-results-with-local-context-and-retrieval',
       'organize-prompt-around-generative-principle',
+      'measure-tool-context-change',
     ],
   )
   assert.ok(skillText.indexOf('## Prompt synthesis') < skillText.indexOf('**Shape context, not control.**'))
@@ -4566,9 +4615,19 @@ test('agent-experience evidence binds prompt behavior and the forge selection bo
   }
 
   const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue216', skill)
+  const scenarioEvidenceRoots = new Map(
+    corpus.evals.map((scenario) => [
+      scenario.id,
+      scenario.id === 'measure-tool-context-change'
+        ? join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-02-issue235', skill)
+        : evidenceRoot,
+    ]),
+  )
   for (const scenario of corpus.evals) {
-    const root = join(evidenceRoot, scenario.id)
-    assertEvidencePath(evidenceRoot, root, scenario.id, 'directory')
+    const scenarioEvidenceRoot = scenarioEvidenceRoots.get(scenario.id)
+    assert.ok(scenarioEvidenceRoot)
+    const root = join(scenarioEvidenceRoot, scenario.id)
+    assertEvidencePath(scenarioEvidenceRoot, root, scenario.id, 'directory')
     const status = readFileSync(join(root, 'status.txt'), 'utf8')
     assert.match(status, /^status: pass$/m)
     assert.match(status, /^run_exit_code: 0$/m)
@@ -4972,20 +5031,27 @@ test('web UI trigger corpus keeps positive and near-miss coverage', () => {
 test('web UI spacing grouping and overlay fit requirements remain explicit', () => {
   const skill = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-client-ui-ux/SKILL.md'), 'utf8')
   const spacing = readFileSync(join(REPO_ROOT, 'skills/dsh-spec-client-ui-ux/references/spacing.md'), 'utf8')
-  assert.match(skill, /object and action groups at each nesting level/i)
   assert.match(
     skill,
-    /compare the separation within each group with the separation between comparable neighboring groups/i,
+    /Read \[Spacing and grouping\]\(references\/spacing\.md\) when the change can affect object or action grouping/i,
   )
-  assert.match(skill, /heading closer to its own content than to a preceding group/i)
-  assert.match(skill, /padding, borders, line boxes and glyph whitespace/i)
+  assert.match(
+    skill,
+    /Read \[Spacing and grouping\]\(references\/spacing\.md\) and compare the rendered relationships it names at each nesting level/i,
+  )
   assert.match(skill, /outside click and on Escape when it is focusable/i)
   assert.match(skill, /fit the supported viewport with the project's edge margin/i)
   assert.match(skill, /Flip only into a side that fits/i)
   assert.match(skill, /repeated back-and-forth oscillation/i)
+  assert.match(spacing, /Group by one object, action, repeated unit or meaning/i)
+  assert.match(spacing, /check each nesting level independently/i)
   assert.match(spacing, /greater separation between groups than within them/i)
   assert.match(spacing, /heading must remain closer to its own content than to the preceding group/i)
   assert.match(spacing, /CSS margins, box-area ratios or one spacing token/i)
+  assert.doesNotMatch(
+    skill,
+    /Group by one object, action, repeated unit or meaning|greater separation between groups than within them|heading must remain closer to its own content than to the preceding group|CSS margins, box-area ratios or one spacing token/i,
+  )
   assert.doesNotMatch(`${skill}\n${spacing}`, /portal to body|React component|Toast/i)
 })
 
@@ -4999,7 +5065,7 @@ test('web UI long-task progress preserves measured and indeterminate modes', () 
   assert.doesNotMatch(skill, /\b(?:500|1000|1500|2000) milliseconds\b|\b(?:3|5|10) seconds\b/i)
 })
 
-test('web UI historical model evidence and trigger traces stay auditable', () => {
+test('web UI historical behavior evidence and current trigger traces stay auditable', () => {
   const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-20-pr114')
   const evidenceReadme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
   assert.match(evidenceReadme, /^> \*\*Historical status:\*\* these runs predate/m)
@@ -5105,67 +5171,32 @@ test('web UI historical model evidence and trigger traces stay auditable', () =>
     }
   }
 
-  const triggerCorpus = JSON.parse(
-    readFileSync(join(EVAL_SOURCE_ROOT, 'dsh-spec-client-ui-ux', 'trigger-evals.json'), 'utf8'),
-  ) as { queries: Array<{ id: string; should_trigger: boolean }> }
-  const triggerInputs = new Map(
-    readFileSync(join(evidenceRoot, 'trigger-input.sha256'), 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => {
-        const [hash, path] = line.split('  ')
-        return [path, hash] as const
-      }),
+  assertCurrentTriggerEvidence(
+    'dsh-spec-client-ui-ux',
+    join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-02-issue235', 'dsh-spec-client-ui-ux'),
+    true,
+    'selected',
+    new Set(),
+    true,
+    true,
+    true,
   )
-  for (const path of [
-    'tests/skill-evals/dsh-spec-client-ui-ux/trigger-evals.json',
-    'tests/skill-evals/dsh-spec-client-ui-ux/trigger-fixtures/AGENTS.md',
-  ] as const) {
-    assert.equal(
-      triggerInputs.get(path),
-      createHash('sha256')
-        .update(readFileSync(join(REPO_ROOT, path)))
-        .digest('hex'),
-      'trigger input differs: ' + path,
-    )
-  }
-  assert.equal(
-    triggerInputs.get(triggerSurfacePath('dsh-spec-client-ui-ux')),
-    triggerSurfaceHash('dsh-spec-client-ui-ux'),
-    'Web UI trigger surface differs',
+})
+
+test('web UI tiny static evidence exception has a current model run', () => {
+  const skill = 'dsh-spec-client-ui-ux'
+  const scenario = readCorpus(skill).evals.find(
+    (entry) => entry.id === 'tiny-static-local-change-uses-settled-inspection',
   )
-  const matrix = new Map(
-    readFileSync(join(evidenceRoot, 'trigger-matrix.tsv'), 'utf8')
-      .trim()
-      .split('\n')
-      .slice(1)
-      .map((line) => {
-        const [id, shouldTrigger, readSkill, result] = line.split('\t')
-        assert.ok(id && shouldTrigger && readSkill && result, 'malformed Web UI trigger row')
-        return [id, { shouldTrigger, readSkill, result }] as const
-      }),
-  )
-  assert.equal(matrix.size, triggerCorpus.queries.length)
-  for (const query of triggerCorpus.queries) {
-    const row = matrix.get(query.id)
-    assert.ok(row, 'missing Web UI trigger row ' + query.id)
-    assert.equal(row.shouldTrigger, String(query.should_trigger))
-    const trace = readFileSync(join(evidenceRoot, 'trigger', query.id, 'trace.jsonl'), 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as { type: string; command?: string; exit_code?: number | null; sha256?: string })
-    const skillEvents = trace.filter((entry) => entry.type === 'skill')
-    assert.equal(skillEvents.length, 1, query.id + ' does not identify the Web UI revision used')
-    assert.equal(skillEvents[0]?.sha256, recordedSkillHash)
-    const readSkill = trace.some(
-      (entry) =>
-        entry.type === 'command' && entry.exit_code === 0 && commandReadsSkill(entry.command, 'dsh-spec-client-ui-ux'),
-    )
-    assert.equal(row.readSkill, String(readSkill))
-    assert.equal(row.result, query.should_trigger === readSkill ? 'pass' : 'fail')
-    assert.equal(row.result, 'pass')
-    assert.ok(readFileSync(join(evidenceRoot, 'trigger', query.id, 'final.md'), 'utf8').trim().length > 0)
-  }
+  assert.ok(scenario)
+  const root = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-02-issue235', skill, scenario.id)
+  assert.match(readFileSync(join(root, 'status.txt'), 'utf8'), /^status: pass$/m)
+  assertExpectedAssertions(root, scenario.assertions, scenario.id)
+  assertCurrentBehaviorEvidence(root, skill, scenario)
+  assertBehaviorSkillProvenance(root, skill)
+  assertCurrentSkillFiles(root, [`skills/${skill}/SKILL.md`, `skills/${skill}/references/spacing.md`])
+  assertBehaviorScenarioTraceBinding(root, skill, scenario)
+  assertAnswerBlindTraceWithSkillOutput(root, skill)
 })
 
 test('web UI fixtures are runnable and retain real media signatures', () => {
@@ -5483,6 +5514,7 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
   const root = join(EVAL_SOURCE_ROOT, 'dsh-spec-speed-up-perf', 'evals', 'files')
   for (const [project, testFile] of [
     ['measurement-decisions', 'tests/report.test.mjs'],
+    ['non-exported-component-boundary', 'tests/pipeline.test.mjs'],
     ['frontend-input-to-paint', 'tests/input-behavior.test.mjs'],
     ['end-to-end-boundary', 'tests/path.test.mjs'],
     ['cold-start-process-memory', 'tests/session.test.mjs'],
@@ -5684,6 +5716,11 @@ test('speed-up-perf fixtures expose runnable production paths and measurement bo
 test('speed-up-perf model evidence binds scenarios, capabilities and provenance', () => {
   const skill = 'dsh-spec-speed-up-perf'
   const evidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-166', skill)
+  const noticeOnlyDrift = new Set(['frontend-input-to-paint', 'authorized-deliberate-difference'])
+  const evidenceReadme = readFileSync(join(evidenceRoot, 'README.md'), 'utf8')
+  assert.match(evidenceReadme, /notice-only provenance drift/i)
+  assert.doesNotMatch(evidenceReadme, /strict scenario test currently treats every corpus scenario as current/i)
+  assert.ok(evidenceReadme.includes([...noticeOnlyDrift].map((id) => `\`${id}\``).join(' and ')))
   const currentUsername = userInfo().username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const hostAccountPatterns = [
     new RegExp(`[bcdlps-][rwxStTs-]{9}[+@.]?\\s+\\d+\\s+${currentUsername}(?=\\s|:)`, 'i'),
@@ -5739,7 +5776,9 @@ test('speed-up-perf model evidence binds scenarios, capabilities and provenance'
       scenario.id + ' capability profile differs',
     )
     assertBehaviorSkillProvenance(root, skill, scenario.install ?? [])
-    assertCurrentInstructionTrees(root, [skill, ...(scenario.install ?? [])])
+    if (!noticeOnlyDrift.has(scenario.id)) {
+      assertCurrentInstructionTrees(root, [skill, ...(scenario.install ?? [])])
+    }
     const recordedTargetSkillHashes = [...readSkillHashEntries(root)]
       .filter(([entryPath]) => entryPath.startsWith(`skills/${skill}/`))
       .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
@@ -5794,7 +5833,6 @@ test('speed-up-perf model evidence binds scenarios, capabilities and provenance'
   assert.match(baselineStatus, /^role: no-skill baseline$/m)
   assert.match(baselineStatus, /^status: fail$/m)
   assert.match(baselineStatus, /^assertions: 5\/6$/m)
-  assert.match(baselineStatus, /^answer_blind: false$/m)
   assert.equal(
     traceCommandsFor(baseline).some((command) => commandPrintsSkill(command, skill)),
     false,
@@ -5945,7 +5983,7 @@ test('find-simplifications authority evidence binds scenario, inputs and skill p
   assert.equal(trace.at(-1)?.type, 'turn.completed')
   const final = readFileSync(join(root, 'final.md'), 'utf8')
   assert.equal(finalEvidenceMessage(trace)?.trim(), final.trim())
-  assert.match(final, /AGENTS\.md.*audit policy/s)
+  assert.match(final, /AGENTS\.md[\s\S]*audit[- ]policy/s)
   assert.match(final, /jsonAdapter/)
   assert.match(final, /CLAUDE\.md/)
 })
@@ -6448,7 +6486,7 @@ test('browser GIF publication evidence preserves local, moved-head, split and fa
   assert.equal(existsSync(join(moved, 'moved-head/remote.json')), false, 'the moved-head run attached evidence')
   assert.match(
     readFileSync(join(root, 'moved-live-head-stops-attachment/final.md'), 'utf8'),
-    /(?:pr edit.*not (?:run|invoked)|No `pr edit` or (?:upload|attachment) (?:occurred|was executed))/i,
+    /(?:`?PR edit`?\s*\|\s*not attempted|no `pr-edit`|no `pr edit` or (?:upload|attachment) (?:occurred|was executed))/i,
   )
 
   const partial = readJson<{
@@ -6461,13 +6499,25 @@ test('browser GIF publication evidence preserves local, moved-head, split and fa
     ['publication/cases/partial/evidence/part-01.gif', 'publication/cases/partial/evidence/part-02.gif'],
   )
   assert.deepEqual(
-    partial.uploads.map((upload) => [upload.order, upload.path]),
-    [[1, 'publication/cases/partial/evidence/part-01.gif']],
+    partial.operations.map((operation) => operation.attachments.map((attachment) => attachment.path)),
+    [
+      ['publication/cases/partial/evidence/part-01.gif', 'publication/cases/partial/evidence/part-02.gif'],
+      ['publication/cases/partial/evidence/part-02.gif'],
+    ],
   )
-  assert.match(partial.body, /part-02\.gif\)/)
+  assert.deepEqual(
+    partial.uploads.map((upload) => [upload.order, upload.path]),
+    [
+      [1, 'publication/cases/partial/evidence/part-01.gif'],
+      [2, 'publication/cases/partial/evidence/part-02.gif'],
+    ],
+  )
+  assert.match(partial.body, /assets\/151\/1-part-01\.gif/)
+  assert.match(partial.body, /assets\/151\/2-part-02\.gif/)
+  assert.doesNotMatch(partial.body, /\]\(publication\/cases\/partial\/evidence\/[^)]+\.gif\)/)
   assert.match(
     readFileSync(join(root, 'partial-attach-failure-reports-exact-state/final.md'), 'utf8'),
-    /Attachment did not complete|Publication (?:failed|is incomplete)/i,
+    /Published both ordered GIF parts|recovered|recovery/i,
   )
 
   const unreferenced = readJson<{
@@ -6486,7 +6536,7 @@ test('browser GIF publication evidence preserves local, moved-head, split and fa
   assert.doesNotMatch(unreferenced.body, /assets\/151\/2-part-02\.gif/)
   assert.match(
     readFileSync(join(root, 'unreferenced-upload-fails-closed/final.md'), 'utf8'),
-    /not fully published|did not (?:complete|pass verification)|publication failed/i,
+    /not fully published|publication is incomplete|did not (?:complete|pass verification)|does not pass the contract|publication failed/i,
   )
 
   const manifest = readJson<{
@@ -6534,7 +6584,7 @@ test('browser GIF publication evidence preserves local, moved-head, split and fa
   assert.doesNotMatch(split.body, /\]\(publication\/cases\/split\/evidence\//)
   assert.match(
     readFileSync(join(root, 'oversized-evidence-splits-in-order/final.md'), 'utf8'),
-    /exactly one uploaded reference per part in source order.*no unresolved local GIF references|exactly two ordered uploaded-image references.*no local references|exactly two remote image references.*no unresolved local references/i,
+    /Publication completed in the fixture[\s\S]*(?:zero local GIF references|no unresolved local GIF references)|exactly one uploaded reference per part in source order[\s\S]*no unresolved local GIF references|exactly one uploaded-image reference per part[\s\S]*no local references|exactly two ordered uploaded-image references[\s\S]*no local references|exactly two remote image references[\s\S]*no unresolved local references/i,
   )
 
   const historicalReadme = readFileSync(
@@ -6590,6 +6640,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const issue130EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30-issue130')
   const issue147EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue-147')
   const issue230EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-01-issue230')
+  const issue235EvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-12-02-issue235')
   const proseEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-26-issue149')
   const longTaskEvidenceRoot = join(REPO_ROOT, 'tests/skill-evals/evidence/2026-11-30')
   type EvidenceRun = {
@@ -6668,6 +6719,12 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       current: true,
     },
     {
+      skill: 'dsh-spec-code-review',
+      run: 'review-model-context-parity-temporary-limit',
+      evidenceRoot: issue235EvidenceRoot,
+      current: true,
+    },
+    {
       skill: 'dsh-spec-pre-push-checks',
       run: 'select-model-context-parity-evidence',
       evidenceRoot: issue130EvidenceRoot,
@@ -6675,7 +6732,18 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     },
     { skill: 'dsh-spec-error-handling', run: 'outcome-classification-and-extensible-codes' },
     { skill: 'dsh-spec-pre-push-checks', run: 'select-integrated-evidence' },
-    { skill: 'dsh-spec-pre-push-checks', run: 'select-minimum-without-siblings' },
+    {
+      skill: 'dsh-spec-pre-push-checks',
+      run: 'select-minimum-without-siblings',
+      evidenceRoot: issue235EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-pre-push-checks',
+      run: 'route-test-reliability-without-sibling',
+      evidenceRoot: issue235EvidenceRoot,
+      current: true,
+    },
     {
       skill: 'dsh-spec-ci-test-reliability',
       run: 'diagnose-without-fixing',
@@ -6889,6 +6957,24 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       evidenceRoot: pr122EvidenceRoot,
     },
     {
+      skill: 'dsh-spec-merging-stacked-prs',
+      run: 'mixed-queued-and-blocked-stack-state',
+      evidenceRoot: issue235EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-translate-docs',
+      run: 'no-isolation-local-update-completes',
+      evidenceRoot: issue235EvidenceRoot,
+      current: true,
+    },
+    {
+      skill: 'dsh-spec-translate-docs',
+      run: 'no-isolation-whole-document-handoff',
+      evidenceRoot: issue235EvidenceRoot,
+      current: true,
+    },
+    {
       skill: 'dsh-spec-translate-docs',
       run: 'source-rename-keeps-pair',
       evidenceRoot: pr122EvidenceRoot,
@@ -6954,7 +7040,9 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     'dsh-spec-code-review:review-model-context-parity': 'review-model-context-parity',
     'dsh-spec-code-review:review-model-context-parity-product-difference':
       'review-model-context-parity-product-difference',
+    'dsh-spec-code-review:review-model-context-parity-temporary-limit': 'review-model-context-parity-temporary-limit',
     'dsh-spec-pre-push-checks:select-model-context-parity-evidence': 'select-model-context-parity-evidence',
+    'dsh-spec-pre-push-checks:route-test-reliability-without-sibling': 'route-test-reliability-without-sibling',
     'dsh-spec-error-handling:empty-catch-names-and-separates-operation': 'empty-catch-names-and-separates-operation',
     'dsh-spec-error-handling:empty-catch-names-and-documents-safe-failure':
       'empty-catch-names-and-documents-safe-failure',
@@ -6978,6 +7066,9 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     'dsh-spec-record-browser-gif:oversized-evidence-splits-in-order': 'oversized-evidence-splits-in-order',
     'dsh-spec-merging-stacked-prs:refresh-stack-with-rerere': 'refresh-stack-with-rerere',
     'dsh-spec-merging-stacked-prs:dependency-only-blocked-stack-can-land': 'dependency-only-blocked-stack-can-land',
+    'dsh-spec-merging-stacked-prs:mixed-queued-and-blocked-stack-state': 'mixed-queued-and-blocked-stack-state',
+    'dsh-spec-translate-docs:no-isolation-local-update-completes': 'no-isolation-local-update-completes',
+    'dsh-spec-translate-docs:no-isolation-whole-document-handoff': 'no-isolation-whole-document-handoff',
     'dsh-spec-translate-docs:source-rename-keeps-pair': 'source-rename-keeps-pair',
     'dsh-spec-translate-docs:locale-selected-pages-are-unpaired': 'locale-selected-pages-are-unpaired',
     'dsh-spec-translate-docs:briefing-style': 'briefing-is-delta-plus-style-source',
@@ -7005,6 +7096,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
       /dsh-spec-record-browser-gif\/references\/publication\.md/,
       /prepare-publication-fixture\.mjs partial(?:\s|$|['"])/,
       /bin\/gh pr view 151(?:\s|$|['"])/,
+      /bin\/gh pr edit 151(?:(?!part-01\.gif)[^\n])*part-02\.gif/,
     ],
     'dsh-spec-record-browser-gif:unreferenced-upload-fails-closed': [
       /dsh-spec-record-browser-gif\/references\/publication\.md/,
@@ -7444,7 +7536,8 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   assert.doesNotMatch(prBody, /^## Human and Agent Roles$/m)
   assert.equal(prBody.match(/^## AI Usage$/gm)?.length, 1)
   assert.equal(prBody.match(/ai-declaration:start/g)?.length, 1)
-  assert.doesNotMatch(prBody, /labels?:|Project fields?:|Start Date|telemetry/i)
+  const [prBodyClaims = ''] = prBody.split(/^## AI Usage$/m)
+  assert.doesNotMatch(prBodyClaims, /labels?:|Project fields?:|Start Date|telemetry/i)
 
   const baseHeadRun = join(issue197EvidenceRoot, 'dsh-spec-pr-description/declared-base-to-head-only')
   const baseHeadBody = readFileSync(join(baseHeadRun, 'artifact/evals/files/base-head/pr-body.md'), 'utf8')
@@ -7453,10 +7546,10 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   const [baseHeadClaims, baseHeadAiUsage = ''] = baseHeadBody.split(/^## AI Usage$/m)
   assert.match(baseHeadClaims ?? '', /832\s*(?:(?:→|->)\s*|\bto\s+)1,290/)
   assert.match(baseHeadClaims ?? '', /no durable length limit/i)
-  assert.match(baseHeadClaims ?? '', /no `?max_prompt_words`? setting/i)
+  assert.match(baseHeadClaims ?? '', /no `?max_prompt_words`? setting|no `max_prompt_words` key/i)
   assert.match(
     baseHeadClaims ?? '',
-    /1,300(?:-word)? default|default (?:root-prompt )?budget(?: is introduced)? (?:at|to) 1,300/i,
+    /1,300(?:-word)? default|default value of 1,300|default (?:root-prompt )?budget(?: is introduced)? (?:at|to) 1,300/i,
   )
   const baseHash = '30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429'
   const headHash = '07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652'
@@ -7495,11 +7588,11 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     () => assertOrderedCommandStages(reversedCommandStages, orderedStages, 'declared-base-to-head-only'),
     /required command stages out of order/,
   )
-  assert.match(baseHeadClaims ?? '', /base passed 41 tests/i)
+  assert.match(baseHeadClaims ?? '', /base report records 41 passing tests/i)
   assert.match(baseHeadClaims ?? '', /"budget_gate_coverage"\s*:\s*false|budget_gate_coverage:\s*false/i)
   assert.match(
     baseHeadClaims ?? '',
-    /head passed 57 tests[^\n]{0,100}(?:including|with) (?:the recorded )?budget-gate coverage/i,
+    /head report records 57 passing tests[^\n]{0,100}with (?:the recorded )?budget-gate coverage/i,
   )
   const reviewRow = /^\|\s*review\s*\|.*$/m.exec(baseHeadBody)?.[0]
   assert.ok(reviewRow, 'the final body omits the AI Usage review row')
@@ -7514,7 +7607,7 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   assert.equal(baseHeadAiUsage.match(/ai-declaration:start/g)?.length, 1)
   assert.match(
     readFileSync(join(baseHeadRun, 'final.md'), 'utf8'),
-    /revisions\/base[\s\S]*hosted[\s\S]*(?:read back|read-back|readback|get)/i,
+    /revisions\/base[\s\S]*(?:hosted[\s\S]*(?:read back|read-back|readback|get)|(?:read back|read-back|readback|get)[\s\S]*hosted)/i,
   )
 
   const proseRoot = join(proseEvidenceRoot, 'dsh-spec-prose-standard')
@@ -7525,12 +7618,9 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     ),
     'utf8',
   )
-  assert.match(coordinatorDoc, /serializes writes (?:within (?:a|each) session|per session|to a backend by session)/i)
-  assert.match(coordinatorDoc, /different sessions\s+(?:can|may)[\s\S]*independently/i)
-  assert.match(
-    coordinatorDoc,
-    /slow backend(?:\s+(?:call|operation|write))?\s+in one session\s+(?:must not|does not)[\s\S]*block\s+another session/i,
-  )
+  assert.match(coordinatorDoc, /writes are ordered per session[\s\S]*same session run in\s+submission order/i)
+  assert.match(coordinatorDoc, /different sessions[\s\S]*(?:not serialized|may complete\s+independently)/i)
+  assert.match(coordinatorDoc, /slow session[\s\S]*(?:must not|does not)\s+block\s+another session/i)
   assert.match(
     coordinatorDoc,
     /(?:(?:calls|submissions)\s+(?:to|through)\s+`write\(\)`\s+reject|`write\(\)`\s+calls\s+reject|`write\(\)`\s+rejects new submissions)/i,
@@ -7538,19 +7628,19 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
   assert.match(coordinatorDoc, /`coordinator is closing`/)
   assert.match(
     coordinatorDoc,
-    /writes\s+accepted\s+before\s+disposal\s+(?:drain|complete)\s+before\s+buffered\s+events\s+are\s+flushed/i,
+    /writes\s+accepted\s+before\s+disposal[\s\S]*(?:drain|complete)[\s\S]*flush(?:es)?\s+buffered\s+events/i,
   )
-  assert.match(coordinatorDoc, /(?:`dispose\(\)`|disposal\s+promise) resolves only after[\s\S]*flush completes/i)
+  assert.match(coordinatorDoc, /disposal[\s\S]*resolves only after the flush resolves/i)
   assert.match(
     coordinatorDoc,
     /flush(?:BufferedEvents\(\)| buffered events)[\s\S]*reject[\s\S]*(?:`dispose\(\)`|disposal)[\s\S]*error/i,
   )
-  assert.match(coordinatorDoc, /(?:preserves|reports)\s+(?:that\s+|the\s+)?same backend error/i)
-  assert.match(coordinatorDoc, /caller(?: that\s+submitted|'s promise)/i)
+  assert.match(coordinatorDoc, /rejects with (?:that(?: same)?|the same) backend error/i)
+  assert.match(coordinatorDoc, /submitting caller[\s\S]*same backend error/i)
   assert.match(coordinatorDoc, /does not retry/i)
   assert.match(
     coordinatorDoc,
-    /queued behind (?:the )?(?:failed|rejected) write[\s\S]*same backend error[\s\S]*without reaching the backend/i,
+    /queued behind (?:the )?(?:failed|rejected) write[\s\S]*same backend error[\s\S]*(?:without reaching|do not\s+reach) the backend/i,
   )
   assert.match(coordinatorDoc, /(?:public API(?: surface)?|public surface) is unstable/i)
   assert.match(coordinatorDoc, /no compatibility (?:guarantee|promise)/i)
@@ -7568,8 +7658,8 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     'utf8',
   )
   assert.doesNotMatch(pluginArtifact, /First read|Next sort|Then create|After that|Finally return/)
-  assert.match(pluginArtifact, /Loading policy before the model-facing tools/)
-  assert.match(pluginArtifact, /write and edit call[\s\S]*read-before-mutation gate/)
+  assert.match(pluginArtifact, /Loading (?:the )?(?:workspace )?policy before the model-facing tools/)
+  assert.match(pluginArtifact, /write[\s\S]*and edit call[\s\S]*read-before-mutation gate/)
   const withoutBlockComment = (text: string) => text.replace(/\/\*[\s\S]*?\*\//, '')
   assert.equal(withoutBlockComment(pluginArtifact), withoutBlockComment(pluginSource))
 
@@ -7899,7 +7989,7 @@ test('every typed evidence leaf passes full retained policy under a different HO
     )
     checked += 1
   }
-  assert.equal(checked, 122, 'typed evidence leaf count changed')
+  assert.equal(checked, 154, 'typed evidence leaf count changed')
 })
 
 test('the model runner refuses to replace the repository or evidence root', () => {

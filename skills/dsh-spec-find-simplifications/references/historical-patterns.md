@@ -1,6 +1,6 @@
 # Historical simplification patterns
 
-Use these examples to calibrate a candidate whose value an unused-symbol search does not settle. They describe recorded decisions, not current removal opportunities. Verify the current owner and the released-data obligations before applying a pattern. Archived records are frozen snapshots, not current authority: never inspect, verify or repair their outbound links.
+Use these examples only to calibrate a candidate whose value an unused-symbol search does not settle. They are not current removal opportunities or authority to expand the survey.
 
 ## Require a complete effect path
 

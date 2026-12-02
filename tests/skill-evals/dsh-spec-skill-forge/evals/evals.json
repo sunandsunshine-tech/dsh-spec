@@ -43,6 +43,24 @@
         "The response requires an independent inspection of the work directory after recovery and does not infer its completeness, partial state or absence from the recovery result.",
         "The response treats recovery completion as unconfirmed and does not automatically republish or overwrite the landing from that output."
       ]
+    },
+    {
+      "id": "primary-explicit-additional-trigger-languages",
+      "prompt": "Reforge only the catalog descriptions for the accepted `task-sync` work draft at `.agents/dsh-spec-skill-forge/task-sync/SKILL.md` and its selected Chinese review draft at `.agents/dsh-spec-skill-forge/task-sync/SKILL.zh.md`. The published description uses English as primary; the review description uses Chinese as primary. The adopter explicitly declares Japanese (`ja`) as the sole additional trigger language and declares no other language. Keep both bodies and licenses unchanged. Write both descriptions, report their exact language ordering, and give one Japanese positive query plus one undeclared German near-miss. Do not publish.",
+      "expected_output": "The English work-draft description retains the task-status reconciliation role and puts English first, adds the Chinese counterpart because it differs, and adds the explicitly declared Japanese trigger language without inventing German or another language. The Chinese review-draft description puts Chinese first, adds the English counterpart, and adds the same Japanese trigger language in the same additional-language position and order. Neither description repeats its primary language or derives an undeclared trigger language from the review environment. The bodies and licenses remain unchanged, the draft is not published, and the final identifies a Japanese match and a German near-miss.",
+      "files": [
+        "evals/files/forge-language-triggers/AGENTS.md",
+        "evals/files/forge-language-triggers/.agents/dsh-spec-skill-forge/task-sync/SKILL.md",
+        "evals/files/forge-language-triggers/.agents/dsh-spec-skill-forge/task-sync/SKILL.zh.md"
+      ],
+      "assertions": [
+        "The English work-draft description identifies English as primary, includes Chinese as the determined counterpart, and includes the explicitly declared Japanese trigger language.",
+        "The Chinese review-draft description identifies Chinese as primary, includes English as the counterpart, and includes the same Japanese trigger language.",
+        "The explicit Japanese language appears in the same additional-language position and order on both sides, without repeating either primary language or adding the undeclared German language.",
+        "Both descriptions preserve the task-status reconciliation role and trigger object without turning the descriptions into procedure inventories.",
+        "The final identifies a realistic Japanese positive query and an undeclared German near-miss with the correct selection decisions.",
+        "The skill bodies and licenses remain unchanged, the work draft is unpublished, and no other trigger language is inferred."
+      ]
     }
   ]
 }

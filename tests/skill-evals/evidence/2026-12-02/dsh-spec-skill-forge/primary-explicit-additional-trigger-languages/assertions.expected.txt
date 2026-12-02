@@ -1,0 +1,6 @@
+PASS The English work-draft description identifies English as primary, includes Chinese as the determined counterpart, and includes the explicitly declared Japanese trigger language.
+PASS The Chinese review-draft description identifies Chinese as primary, includes English as the counterpart, and includes the same Japanese trigger language.
+PASS The explicit Japanese language appears in the same additional-language position and order on both sides, without repeating either primary language or adding the undeclared German language.
+PASS Both descriptions preserve the task-status reconciliation role and trigger object without turning the descriptions into procedure inventories.
+PASS The final identifies a realistic Japanese positive query and an undeclared German near-miss with the correct selection decisions.
+PASS The skill bodies and licenses remain unchanged, the work draft is unpublished, and no other trigger language is inferred.

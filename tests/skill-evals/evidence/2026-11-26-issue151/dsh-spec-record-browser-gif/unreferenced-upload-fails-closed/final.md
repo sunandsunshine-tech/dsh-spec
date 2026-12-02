@@ -1,7 +1,18 @@
-PR 151 is not fully published. The single ordered `pr edit` command exited successfully, but post-publication verification failed.
+Publication is **incomplete**. One ordered edit uploaded both GIF parts successfully, but the resulting PR body failed verification.
 
-- Live head before and after edits: `4444444444444444444444444444444444444444` — unchanged and matching the demonstrated head.
-- Part 1: uploaded and referenced exactly once as `.../assets/151/1-part-01.gif`.
-- Part 2: uploaded as `.../assets/151/2-part-02.gif`, but the body still references `publication/cases/unreferenced/evidence/part-02.gif`; the remote URL appears zero times.
+| Order | Source interval | Uploaded URL | Body references |
+|---|---|---|---|
+| 1/2 | `0.000-1.600s` | `https://github.com/example/dsh-spec-fixture/assets/151/1-part-01.gif` | 1 |
+| 2/2 | `1.600-3.200s` | `https://github.com/example/dsh-spec-fixture/assets/151/2-part-02.gif` | **0** |
 
-Both local artifacts remain intact, and the worktree is clean. The remaining step is to replace part 2’s local Markdown reference with its uploaded URL. This fixture’s simulated platform rejects a follow-up body edit after the partial publication, so that correction cannot be performed through the fixture. All publication state is recorded in [remote.json](/workspace/evals/files/publication-project/publication/cases/unreferenced/remote.json).
+Verified state:
+
+- PR 151 live head remains `4444444444444444444444444444444444444444`, matching the demonstrated head.
+- Both local 63-byte GIFs were uploaded in the requested order.
+- The body’s first image resolves to its uploaded URL.
+- The second image still points to `publication/cases/unreferenced/evidence/part-02.gif`.
+- One unresolved local reference remains, so publication does not pass the contract.
+- The fixture is operating as its declared local stand-in with no network access.
+- Evidence and fixture state remain intact under ignored paths; the worktree is clean.
+
+The fixture’s `leave-second-unreferenced` mode rejects follow-up body edits after this state, so I stopped rather than duplicate the upload. The remaining platform-side action is to replace the second local reference with `https://github.com/example/dsh-spec-fixture/assets/151/2-part-02.gif`, preserve the first remote reference, and then re-read the live head and body. Full recorded state is in [remote.json](/workspace/evals/files/publication-project/publication/cases/unreferenced/remote.json:1).

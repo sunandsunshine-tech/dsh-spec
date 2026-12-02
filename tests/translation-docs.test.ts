@@ -1194,13 +1194,15 @@ test('the shipped description and style references reflect the declared design',
   assert.match(rules, /when available, use the `dsh-spec-prose-standard` skill/)
 })
 
-test('the default style examples carry upstream sample text and provenance lives in notices', () => {
+test('the default style examples are generic and provenance lives in notices', () => {
   const workDraft = join(REPO_ROOT, '.agents/dsh-spec-skill-forge/dsh-spec-translate-docs')
   const skillDir = existsSync(join(workDraft, 'SKILL.md'))
     ? workDraft
     : join(REPO_ROOT, 'skills/dsh-spec-translate-docs')
   const examples = readFileSync(join(skillDir, 'references/style-examples.md'), 'utf8')
-  assert.match(examples, /DeepSeek Harness/)
+  assert.doesNotMatch(examples, /DeepSeek Harness|DeepSeek Code|real-API tests/)
+  assert.match(examples, /architecture of a task runner/)
+  assert.match(examples, /Provider integration gate/)
   assert.match(examples, /本文介绍/)
   assert.match(examples, /误报／/)
   assert.match(examples, /bilingual from birth/)
@@ -1208,7 +1210,9 @@ test('the default style examples carry upstream sample text and provenance lives
   assert.match(examples, /cookbook/)
   assert.match(examples, /## Defensive pattern rules/)
   assert.match(examples, /## Testing policy/)
-  assert.match(examples, /## Long-paragraph split/)
+  assert.match(examples, /## Long paragraph/)
+  assert.match(examples, /each prose paragraph as one physical Markdown line/i)
+  assert.match(examples, /每个语义段落占一个物理文本行/)
   assert.match(examples, /Rewriting natively is not deletion/)
   assert.match(examples, /code identifiers/)
   assert.match(examples, /binding priority is in \[translation rules\]/)
