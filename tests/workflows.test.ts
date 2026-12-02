@@ -135,7 +135,7 @@ test('only a non-empty title/body subset is metadata-only', () => {
   }
 })
 
-test('the previous check run is selected by id outside the current run', () => {
+test('the previous check run predates the current run and ignores concurrent successors', () => {
   const current = {
     id: 30,
     status: 'in_progress',
@@ -148,15 +148,23 @@ test('the previous check run is selected by id outside the current run', () => {
     conclusion: 'success',
     details_url: 'https://github.com/example/actions/runs/100/job/10',
   }
-  const newer = {
+  const previous = {
     id: 20,
     status: 'completed',
     conclusion: 'failure',
     details_url: 'https://github.com/example/actions/runs/200/job/20',
   }
+  const concurrentSuccessor = {
+    id: 40,
+    status: 'in_progress',
+    conclusion: null,
+    details_url: 'https://github.com/example/actions/runs/1000/job/40',
+  }
 
-  assert.deepEqual(selectPreviousCheckRun([older, current, newer], '999'), newer)
+  assert.deepEqual(selectPreviousCheckRun([older, current, previous, concurrentSuccessor], '999'), previous)
+  assert.equal(selectPreviousCheckRun([older, current, concurrentSuccessor], '1000')?.id, current.id)
   assert.equal(selectPreviousCheckRun([current], '999'), undefined)
+  assert.equal(selectPreviousCheckRun([concurrentSuccessor], '999'), undefined)
 })
 
 test('a metadata edit runs code only when no prior result exists', async () => {
@@ -181,6 +189,12 @@ test('a metadata edit runs code only when no prior result exists', async () => {
     ...base,
     fetchCheckRuns: async () => [
       {
+        id: 30,
+        status: 'in_progress',
+        conclusion: null,
+        details_url: 'https://github.com/example/actions/runs/999/job/30',
+      },
+      {
         id: 10,
         status: 'completed',
         conclusion: 'success',
@@ -193,6 +207,12 @@ test('a metadata edit runs code only when no prior result exists', async () => {
   const priorFailure = await routeCodeEvidence({
     ...base,
     fetchCheckRuns: async () => [
+      {
+        id: 30,
+        status: 'in_progress',
+        conclusion: null,
+        details_url: 'https://github.com/example/actions/runs/999/job/30',
+      },
       {
         id: 10,
         status: 'completed',
@@ -227,6 +247,12 @@ test('metadata-only work waits for a pending prior result', async () => {
     fetchCheckRuns: async () => {
       lookups += 1
       return [
+        {
+          id: 30,
+          status: 'in_progress',
+          conclusion: null,
+          details_url: 'https://github.com/example/actions/runs/999/job/30',
+        },
         {
           id: 10,
           status: lookups === 1 ? 'in_progress' : 'completed',

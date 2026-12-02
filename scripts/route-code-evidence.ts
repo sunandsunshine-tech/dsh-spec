@@ -40,9 +40,12 @@ export function isMetadataOnlyChanges(rawChanges: string | undefined): boolean {
 
 export function selectPreviousCheckRun(checkRuns: CheckRun[], currentRunId: string): CheckRun | undefined {
   const currentRunMarker = `/actions/runs/${currentRunId}/`
-  return checkRuns
-    .filter((checkRun) => !checkRun.details_url.includes(currentRunMarker))
+  const currentCheckRun = checkRuns
+    .filter((checkRun) => checkRun.details_url.includes(currentRunMarker))
     .sort((left, right) => right.id - left.id)[0]
+  if (currentCheckRun === undefined) return undefined
+
+  return checkRuns.filter((checkRun) => checkRun.id < currentCheckRun.id).sort((left, right) => right.id - left.id)[0]
 }
 
 function nextLink(linkHeader: string | null): string | undefined {
