@@ -7,10 +7,17 @@
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'yaml'
-import { isMetadataOnlyChanges, routeCodeEvidence, selectPreviousCheckRun } from '../scripts/route-code-evidence.ts'
+import {
+  earlierCheckRuns,
+  fetchGitHubJson,
+  isMetadataOnlyChanges,
+  routeCodeEvidence,
+} from '../scripts/route-code-evidence.ts'
 import { REPO_ROOT } from './helpers/fixtures.ts'
 
 interface WorkflowStep {
@@ -95,7 +102,7 @@ test('metadata and code evidence keep separate triggers and permissions', () => 
     push: { branches: ['main'] },
   })
   assert.deepEqual(metadata.permissions, { contents: 'read' })
-  assert.deepEqual(checks.permissions, { contents: 'read', checks: 'read' })
+  assert.deepEqual(checks.permissions, { contents: 'read', checks: 'read', actions: 'read' })
   assert.deepEqual(Object.keys(metadata.jobs ?? {}), ['metadata'], 'metadata has exactly one owning job')
   assert.deepEqual(
     Object.keys(checks.jobs ?? {}),
@@ -135,7 +142,7 @@ test('only a non-empty title/body subset is metadata-only', () => {
   }
 })
 
-test('the previous check run predates the current run and ignores concurrent successors', () => {
+test('the previous check runs predate the current run and ignore concurrent successors', () => {
   const current = {
     id: 30,
     status: 'in_progress',
@@ -161,21 +168,28 @@ test('the previous check run predates the current run and ignores concurrent suc
     details_url: 'https://github.com/example/actions/runs/1000/job/40',
   }
 
-  assert.deepEqual(selectPreviousCheckRun([older, current, previous, concurrentSuccessor], '999'), previous)
-  assert.equal(selectPreviousCheckRun([older, current, concurrentSuccessor], '1000')?.id, current.id)
-  assert.equal(selectPreviousCheckRun([current], '999'), undefined)
-  assert.equal(selectPreviousCheckRun([concurrentSuccessor], '999'), undefined)
+  assert.deepEqual(earlierCheckRuns([older, current, previous, concurrentSuccessor], '999'), [previous, older])
+  assert.deepEqual(
+    earlierCheckRuns([older, current, concurrentSuccessor], '1000').map((checkRun) => checkRun.id),
+    [current.id, older.id],
+  )
+  assert.deepEqual(earlierCheckRuns([current], '999'), [])
+  assert.deepEqual(earlierCheckRuns([concurrentSuccessor], '999'), [])
 })
 
 test('a metadata edit runs code only when no prior result exists', async () => {
+  const sha = 'a'.repeat(40)
+  const baseSha = 'b'.repeat(40)
   const base = {
     changes: JSON.stringify({ body: { from: 'old' } }),
     checkName: 'test (Node 26)',
     token: 'token',
     repository: 'example/repository',
-    sha: 'a'.repeat(40),
+    sha,
+    baseSha,
     currentRunId: '999',
     timeoutMs: 100,
+    requestTimeoutMs: 20,
     pollMs: 1,
   }
 
@@ -201,6 +215,7 @@ test('a metadata edit runs code only when no prior result exists', async () => {
         details_url: 'https://github.com/example/actions/runs/100/job/10',
       },
     ],
+    fetchRunEvidence: async () => ({ headSha: sha, baseSha }),
   })
   assert.deepEqual(priorSuccess, { runCode: false, priorConclusion: 'success' })
 
@@ -220,6 +235,7 @@ test('a metadata edit runs code only when no prior result exists', async () => {
         details_url: 'https://github.com/example/actions/runs/100/job/10',
       },
     ],
+    fetchRunEvidence: async () => ({ headSha: sha, baseSha }),
   })
   assert.deepEqual(priorFailure, { runCode: false, priorConclusion: 'failure' })
 
@@ -234,15 +250,19 @@ test('a metadata edit runs code only when no prior result exists', async () => {
 })
 
 test('metadata-only work waits for a pending prior result', async () => {
+  const sha = 'a'.repeat(40)
+  const baseSha = 'b'.repeat(40)
   let lookups = 0
   const result = await routeCodeEvidence({
     changes: JSON.stringify({ title: { from: 'old' } }),
     checkName: 'test (Node 24.11.0)',
     token: 'token',
     repository: 'example/repository',
-    sha: 'a'.repeat(40),
+    sha,
+    baseSha,
     currentRunId: '999',
     timeoutMs: 100,
+    requestTimeoutMs: 20,
     pollMs: 1,
     fetchCheckRuns: async () => {
       lookups += 1
@@ -255,16 +275,78 @@ test('metadata-only work waits for a pending prior result', async () => {
         },
         {
           id: 10,
+          status: 'completed',
+          conclusion: 'success',
+          details_url: 'https://github.com/example/actions/runs/100/job/10',
+        },
+        {
+          id: 20,
           status: lookups === 1 ? 'in_progress' : 'completed',
           conclusion: lookups === 1 ? null : 'success',
-          details_url: 'https://github.com/example/actions/runs/100/job/10',
+          details_url: 'https://github.com/example/actions/runs/200/job/20',
         },
       ]
     },
+    fetchRunEvidence: async (runId) => ({
+      headSha: sha,
+      baseSha: runId === '200' ? baseSha : 'c'.repeat(40),
+    }),
   })
 
   assert.equal(lookups, 2)
   assert.deepEqual(result, { runCode: false, priorConclusion: 'success' })
+})
+
+test('an earlier success from another base cannot satisfy a metadata edit', async () => {
+  const sha = 'a'.repeat(40)
+  const currentBase = 'b'.repeat(40)
+  const result = await routeCodeEvidence({
+    changes: JSON.stringify({ title: { from: 'old' } }),
+    checkName: 'media (Node 26)',
+    token: 'token',
+    repository: 'example/repository',
+    sha,
+    baseSha: currentBase,
+    currentRunId: '999',
+    timeoutMs: 100,
+    requestTimeoutMs: 20,
+    pollMs: 1,
+    fetchCheckRuns: async () => [
+      {
+        id: 30,
+        status: 'in_progress',
+        conclusion: null,
+        details_url: 'https://github.com/example/actions/runs/999/job/30',
+      },
+      {
+        id: 10,
+        status: 'completed',
+        conclusion: 'success',
+        details_url: 'https://github.com/example/actions/runs/100/job/10',
+      },
+    ],
+    fetchRunEvidence: async () => ({ headSha: sha, baseSha: 'c'.repeat(40) }),
+  })
+
+  assert.deepEqual(result, { runCode: true, priorConclusion: '' })
+})
+
+test('a stalled GitHub response fails within its named request budget', async (t) => {
+  const server = createServer(() => {})
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+
+  const { port } = server.address() as AddressInfo
+  await assert.rejects(
+    fetchGitHubJson(`http://127.0.0.1:${port}/stalled`, 'token', 50),
+    /GitHub request timed out after 50 ms/,
+  )
 })
 
 test('every required job guards and mirrors the previous result before skipping code', () => {
@@ -283,6 +365,8 @@ test('every required job guards and mirrors the previous result before skipping 
     assert.equal(route.env?.PR_EDIT_CHANGES, '${{ toJSON(github.event.changes) }}')
     assert.equal(route.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
     assert.equal(route.env?.EVIDENCE_SHA, '${{ github.event.pull_request.head.sha || github.sha }}')
+    assert.equal(route.env?.EVIDENCE_BASE_SHA, "${{ github.event.pull_request.base.sha || '' }}")
+    assert.equal(route.env?.CODE_EVIDENCE_REQUEST_TIMEOUT_MS, '20000')
     assert.equal(route.run, 'node scripts/route-code-evidence.ts')
 
     const preserve = readStep(job, 'preserve the previous code result')
@@ -301,6 +385,7 @@ test('every required job guards and mirrors the previous result before skipping 
   assert.match(checksYaml, /route-code-evidence\.ts/)
   assert.doesNotMatch(checksYaml, /metadata-edit test|metadata-edit media/)
   assert.match(routerSource, /requiredEnvironment\('EVIDENCE_SHA'\)/)
+  assert.match(routerSource, /fetchRunEvidence/)
   assert.doesNotMatch(routerSource, /requiredEnvironment\('GITHUB_SHA'\)/)
   assert.deepEqual(
     [readJob(checks, 'test-node-24').name, readJob(checks, 'test-node-26').name, readJob(checks, 'media').name],

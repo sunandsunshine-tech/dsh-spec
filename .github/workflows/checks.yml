@@ -14,6 +14,7 @@ on:
 permissions:
   contents: read
   checks: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && format('metadata-edit-{0}-{1}', github.event.pull_request.number, github.run_id) || format('pr-{0}', github.event.pull_request.number)) || format('main-{0}', github.sha) }}
@@ -46,6 +47,8 @@ jobs:
           PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
           CHECK_NAME: test (Node 24.11.0)
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVIDENCE_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
         run: node scripts/route-code-evidence.ts
 
       - name: preserve the previous code result
@@ -86,6 +89,8 @@ jobs:
           PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
           CHECK_NAME: test (Node 26)
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVIDENCE_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
         run: node scripts/route-code-evidence.ts
 
       - name: preserve the previous code result
@@ -142,6 +147,8 @@ jobs:
           PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
           CHECK_NAME: media (Node 26)
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVIDENCE_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
           CODE_EVIDENCE_GUARD_TIMEOUT_MS: '300000'
         run: node scripts/route-code-evidence.ts
 
