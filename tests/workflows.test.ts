@@ -13,11 +13,15 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'yaml'
 import {
-  earlierCheckRuns,
   fetchGitHubJson,
   isMetadataOnlyChanges,
   routeCodeEvidence,
+  selectLatestPriorAttempt,
+  type WorkflowAttempt,
+  type WorkflowJobEvidence,
+  type WorkflowRun,
 } from '../scripts/route-code-evidence.ts'
+import { summarizeCodeEvidence, waitForCodeEvidence } from '../scripts/publish-code-evidence.ts'
 import { REPO_ROOT } from './helpers/fixtures.ts'
 
 interface WorkflowStep {
@@ -55,15 +59,89 @@ interface Workflow {
 }
 
 const PULL_REQUEST_TYPES = ['opened', 'synchronize', 'reopened', 'edited']
-const METADATA_CONCURRENCY_GROUP =
+const PULL_REQUEST_CONCURRENCY_GROUP =
   "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
-const CHECKS_CONCURRENCY_GROUP =
-  "${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && format('metadata-edit-{0}-{1}', github.event.pull_request.number, github.run_id) || format('pr-{0}', github.event.pull_request.number)) || format('main-{0}', github.sha) }}"
 const CANCEL_METADATA_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
 const CANCEL_CHECK_PULL_REQUEST =
   "${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}"
 const RUN_CODE_STEP_CONDITION = "steps.route.outputs.run_code == 'true'"
 const REQUIRED_JOB_NAMES = ['test (Node 24.11.0)', 'test (Node 26)', 'media (Node 26)']
+const HEAD_SHA = 'a'.repeat(40)
+const BASE_SHA = 'b'.repeat(40)
+const CHECK_NAME = `code-evidence ${BASE_SHA} ${HEAD_SHA}`
+
+function workflowRun(
+  id: number,
+  attempt: number,
+  startedAt: string,
+  overrides: Partial<WorkflowRun> = {},
+): WorkflowRun {
+  return {
+    id,
+    run_attempt: attempt,
+    status: 'completed',
+    conclusion: 'success',
+    head_sha: HEAD_SHA,
+    event: 'pull_request',
+    run_started_at: startedAt,
+    previous_attempt_url:
+      attempt === 1
+        ? null
+        : `https://api.github.com/repos/example/repository/actions/runs/${id}/attempts/${attempt - 1}`,
+    ...overrides,
+  }
+}
+
+function workflowAttempt(
+  runId: number,
+  attempt: number,
+  startedAt: string,
+  overrides: Partial<WorkflowAttempt> = {},
+): WorkflowAttempt {
+  return {
+    runId,
+    attempt,
+    status: 'completed',
+    conclusion: 'success',
+    startedAt: Date.parse(startedAt),
+    ...overrides,
+  }
+}
+
+function evidenceOptions(input: {
+  current: WorkflowRun
+  runs: () => WorkflowRun[]
+  attempts: Map<string, WorkflowRun>
+  jobs?: Map<string, WorkflowJobEvidence[]>
+  changes?: string
+  timeoutMs?: number
+  now?: () => number
+}) {
+  return {
+    changes: input.changes ?? JSON.stringify({ body: { from: 'old' } }),
+    checkName: CHECK_NAME,
+    token: 'token',
+    repository: 'example/repository',
+    sha: HEAD_SHA,
+    currentRunId: String(input.current.id),
+    currentRunAttempt: String(input.current.run_attempt),
+    timeoutMs: input.timeoutMs ?? 100,
+    requestTimeoutMs: 20,
+    pollMs: 1,
+    fetchAttempt: async (_token: string, _repository: string, runId: string, attempt: string) => {
+      const matched = input.attempts.get(`${runId}:${attempt}`)
+      assert.ok(matched, `missing workflow attempt ${runId}:${attempt}`)
+      return matched
+    },
+    fetchWorkflowRuns: async () => input.runs(),
+    fetchAttemptJobs: async (_token: string, _repository: string, runId: string, attempt: string) => {
+      const matched = input.jobs?.get(`${runId}:${attempt}`)
+      assert.ok(matched, `missing workflow jobs ${runId}:${attempt}`)
+      return matched
+    },
+    now: input.now,
+  }
+}
 
 function readWorkflow(file: string): Workflow {
   return parse(readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')) as Workflow
@@ -102,22 +180,23 @@ test('metadata and code evidence keep separate triggers and permissions', () => 
     push: { branches: ['main'] },
   })
   assert.deepEqual(metadata.permissions, { contents: 'read' })
-  assert.deepEqual(checks.permissions, { contents: 'read', checks: 'read', actions: 'read' })
+  assert.deepEqual(checks.permissions, { contents: 'read', actions: 'read' })
+  assert.deepEqual(checks.env, { CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000' })
   assert.deepEqual(Object.keys(metadata.jobs ?? {}), ['metadata'], 'metadata has exactly one owning job')
   assert.deepEqual(
     Object.keys(checks.jobs ?? {}),
-    ['test-node-24', 'test-node-26', 'media'],
-    'the required code contexts are the two direct Node jobs and media job',
+    ['code-evidence', 'test-node-24', 'test-node-26', 'media'],
+    'the evidence marker precedes the two direct Node jobs and media job',
   )
 })
 
-test('metadata-only runs use an isolated non-canceling concurrency group', () => {
+test('all checks runs serialize per PR while metadata-only edits do not cancel code', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
 
-  assert.equal(metadata.concurrency?.group, METADATA_CONCURRENCY_GROUP)
+  assert.equal(metadata.concurrency?.group, PULL_REQUEST_CONCURRENCY_GROUP)
   assert.equal(metadata.concurrency?.['cancel-in-progress'], CANCEL_METADATA_PULL_REQUEST)
-  assert.equal(checks.concurrency?.group, CHECKS_CONCURRENCY_GROUP)
+  assert.equal(checks.concurrency?.group, PULL_REQUEST_CONCURRENCY_GROUP)
   assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
 })
 
@@ -142,193 +221,160 @@ test('only a non-empty title/body subset is metadata-only', () => {
   }
 })
 
-test('the previous check runs predate the current run and ignore concurrent successors', () => {
-  const current = {
-    id: 30,
-    status: 'in_progress',
-    conclusion: null,
-    details_url: 'https://github.com/example/actions/runs/999/job/30',
-  }
-  const older = {
-    id: 10,
-    status: 'completed',
-    conclusion: 'success',
-    details_url: 'https://github.com/example/actions/runs/100/job/10',
-  }
-  const previous = {
-    id: 20,
-    status: 'completed',
-    conclusion: 'failure',
-    details_url: 'https://github.com/example/actions/runs/200/job/20',
-  }
-  const concurrentSuccessor = {
-    id: 40,
-    status: 'in_progress',
-    conclusion: null,
-    details_url: 'https://github.com/example/actions/runs/1000/job/40',
-  }
+test('attempt sequence orders by attempt start time and rejects equal starts', () => {
+  const current = workflowAttempt(300, 1, '2026-12-02T00:10:00Z')
+  const candidates = [
+    workflowAttempt(200, 1, '2026-12-02T00:06:00Z'),
+    workflowAttempt(100, 2, '2026-12-02T00:07:00Z', { conclusion: 'failure' }),
+    workflowAttempt(400, 1, '2026-12-02T00:12:00Z'),
+  ]
 
-  assert.deepEqual(earlierCheckRuns([older, current, previous, concurrentSuccessor], '999'), [previous, older])
+  assert.deepEqual(selectLatestPriorAttempt(current, candidates), {
+    state: 'selected',
+    attempt: candidates[1],
+  })
   assert.deepEqual(
-    earlierCheckRuns([older, current, concurrentSuccessor], '1000').map((checkRun) => checkRun.id),
-    [current.id, older.id],
+    selectLatestPriorAttempt(current, [...candidates, workflowAttempt(299, 1, '2026-12-02T00:10:00Z')]),
+    { state: 'ambiguous' },
   )
-  assert.deepEqual(earlierCheckRuns([current], '999'), [])
-  assert.deepEqual(earlierCheckRuns([concurrentSuccessor], '999'), [])
 })
 
-test('a metadata edit runs code only when no prior result exists', async () => {
-  const sha = 'a'.repeat(40)
-  const baseSha = 'b'.repeat(40)
-  const base = {
-    changes: JSON.stringify({ body: { from: 'old' } }),
-    checkName: 'test (Node 26)',
-    token: 'token',
-    repository: 'example/repository',
-    sha,
-    baseSha,
-    currentRunId: '999',
-    timeoutMs: 100,
-    requestTimeoutMs: 20,
-    pollMs: 1,
-  }
-
-  const noPrior = await routeCodeEvidence({
-    ...base,
-    fetchCheckRuns: async () => [],
+test('a metadata edit mirrors the latest prior attempt instead of the highest run ID', async () => {
+  const current = workflowRun(300, 1, '2026-12-02T00:10:00Z')
+  const laterAttempt = workflowRun(100, 2, '2026-12-02T00:07:00Z', {
+    conclusion: 'failure',
   })
-  assert.deepEqual(noPrior, { runCode: true, priorConclusion: '' })
+  const newerRun = workflowRun(200, 1, '2026-12-02T00:06:00Z')
+  const attempts = new Map([
+    ['300:1', current],
+    ['100:2', laterAttempt],
+    ['200:1', newerRun],
+  ])
+  const jobs = new Map([
+    ['100:2', [{ name: CHECK_NAME, status: 'completed', conclusion: 'failure', run_attempt: 2 }]],
+    ['200:1', [{ name: CHECK_NAME, status: 'completed', conclusion: 'success', run_attempt: 1 }]],
+  ])
 
-  const priorSuccess = await routeCodeEvidence({
-    ...base,
-    fetchCheckRuns: async () => [
-      {
-        id: 30,
-        status: 'in_progress',
-        conclusion: null,
-        details_url: 'https://github.com/example/actions/runs/999/job/30',
-      },
-      {
-        id: 10,
-        status: 'completed',
-        conclusion: 'success',
-        details_url: 'https://github.com/example/actions/runs/100/job/10',
-      },
-    ],
-    fetchRunEvidence: async () => ({ headSha: sha, baseSha }),
-  })
-  assert.deepEqual(priorSuccess, { runCode: false, priorConclusion: 'success' })
-
-  const priorFailure = await routeCodeEvidence({
-    ...base,
-    fetchCheckRuns: async () => [
-      {
-        id: 30,
-        status: 'in_progress',
-        conclusion: null,
-        details_url: 'https://github.com/example/actions/runs/999/job/30',
-      },
-      {
-        id: 10,
-        status: 'completed',
-        conclusion: 'failure',
-        details_url: 'https://github.com/example/actions/runs/100/job/10',
-      },
-    ],
-    fetchRunEvidence: async () => ({ headSha: sha, baseSha }),
-  })
-  assert.deepEqual(priorFailure, { runCode: false, priorConclusion: 'failure' })
-
-  const codeChange = await routeCodeEvidence({
-    ...base,
-    changes: JSON.stringify({ base: { from: 'old' } }),
-    fetchCheckRuns: async () => {
-      throw new Error('a non-metadata edit must not inspect prior checks')
-    },
-  })
-  assert.deepEqual(codeChange, { runCode: true, priorConclusion: '' })
+  assert.deepEqual(
+    await routeCodeEvidence(
+      evidenceOptions({ current, runs: () => [current, laterAttempt, newerRun], attempts, jobs }),
+    ),
+    { runCode: false, priorConclusion: 'failure' },
+  )
 })
 
-test('metadata-only work waits for a pending prior result', async () => {
-  const sha = 'a'.repeat(40)
-  const baseSha = 'b'.repeat(40)
+test('a rerun checks earlier attempts of the current run before older evidence', async () => {
+  const current = workflowRun(200, 2, '2026-12-02T00:10:00Z')
+  const failedFirstAttempt = workflowRun(200, 1, '2026-12-02T00:05:00Z', {
+    conclusion: 'failure',
+  })
+  const olderSuccess = workflowRun(100, 1, '2026-12-02T00:01:00Z')
+  const attempts = new Map([
+    ['200:2', current],
+    ['200:1', failedFirstAttempt],
+    ['100:1', olderSuccess],
+  ])
+  const jobs = new Map([
+    ['200:1', [{ name: CHECK_NAME, status: 'completed', conclusion: 'failure', run_attempt: 1 }]],
+    ['100:1', [{ name: CHECK_NAME, status: 'completed', conclusion: 'success', run_attempt: 1 }]],
+  ])
+
+  assert.deepEqual(
+    await routeCodeEvidence(evidenceOptions({ current, runs: () => [current, olderSuccess], attempts, jobs })),
+    { runCode: false, priorConclusion: 'failure' },
+  )
+})
+
+test('a later attempt on another run falls back to its attempt before the current start', async () => {
+  const current = workflowRun(300, 1, '2026-12-02T00:10:00Z')
+  const laterAttempt = workflowRun(200, 3, '2026-12-02T00:12:00Z')
+  const earlierAttempt = workflowRun(200, 2, '2026-12-02T00:07:00Z')
+  const attempts = new Map([
+    ['300:1', current],
+    ['200:3', laterAttempt],
+    ['200:2', earlierAttempt],
+  ])
+  const jobs = new Map([['200:2', [{ name: CHECK_NAME, status: 'completed', conclusion: 'success', run_attempt: 2 }]]])
+
+  assert.deepEqual(
+    await routeCodeEvidence(evidenceOptions({ current, runs: () => [current, laterAttempt], attempts, jobs })),
+    { runCode: false, priorConclusion: 'success' },
+  )
+})
+
+test('metadata-only work waits for its selected attempt and fails closed without its exact marker', async () => {
+  const current = workflowRun(300, 1, '2026-12-02T00:10:00Z')
+  const pending = workflowRun(100, 1, '2026-12-02T00:05:00Z', {
+    status: 'in_progress',
+    conclusion: null,
+  })
   let lookups = 0
-  const result = await routeCodeEvidence({
-    changes: JSON.stringify({ title: { from: 'old' } }),
-    checkName: 'test (Node 24.11.0)',
-    token: 'token',
-    repository: 'example/repository',
-    sha,
-    baseSha,
-    currentRunId: '999',
-    timeoutMs: 100,
-    requestTimeoutMs: 20,
-    pollMs: 1,
-    fetchCheckRuns: async () => {
-      lookups += 1
-      return [
-        {
-          id: 30,
-          status: 'in_progress',
-          conclusion: null,
-          details_url: 'https://github.com/example/actions/runs/999/job/30',
-        },
-        {
-          id: 10,
-          status: 'completed',
-          conclusion: 'success',
-          details_url: 'https://github.com/example/actions/runs/100/job/10',
-        },
-        {
-          id: 20,
-          status: lookups === 1 ? 'in_progress' : 'completed',
-          conclusion: lookups === 1 ? null : 'success',
-          details_url: 'https://github.com/example/actions/runs/200/job/20',
-        },
-      ]
-    },
-    fetchRunEvidence: async (runId) => ({
-      headSha: sha,
-      baseSha: runId === '200' ? baseSha : 'c'.repeat(40),
-    }),
-  })
+  const attempts = new Map([
+    ['300:1', current],
+    ['100:1', pending],
+  ])
+  const jobs = new Map([['100:1', [{ name: CHECK_NAME, status: 'completed', conclusion: 'success', run_attempt: 1 }]]])
 
+  const result = await routeCodeEvidence(
+    evidenceOptions({
+      current,
+      runs: () => {
+        lookups += 1
+        return [current, lookups === 1 ? pending : workflowRun(100, 1, '2026-12-02T00:05:00Z')]
+      },
+      attempts,
+      jobs,
+    }),
+  )
   assert.equal(lookups, 2)
   assert.deepEqual(result, { runCode: false, priorConclusion: 'success' })
+
+  const missingMarker = await routeCodeEvidence(
+    evidenceOptions({
+      current,
+      runs: () => [current, workflowRun(100, 1, '2026-12-02T00:05:00Z')],
+      attempts,
+      jobs: new Map([
+        [
+          '100:1',
+          [
+            {
+              name: `code-evidence ${'c'.repeat(40)} ${HEAD_SHA}`,
+              status: 'completed',
+              conclusion: 'success',
+              run_attempt: 1,
+            },
+          ],
+        ],
+      ]),
+    }),
+  )
+  assert.deepEqual(missingMarker, { runCode: true, priorConclusion: '' })
 })
 
-test('an earlier success from another base cannot satisfy a metadata edit', async () => {
-  const sha = 'a'.repeat(40)
-  const currentBase = 'b'.repeat(40)
-  const result = await routeCodeEvidence({
-    changes: JSON.stringify({ title: { from: 'old' } }),
-    checkName: 'media (Node 26)',
-    token: 'token',
-    repository: 'example/repository',
-    sha,
-    baseSha: currentBase,
-    currentRunId: '999',
-    timeoutMs: 100,
-    requestTimeoutMs: 20,
-    pollMs: 1,
-    fetchCheckRuns: async () => [
-      {
-        id: 30,
-        status: 'in_progress',
-        conclusion: null,
-        details_url: 'https://github.com/example/actions/runs/999/job/30',
-      },
-      {
-        id: 10,
-        status: 'completed',
-        conclusion: 'success',
-        details_url: 'https://github.com/example/actions/runs/100/job/10',
-      },
-    ],
-    fetchRunEvidence: async () => ({ headSha: sha, baseSha: 'c'.repeat(40) }),
+test('equal-start evidence and non-metadata edits take the full code path', async () => {
+  const current = workflowRun(300, 1, '2026-12-02T00:10:00Z')
+  const tied = workflowRun(299, 1, '2026-12-02T00:10:00Z')
+  const attempts = new Map([
+    ['300:1', current],
+    ['299:1', tied],
+  ])
+
+  assert.deepEqual(await routeCodeEvidence(evidenceOptions({ current, runs: () => [current, tied], attempts })), {
+    runCode: true,
+    priorConclusion: '',
   })
 
-  assert.deepEqual(result, { runCode: true, priorConclusion: '' })
+  assert.deepEqual(
+    await routeCodeEvidence({
+      ...evidenceOptions({ current, runs: () => [current], attempts }),
+      changes: JSON.stringify({ base: { from: 'old' } }),
+      fetchAttempt: async () => {
+        throw new Error('a non-metadata edit must not inspect workflow attempts')
+      },
+    }),
+    { runCode: true, priorConclusion: '' },
+  )
 })
 
 test('a stalled GitHub response fails within its named request budget', async (t) => {
@@ -349,6 +395,86 @@ test('a stalled GitHub response fails within its named request budget', async (t
   )
 })
 
+test('the code-evidence marker mirrors all required jobs and fails closed', async () => {
+  const successfulJobs: WorkflowJobEvidence[] = [
+    { name: 'test (Node 24.11.0)', status: 'completed', conclusion: 'success' },
+    { name: 'test (Node 26)', status: 'completed', conclusion: 'success' },
+    { name: 'media (Node 26)', status: 'completed', conclusion: 'success' },
+  ]
+  assert.equal(summarizeCodeEvidence(successfulJobs), 'success')
+  assert.equal(summarizeCodeEvidence(successfulJobs.slice(0, -1)), 'pending')
+  assert.equal(
+    summarizeCodeEvidence(successfulJobs.map((job, index) => (index === 1 ? { ...job, conclusion: 'failure' } : job))),
+    'failure',
+  )
+  assert.equal(
+    summarizeCodeEvidence(successfulJobs.map((job, index) => (index === 2 ? { ...job, status: 'in_progress' } : job))),
+    'pending',
+  )
+  assert.equal(summarizeCodeEvidence([...successfulJobs, successfulJobs[0]!]), 'failure')
+
+  let lookups = 0
+  let observedAttempt = ''
+  const conclusion = await waitForCodeEvidence({
+    token: 'token',
+    repository: 'example/repository',
+    runId: '999',
+    runAttempt: '2',
+    timeoutMs: 100,
+    requestTimeoutMs: 20,
+    pollMs: 1,
+    fetchJobs: async (_token, _repository, _runId, runAttempt) => {
+      observedAttempt = runAttempt
+      lookups += 1
+      return lookups === 1 ? successfulJobs.slice(0, -1) : successfulJobs
+    },
+  })
+  assert.equal(lookups, 2)
+  assert.equal(observedAttempt, '2')
+  assert.equal(conclusion, 'success')
+
+  await assert.rejects(
+    waitForCodeEvidence({
+      token: 'token',
+      repository: 'example/repository',
+      runId: '999',
+      runAttempt: '2',
+      timeoutMs: 0,
+      requestTimeoutMs: 20,
+      pollMs: 1,
+      fetchJobs: async () => successfulJobs.slice(0, -1),
+      now: () => 0,
+    }),
+    /timed out waiting for code-evidence jobs in run 999 attempt 2/,
+  )
+})
+
+test('the pending marker check binds evidence to the PR base and head', () => {
+  const checks = readWorkflow('checks.yml')
+  const job = readJob(checks, 'code-evidence')
+
+  assert.equal(
+    job.name,
+    'code-evidence ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}',
+  )
+  assert.equal(job.if, "github.event_name == 'pull_request'")
+  assert.equal(job['timeout-minutes'], 15)
+  const steps = job.steps ?? []
+  assert.ok(
+    steps.some(
+      (step) =>
+        step.uses?.startsWith('actions/checkout@') === true &&
+        step.with?.['fetch-depth'] === 1 &&
+        step.with?.submodules === false,
+    ),
+  )
+  assert.ok(steps.some((step) => step.with?.runtime === 'node@26'))
+  const preserve = readStep(job, 'preserve the current code result')
+  assert.equal(preserve.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+  assert.equal(preserve.env?.CODE_EVIDENCE_MARKER_TIMEOUT_MS, '840000')
+  assert.equal(preserve.run, 'node scripts/publish-code-evidence.ts')
+})
+
 test('every required job guards and mirrors the previous result before skipping code', () => {
   const checks = readWorkflow('checks.yml')
   const jobs = [
@@ -361,12 +487,13 @@ test('every required job guards and mirrors the previous result before skipping 
     assert.equal(job.name, requiredName)
     assert.equal(job['timeout-minutes'], timeout)
     const route = readStep(job, 'route code evidence')
-    assert.equal(route.env?.CHECK_NAME, requiredName)
+    assert.equal(
+      route.env?.CHECK_NAME,
+      'code-evidence ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}',
+    )
     assert.equal(route.env?.PR_EDIT_CHANGES, '${{ toJSON(github.event.changes) }}')
     assert.equal(route.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
     assert.equal(route.env?.EVIDENCE_SHA, '${{ github.event.pull_request.head.sha || github.sha }}')
-    assert.equal(route.env?.EVIDENCE_BASE_SHA, "${{ github.event.pull_request.base.sha || '' }}")
-    assert.equal(route.env?.CODE_EVIDENCE_REQUEST_TIMEOUT_MS, '20000')
     assert.equal(route.run, 'node scripts/route-code-evidence.ts')
 
     const preserve = readStep(job, 'preserve the previous code result')
@@ -381,12 +508,20 @@ test('every required job guards and mirrors the previous result before skipping 
 
   const checksYaml = readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')
   const routerSource = readFileSync(join(REPO_ROOT, 'scripts/route-code-evidence.ts'), 'utf8')
+  const markerSource = readFileSync(join(REPO_ROOT, 'scripts/publish-code-evidence.ts'), 'utf8')
   assert.match(checksYaml, /types:\s*\[opened, synchronize, reopened, edited\]/)
   assert.match(checksYaml, /route-code-evidence\.ts/)
+  assert.match(checksYaml, /publish-code-evidence\.ts/)
   assert.doesNotMatch(checksYaml, /metadata-edit test|metadata-edit media/)
   assert.match(routerSource, /requiredEnvironment\('EVIDENCE_SHA'\)/)
-  assert.match(routerSource, /fetchRunEvidence/)
+  assert.match(routerSource, /requiredEnvironment\('GITHUB_RUN_ATTEMPT'\)/)
+  assert.match(routerSource, /\/attempts\/\$\{attempt\}\/jobs/)
   assert.doesNotMatch(routerSource, /requiredEnvironment\('GITHUB_SHA'\)/)
+  assert.match(markerSource, /summarizeCodeEvidence/)
+  assert.match(markerSource, /requiredEnvironment\('GITHUB_RUN_ATTEMPT'\)/)
+  assert.match(markerSource, /\/attempts\/\$\{runAttempt\}\/jobs/)
+  assert.doesNotMatch(markerSource, /\/runs\/\$\{runId\}\/jobs\?/)
+  assert.match(markerSource, /timed out waiting for code-evidence jobs/)
   assert.deepEqual(
     [readJob(checks, 'test-node-24').name, readJob(checks, 'test-node-26').name, readJob(checks, 'media').name],
     REQUIRED_JOB_NAMES,
@@ -508,13 +643,15 @@ test('the media job pins its runner, preflights both binaries and runs after the
   )
 })
 
-test('the required code contexts are emitted by jobs with no late aggregate dependency', () => {
+test('the required code contexts stay direct while the marker observes them independently', () => {
   const checks = readWorkflow('checks.yml')
+  const marker = readJob(checks, 'code-evidence')
   const testNode24 = readJob(checks, 'test-node-24')
   const testNode26 = readJob(checks, 'test-node-26')
   const mediaJob = readJob(checks, 'media')
 
-  assert.deepEqual(Object.keys(checks.jobs ?? {}), ['test-node-24', 'test-node-26', 'media'])
+  assert.deepEqual(Object.keys(checks.jobs ?? {}), ['code-evidence', 'test-node-24', 'test-node-26', 'media'])
+  assert.equal(marker.needs, undefined)
   assert.equal(testNode24.needs, undefined)
   assert.equal(testNode26.needs, undefined)
   assert.equal(mediaJob.needs, undefined)

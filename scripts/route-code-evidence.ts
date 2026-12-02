@@ -1,40 +1,77 @@
 import { appendFileSync } from 'node:fs'
-import { setTimeout as delay } from 'node:timers/promises'
 import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
-interface CheckRun {
-  id: number
+export interface WorkflowJobEvidence {
+  name: string
   status: string
   conclusion: string | null
-  details_url: string
+  run_attempt?: number
 }
 
-interface CheckRunsPage {
-  total_count: number
-  check_runs: CheckRun[]
+interface JobsPage {
+  jobs: WorkflowJobEvidence[]
 }
 
-interface RunEvidence {
-  headSha: string
-  baseSha: string | undefined
-}
-
-interface WorkflowRun {
+export interface WorkflowRun {
+  id: number
+  run_attempt: number
+  status: string
+  conclusion: string | null
   head_sha: string
-  pull_requests?: Array<{
-    base: {
-      sha: string
-    }
-  }>
+  event: string
+  run_started_at: string
+  previous_attempt_url: string | null
 }
+
+interface WorkflowRunsPage {
+  workflow_runs: WorkflowRun[]
+}
+
+export interface WorkflowAttempt {
+  runId: number
+  attempt: number
+  status: string
+  conclusion: string | null
+  startedAt: number
+}
+
+export type PriorAttemptSelection =
+  | { state: 'none' }
+  | { state: 'ambiguous' }
+  | { state: 'selected'; attempt: WorkflowAttempt }
 
 interface RouteResult {
   runCode: boolean
   priorConclusion: string
 }
 
+type FetchAttempt = (
+  token: string,
+  repository: string,
+  runId: string,
+  attempt: string,
+  requestTimeoutMs: number,
+) => Promise<WorkflowRun>
+
+type FetchWorkflowRuns = (
+  token: string,
+  repository: string,
+  sha: string,
+  requestTimeoutMs: number,
+) => Promise<WorkflowRun[]>
+
+type FetchAttemptJobs = (
+  token: string,
+  repository: string,
+  runId: string,
+  attempt: string,
+  requestTimeoutMs: number,
+) => Promise<WorkflowJobEvidence[]>
+
 const metadataChangeKeys = new Set(['title', 'body'])
+const activeStatuses = new Set(['queued', 'in_progress', 'pending', 'requested', 'waiting'])
 
 export function isMetadataOnlyChanges(rawChanges: string | undefined): boolean {
   if (rawChanges === undefined || rawChanges.trim() === '') return false
@@ -50,16 +87,6 @@ export function isMetadataOnlyChanges(rawChanges: string | undefined): boolean {
 
   const keys = Object.keys(changes)
   return keys.length > 0 && keys.every((key) => metadataChangeKeys.has(key))
-}
-
-export function earlierCheckRuns(checkRuns: CheckRun[], currentRunId: string): CheckRun[] {
-  const currentRunMarker = `/actions/runs/${currentRunId}/`
-  const currentCheckRun = checkRuns
-    .filter((checkRun) => checkRun.details_url.includes(currentRunMarker))
-    .sort((left, right) => right.id - left.id)[0]
-  if (currentCheckRun === undefined) return []
-
-  return checkRuns.filter((checkRun) => checkRun.id < currentCheckRun.id).sort((left, right) => right.id - left.id)
 }
 
 function nextLink(linkHeader: string | null): string | undefined {
@@ -97,40 +124,204 @@ export async function fetchGitHubJson<T>(
   }
 }
 
-async function fetchCheckRuns(checkName: string, token: string, repository: string, sha: string, timeoutMs: number) {
-  const checkRuns: CheckRun[] = []
+async function fetchAttempt(
+  token: string,
+  repository: string,
+  runId: string,
+  attempt: string,
+  timeoutMs: number,
+): Promise<WorkflowRun> {
+  const { data } = await fetchGitHubJson<WorkflowRun>(
+    `https://api.github.com/repos/${repository}/actions/runs/${runId}/attempts/${attempt}`,
+    token,
+    timeoutMs,
+  )
+  return data
+}
+
+async function fetchWorkflowRuns(
+  token: string,
+  repository: string,
+  sha: string,
+  timeoutMs: number,
+): Promise<WorkflowRun[]> {
+  const runs: WorkflowRun[] = []
   let url: string | undefined =
-    `https://api.github.com/repos/${repository}/commits/${sha}/check-runs?${new URLSearchParams({
-      check_name: checkName,
-      filter: 'all',
+    `https://api.github.com/repos/${repository}/actions/workflows/checks.yml/runs?${new URLSearchParams({
+      head_sha: sha,
       per_page: '100',
     }).toString()}`
 
   while (url !== undefined) {
-    const { data: page, link } = await fetchGitHubJson<CheckRunsPage>(url, token, timeoutMs)
-    checkRuns.push(...page.check_runs)
+    const { data: page, link } = await fetchGitHubJson<WorkflowRunsPage>(url, token, timeoutMs)
+    runs.push(...page.workflow_runs)
     url = nextLink(link)
   }
 
-  return checkRuns
+  return runs
 }
 
-function actionRunId(detailsUrl: string): string | undefined {
-  return /\/actions\/runs\/(\d+)(?:\/|$)/.exec(detailsUrl)?.[1]
-}
-
-async function fetchRunEvidence(
-  runId: string,
+async function fetchAttemptJobs(
   token: string,
   repository: string,
+  runId: string,
+  attempt: string,
   timeoutMs: number,
-): Promise<RunEvidence> {
-  const { data: run } = await fetchGitHubJson<WorkflowRun>(
-    `https://api.github.com/repos/${repository}/actions/runs/${runId}`,
-    token,
-    timeoutMs,
+): Promise<WorkflowJobEvidence[]> {
+  const jobs: WorkflowJobEvidence[] = []
+  let url: string | undefined =
+    `https://api.github.com/repos/${repository}/actions/runs/${runId}/attempts/${attempt}/jobs?${new URLSearchParams({
+      filter: 'latest',
+      per_page: '100',
+    }).toString()}`
+
+  while (url !== undefined) {
+    const { data: page, link } = await fetchGitHubJson<JobsPage>(url, token, timeoutMs)
+    jobs.push(...page.jobs)
+    url = nextLink(link)
+  }
+
+  return jobs
+}
+
+function workflowAttempt(run: WorkflowRun): WorkflowAttempt {
+  const startedAt = Date.parse(run.run_started_at)
+  if (!Number.isFinite(startedAt)) {
+    throw new Error(`workflow run ${run.id} has an invalid run_started_at`)
+  }
+  return {
+    runId: run.id,
+    attempt: run.run_attempt,
+    status: run.status,
+    conclusion: run.conclusion,
+    startedAt,
+  }
+}
+
+export function selectLatestPriorAttempt(
+  current: WorkflowAttempt,
+  candidates: WorkflowAttempt[],
+): PriorAttemptSelection {
+  if (candidates.some((candidate) => candidate.startedAt === current.startedAt)) {
+    return { state: 'ambiguous' }
+  }
+
+  const prior = candidates.filter((candidate) => candidate.startedAt < current.startedAt)
+  if (prior.length === 0) return { state: 'none' }
+
+  prior.sort(
+    (left, right) =>
+      right.startedAt - left.startedAt || (left.runId === right.runId ? right.attempt - left.attempt : 0),
   )
-  return { headSha: run.head_sha, baseSha: run.pull_requests?.[0]?.base.sha }
+  const latest = prior[0]
+  assertOk(latest)
+
+  const tied = prior.find(
+    (candidate) =>
+      candidate.startedAt === latest.startedAt &&
+      !(candidate.runId === latest.runId && candidate.attempt === latest.attempt),
+  )
+  if (tied !== undefined && tied.runId !== latest.runId) return { state: 'ambiguous' }
+  return { state: 'selected', attempt: latest }
+}
+
+function assertOk<T>(value: T | undefined): asserts value is T {
+  if (value === undefined) throw new Error('expected a workflow attempt')
+}
+
+function previousAttemptIdentity(url: string | null): { runId: string; attempt: string } | undefined {
+  const match = /\/actions\/runs\/(\d+)\/attempts\/(\d+)(?:[/?]|$)/.exec(url ?? '')
+  if (match?.[1] === undefined || match[2] === undefined) return undefined
+  return { runId: match[1], attempt: match[2] }
+}
+
+async function priorAttempts(
+  current: WorkflowRun,
+  runs: WorkflowRun[],
+  lookupAttempt: FetchAttempt,
+  lookupRuns: FetchWorkflowRuns,
+  options: {
+    token: string
+    repository: string
+    sha: string
+    requestTimeoutMs: number
+  },
+): Promise<WorkflowAttempt[]> {
+  const currentAttempt = workflowAttempt(current)
+  const candidates: WorkflowAttempt[] = []
+  const visited = new Set<string>()
+
+  async function addEarlierAttempts(run: WorkflowRun): Promise<void> {
+    let previous = previousAttemptIdentity(run.previous_attempt_url)
+    while (previous !== undefined) {
+      const key = `${previous.runId}:${previous.attempt}`
+      if (visited.has(key)) throw new Error(`workflow attempt cycle at ${key}`)
+      visited.add(key)
+      const fetched = await lookupAttempt(
+        options.token,
+        options.repository,
+        previous.runId,
+        previous.attempt,
+        options.requestTimeoutMs,
+      )
+      candidates.push(workflowAttempt(fetched))
+      previous = previousAttemptIdentity(fetched.previous_attempt_url)
+    }
+  }
+
+  await addEarlierAttempts(current)
+
+  const allRuns =
+    runs.length === 0
+      ? await lookupRuns(options.token, options.repository, options.sha, options.requestTimeoutMs)
+      : runs
+  for (const listedRun of allRuns) {
+    if (listedRun.id === current.id) continue
+    if (listedRun.head_sha !== options.sha || listedRun.event !== 'pull_request') continue
+
+    let candidate: WorkflowRun | undefined = listedRun
+    while (candidate !== undefined) {
+      const attempt = workflowAttempt(candidate)
+      if (attempt.startedAt <= currentAttempt.startedAt) {
+        candidates.push(attempt)
+        break
+      }
+
+      const previous = previousAttemptIdentity(candidate.previous_attempt_url)
+      if (previous === undefined) break
+      const key = `${previous.runId}:${previous.attempt}`
+      if (visited.has(key)) throw new Error(`workflow attempt cycle at ${key}`)
+      visited.add(key)
+      candidate = await lookupAttempt(
+        options.token,
+        options.repository,
+        previous.runId,
+        previous.attempt,
+        options.requestTimeoutMs,
+      )
+    }
+  }
+
+  return candidates
+}
+
+function markerConclusion(
+  jobs: WorkflowJobEvidence[],
+  runId: string,
+  attempt: string,
+  checkName: string,
+): 'missing' | 'pending' | 'success' | 'failure' | 'invalid' {
+  const markers = jobs.filter(
+    (job) => job.name === checkName && (job.run_attempt === undefined || job.run_attempt === Number(attempt)),
+  )
+  if (markers.length === 0) return 'missing'
+  if (markers.length !== 1) return 'invalid'
+
+  const marker = markers[0]
+  assertOk(marker)
+  if (marker.status === 'completed') return marker.conclusion === 'success' ? 'success' : 'failure'
+  if (activeStatuses.has(marker.status)) return 'pending'
+  throw new Error(`unexpected code-evidence status ${marker.status} in run ${runId} attempt ${attempt}`)
 }
 
 export async function routeCodeEvidence(options: {
@@ -139,80 +330,61 @@ export async function routeCodeEvidence(options: {
   token: string
   repository: string
   sha: string
-  baseSha: string
   currentRunId: string
+  currentRunAttempt: string
   timeoutMs: number
   requestTimeoutMs: number
   pollMs: number
-  fetchCheckRuns?: (
-    checkName: string,
-    token: string,
-    repository: string,
-    sha: string,
-    requestTimeoutMs: number,
-  ) => Promise<CheckRun[]>
-  fetchRunEvidence?: (
-    runId: string,
-    token: string,
-    repository: string,
-    requestTimeoutMs: number,
-  ) => Promise<RunEvidence>
+  fetchAttempt?: FetchAttempt
+  fetchWorkflowRuns?: FetchWorkflowRuns
+  fetchAttemptJobs?: FetchAttemptJobs
   now?: () => number
 }): Promise<RouteResult> {
   if (!isMetadataOnlyChanges(options.changes)) return { runCode: true, priorConclusion: '' }
 
-  const lookup = options.fetchCheckRuns ?? fetchCheckRuns
-  const lookupRun = options.fetchRunEvidence ?? fetchRunEvidence
+  const lookupAttempt = options.fetchAttempt ?? fetchAttempt
+  const lookupRuns = options.fetchWorkflowRuns ?? fetchWorkflowRuns
+  const lookupJobs = options.fetchAttemptJobs ?? fetchAttemptJobs
   const now = options.now ?? Date.now
   const deadline = now() + options.timeoutMs
-  const runEvidence = new Map<number, RunEvidence | undefined>()
+  const current = await lookupAttempt(
+    options.token,
+    options.repository,
+    options.currentRunId,
+    options.currentRunAttempt,
+    options.requestTimeoutMs,
+  )
+  if (current.head_sha !== options.sha || current.event !== 'pull_request') {
+    throw new Error(`run ${options.currentRunId} does not identify the pull-request head ${options.sha}`)
+  }
 
   while (true) {
-    const checkRuns = await lookup(
-      options.checkName,
-      options.token,
-      options.repository,
-      options.sha,
-      options.requestTimeoutMs,
-    )
-    let previous: CheckRun | undefined
+    const runs = await lookupRuns(options.token, options.repository, options.sha, options.requestTimeoutMs)
+    const candidates = await priorAttempts(current, runs, lookupAttempt, lookupRuns, options)
+    const selection = selectLatestPriorAttempt(workflowAttempt(current), candidates)
+    if (selection.state !== 'selected') return { runCode: true, priorConclusion: '' }
 
-    for (const candidate of earlierCheckRuns(checkRuns, options.currentRunId)) {
-      let evidence = runEvidence.get(candidate.id)
-      if (evidence === undefined && !runEvidence.has(candidate.id)) {
-        const runId = actionRunId(candidate.details_url)
-        if (runId === undefined) {
-          runEvidence.set(candidate.id, undefined)
-          continue
-        }
-        try {
-          evidence = await lookupRun(runId, options.token, options.repository, options.requestTimeoutMs)
-        } catch (error) {
-          console.error(
-            `cannot verify the base of earlier ${options.checkName} run ${runId}:`,
-            error instanceof Error ? error.message : error,
-          )
-          return { runCode: true, priorConclusion: '' }
-        }
-        runEvidence.set(candidate.id, evidence)
+    const previous = selection.attempt
+    const runId = String(previous.runId)
+    const attempt = String(previous.attempt)
+    if (previous.status !== 'completed') {
+      if (now() >= deadline) {
+        throw new Error(`timed out waiting for prior checks run ${runId} attempt ${attempt}`)
       }
-      if (evidence?.headSha === options.sha && evidence.baseSha === options.baseSha) {
-        previous = candidate
-        break
-      }
+      await delay(options.pollMs)
+      continue
     }
 
-    if (previous === undefined) return { runCode: true, priorConclusion: '' }
-
-    if (previous.status === 'completed') {
-      return { runCode: false, priorConclusion: previous.conclusion ?? '' }
+    const jobs = await lookupJobs(options.token, options.repository, runId, attempt, options.requestTimeoutMs)
+    const conclusion = markerConclusion(jobs, runId, attempt, options.checkName)
+    if (conclusion === 'success' || conclusion === 'failure') {
+      return { runCode: false, priorConclusion: conclusion }
     }
-
-    if (!['queued', 'in_progress', 'pending', 'requested', 'waiting'].includes(previous.status)) {
-      throw new Error(`unexpected check status ${previous.status}`)
+    if (conclusion === 'missing' || conclusion === 'invalid') {
+      return { runCode: true, priorConclusion: '' }
     }
     if (now() >= deadline) {
-      throw new Error(`timed out waiting for previous ${options.checkName} evidence`)
+      throw new Error(`timed out waiting for prior ${options.checkName} evidence`)
     }
     await delay(options.pollMs)
   }
@@ -233,8 +405,8 @@ async function main() {
     repository: requiredEnvironment('GITHUB_REPOSITORY'),
     // Pull-request workflows run on a temporary merge commit, but their checks attach to the PR head.
     sha: requiredEnvironment('EVIDENCE_SHA'),
-    baseSha: process.env.EVIDENCE_BASE_SHA ?? '',
     currentRunId: requiredEnvironment('GITHUB_RUN_ID'),
+    currentRunAttempt: requiredEnvironment('GITHUB_RUN_ATTEMPT'),
     timeoutMs: Number(process.env.CODE_EVIDENCE_GUARD_TIMEOUT_MS ?? 660_000),
     requestTimeoutMs: Number(process.env.CODE_EVIDENCE_REQUEST_TIMEOUT_MS ?? 20_000),
     pollMs: Number(process.env.CODE_EVIDENCE_GUARD_POLL_MS ?? 5_000),

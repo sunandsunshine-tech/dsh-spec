@@ -13,14 +13,40 @@ on:
 
 permissions:
   contents: read
-  checks: read
   actions: read
 
+env:
+  CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) && format('metadata-edit-{0}-{1}', github.event.pull_request.number, github.run_id) || format('pr-{0}', github.event.pull_request.number)) || format('main-{0}', github.sha) }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null)) }}
 
 jobs:
+  code-evidence:
+    name: code-evidence ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          version: 12.21.0
+          runtime: node@26
+          cache: true
+          require-lockfile: true
+
+      - name: preserve the current code result
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CODE_EVIDENCE_MARKER_TIMEOUT_MS: '840000'
+        run: node scripts/publish-code-evidence.ts
+
   test-node-24:
     name: test (Node 24.11.0)
     runs-on: ubuntu-latest
@@ -45,10 +71,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
-          CHECK_NAME: test (Node 24.11.0)
+          CHECK_NAME: code-evidence ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          EVIDENCE_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
-          CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
         run: node scripts/route-code-evidence.ts
 
       - name: preserve the previous code result
@@ -87,10 +111,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
-          CHECK_NAME: test (Node 26)
+          CHECK_NAME: code-evidence ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          EVIDENCE_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
-          CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
         run: node scripts/route-code-evidence.ts
 
       - name: preserve the previous code result
@@ -145,10 +167,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_EDIT_CHANGES: ${{ toJSON(github.event.changes) }}
-          CHECK_NAME: media (Node 26)
+          CHECK_NAME: code-evidence ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
           EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          EVIDENCE_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
-          CODE_EVIDENCE_REQUEST_TIMEOUT_MS: '20000'
           CODE_EVIDENCE_GUARD_TIMEOUT_MS: '300000'
         run: node scripts/route-code-evidence.ts
 
