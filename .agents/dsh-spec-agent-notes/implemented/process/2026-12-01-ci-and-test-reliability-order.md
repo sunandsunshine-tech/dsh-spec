@@ -16,16 +16,18 @@ The repository preserves both supported Node lines while separating metadata fai
 
 ### Metadata and required contexts
 
-The final Stage 2 ruleset requires `metadata`, both Node test-job contexts and the media-job context directly. The earlier Stage 1 ruleset required `checks` and `metadata`; Stage 2 replaced the late aggregate with direct required jobs. `metadata.yml` runs for pull requests on `opened`, `synchronize`, `reopened` and `edited`, and for pushes to `main`. One `metadata` job validates the DCO roster once and runs one mode-specific DCO check:
+The final Stage 2 ruleset requires `metadata`, both Node test-job contexts and the media-job context directly, and requires a pull-request branch to be up to date with `main`. The earlier Stage 1 ruleset required `checks` and `metadata`; Stage 2 replaced the late aggregate with direct required jobs. `metadata.yml` runs for pull requests on `opened`, `synchronize`, `reopened` and `edited`, and for pushes to `main`. One `metadata` job validates the DCO roster once and runs one mode-specific DCO check:
 
 - a pull request is checked at its exact head against the exact base branch and current title;
 - a `main` push is checked as the landed squash commit in `squash-commit` mode.
 
 The job has a five-minute timeout. Pull-request runs use a per-PR concurrency group and cancel a superseded run for the same PR; each `main` SHA has its own non-cancelable group.
 
-`checks.yml` continues to listen to `edited` because GitHub reports a base-branch retarget as `edited`, not `synchronize`. Code-bearing PR runs share one per-PR cancellation group. A first-attempt title/body-only edit uses a separate `pr-<number>-metadata` group with `cancel-in-progress: false`; it cannot replace a pending code run, which GitHub would otherwise do even when cancellation is disabled. The metadata run renames `test-node-24`, `test-node-26` and `media` to non-required `metadata-edit ...` check names and skips their code steps. The jobs themselves still run one validation step so GitHub evaluates the conditional names. The tree and exact head are unchanged, so the earlier required check runs remain authoritative. The workflow creates no substitute required result and performs no Actions API lookup.
+`checks.yml` owns `opened`, `synchronize`, `reopened` and `push: [main]`. Every run publishes the exact required names and executes its steps. All of its pull-request runs use the `pr-<number>-code` cancellation group; every `main` SHA has an independent, non-cancelable run. `edited` is absent, so a title/body-only edit creates no newer code suite and cannot hide an earlier failure.
 
-Every other run publishes the required names directly. That includes opened, synchronized and reopened events, base/head/repository changes, an edit payload outside the title/body-only condition, and every run attempt after the first. The three fixed jobs have no aggregate dependency, so a base retarget publishes fresh pending code results immediately. A code-bearing PR event cancels superseded work; every `main` SHA has an independent, non-cancelable run.
+The up-to-date requirement closes the base-change path without an `edited` hook. When `main` advances, an older PR head is blocked until its branch is updated; that update produces `synchronize` on the new head and runs the fixed code jobs. If the branch is already based on the current main commit, there is no stale base evidence to refresh. This avoids both an alternate-name suite inside `checks` and a second workflow that could later replace its own required retarget result.
+
+A live final-head smoke established the failure mode. Normal run `46898854590` was green; a body-only edit then ran alternate `metadata-edit ...` jobs in the same `checks` workflow, producing a newer suite that the merge API rejected with `3 of 4 required status checks are expected`. A separate edited workflow fixed the normal case but still allowed a later title edit to replace that workflow's own required base-retarget suite, so the final design removes the edited code route entirely. The workflows use no skipped required results, alternate code names, retries as a gate or Actions API lookup.
 
 ### Code and media execution
 
@@ -70,7 +72,7 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 **Keep one workflow and one `checks` context.** It avoids a ruleset change, but metadata edits still rerun the full matrix, and skipped or successful metadata runs on the same head can mask an earlier code result.
 
-**Use path filters to isolate metadata edits.** A pull request still has the same changed files after a title edit, so a path filter cannot distinguish that edit from a code event. Suppressing a workflow that has never produced the required contexts also leaves required checks pending. A separate metadata workflow plus the title/body job condition isolates the work without relying on paths.
+**Use path filters to isolate metadata edits.** A pull request still has the same changed files after a title edit, so a path filter cannot distinguish that edit from a code event. Suppressing a workflow that has never produced the required contexts also leaves required checks pending.
 
 **Keep one fixed concurrency group for `main`.** This saves peak runner use but silently discards validation of a landed commit when a later push arrives. The adopted design accepts higher transient concurrency so every landed SHA retains its own evidence.
 
@@ -78,11 +80,17 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 **Require a late aggregate job.** A job with dependencies is not created until those dependencies finish. On a base retarget, the unchanged head SHA can therefore retain the aggregate's old successful result while the new code jobs are still running. Direct job contexts publish the current state immediately.
 
-**Keep the required names on jobs that skip a title/body edit.** GitHub reports a skipped job as successful. That would turn an earlier required failure into success. A non-required `metadata-edit ...` name leaves the earlier exact-head result untouched.
+**Keep the required names on jobs that skip a title/body edit.** GitHub reports a skipped job as successful. That would turn an earlier required failure into success.
 
-**Mirror the earlier conclusion through the Actions API.** A router can poll workflow attempts, copy the matching required-job result into the new suite and then skip code. The exact-check-run history for commit `c973e586` demonstrates that non-required skip names leave the earlier required suite authoritative without that work; `run 46789444973` published only `metadata-edit ...` jobs after required suite `126537509085`, and the pull request stayed mergeable. The API router adds bounded polling, run and attempt traversal, process-level skip gates and a second conclusion owner without changing what the title edit validates.
+**Publish non-required names from the same `checks` workflow.** The final-head smoke run `46898854590` was green, but body-only edit run `46899815830` created a newer `checks` suite and the merge API reported three of four required contexts expected. Earlier check runs from that workflow are not current after a newer edited run.
 
-**Delete `edited` from `checks.yml` and route retargets elsewhere.** GitHub reports a base retarget as `edited`; a separate workflow would need another dispatch or would publish caller-qualified names while the ruleset still requires the three direct contexts. One workflow can distinguish the title/body subset at job level and let every other edit run code.
+**Move edited routing to a second code workflow.** That prevents the normal `checks` suite from being replaced, but a base-retarget run and a later title edit still share the second workflow. Its later `metadata-edit ...` suite can then replace its own required retarget names. Splitting again would add workflow/event state without a stable ownership boundary.
+
+**Mirror the earlier conclusion through the Actions API.** A router could poll attempts and copy an earlier result into the new suite, but it adds bounded polling, run and attempt traversal, process-level gates and a second conclusion owner. The direct jobs already provide current evidence, so the router was removed.
+
+**Keep `edited` inside `checks.yml` and gate its code steps.** GitHub reports a base retarget as `edited`, so one workflow can see both cases. A title/body-only run still creates a newer suite from the same workflow, however, hiding the earlier required names. The adopted workflow has no `edited` trigger and relies on the up-to-date rule for base advances.
+
+**Run the complete code matrix on every title/body edit.** It keeps names current but violates Issue #230's requirement that ordinary title and body edits not rerun the whole matrix. It also turns metadata-only work into minutes of runner time.
 
 **Raise the 250 ms browser interval.** Extra time does not identify the phase being tested and remains load-sensitive. Separating readiness and capture establishes the awaited state.
 
@@ -104,7 +112,7 @@ Existing commands, cache locations, supported Node lines and media entry points 
 
 ## Verification
 
-The workflow contract test parses the checked-in workflows and covers separate triggers and least-privilege permissions, first-attempt title/body skip names, direct required contexts on code events, separate code and metadata concurrency groups, non-cancelable per-SHA `main` runs, the two Node lines, Node 26-only version-independent gates, the media job and timeout budgets. The earlier exact-head smoke `run 46789444973` proved that a title edit publishes only skipped `metadata-edit ...` jobs while required suite `126537509085` remains the code evidence. The final workflow adds the explicit first-attempt condition, a separate metadata group and removes the later API router, so its exact candidate still needs remote confirmation.
+The workflow contract test parses the checked-in workflows and covers separate triggers and least-privilege permissions, the absence of `edited` from `checks`, fixed required contexts, job-and-step failure gates, cancellation, non-cancelable per-SHA `main` runs, the two Node lines, Node 26-only version-independent gates, the media job and timeout budgets. Normal check run `46898854590` passed the four required jobs on final head `c8c9ee08`. Body-only edit run `46899815830` exposed the same-workflow hidden-suite failure and the REST merge error `3 of 4 required status checks are expected`; the final no-`edited` workflow and up-to-date ruleset require remote confirmation on the new exact candidate.
 
 The test topology is pinned by `tests/test-entry.test.ts`. Fixture isolation, browser phase boundaries, command identities, direct and supervised process-group quiescence, leaf input and timeout behavior, the default script helper's descendant ownership, fixture hook/filter cleanup through the default Git method, forge overlap and retained browser evidence have focused tests named in `tests/AGENTS.md`.
 
@@ -118,4 +126,4 @@ The 30-second test timeout and four workers are calibrated from observed success
 
 The forge recovery loop remains cooperative with other recover processes; unrelated filesystem failures are not retried, and arbitrary external mutation remains outside its guarantee. Moving ffmpeg to a separate job overlaps installation with tests but adds a second runner and makes the ruleset require that job directly.
 
-Title and body edits avoid checkout, toolchain setup and the functional suites. Their three skipped jobs publish non-required names, so they add about a few seconds of workflow overhead and do not replace an earlier required result. Every code-bearing event and later attempt runs the complete code path. The two Node test-job names and the media job name are part of the ruleset contract, so changing any of them requires an atomic ruleset migration.
+Title/body-only edits avoid checkout, toolchain setup and the functional suites because `checks` does not run on `edited`. The up-to-date requirement can force a branch update when main advances, and that update reruns the code jobs on a new head. The green remote jobs on `c8c9ee08` took about 1m35s for Node 24, 2m6s for Node 26 and 4m2s for media, while the optimized local suite remains about 54 seconds at the current test count. The two Node test-job names and the media job name are part of the ruleset contract, so changing any of them requires an atomic ruleset migration.

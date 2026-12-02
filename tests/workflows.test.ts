@@ -16,6 +16,7 @@ interface WorkflowStep {
   name?: string
   uses?: string
   if?: unknown
+  'continue-on-error'?: unknown
   run?: string
   env?: Record<string, string>
   with?: Record<string, unknown>
@@ -24,6 +25,7 @@ interface WorkflowStep {
 interface WorkflowJob {
   name?: string
   if?: unknown
+  'continue-on-error'?: unknown
   needs?: string | string[]
   uses?: string
   strategy?: unknown
@@ -47,23 +49,13 @@ interface Workflow {
 }
 
 const PULL_REQUEST_TYPES = ['opened', 'synchronize', 'reopened', 'edited']
-const PULL_REQUEST_CONCURRENCY_GROUP =
+const CHECK_PULL_REQUEST_TYPES = ['opened', 'synchronize', 'reopened']
+const METADATA_PULL_REQUEST_CONCURRENCY_GROUP =
   "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
-const CANCEL_METADATA_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
-const METADATA_CHANGE_EXPRESSION =
-  "github.run_attempt == 1 && github.event.action == 'edited' && github.event.changes.base == null && github.event.changes.head == null && github.event.changes.repository == null && (github.event.changes.title != null || github.event.changes.body != null)"
-const METADATA_ONLY_EXPRESSION = `github.event_name == 'pull_request' && ${METADATA_CHANGE_EXPRESSION}`
-const CHECK_PULL_REQUEST_CONCURRENCY_GROUP = `\${{ github.workflow }}-\${{ github.event_name == 'pull_request' && ((${METADATA_CHANGE_EXPRESSION}) && format('pr-{0}-metadata', github.event.pull_request.number) || format('pr-{0}-code', github.event.pull_request.number)) || format('main-{0}', github.sha) }}`
-const CANCEL_CHECK_PULL_REQUEST = `\${{ github.event_name == 'pull_request' && !(${METADATA_CHANGE_EXPRESSION}) }}`
-const CODE_EVIDENCE_EXPRESSION =
-  "${{ github.event_name != 'pull_request' || github.run_attempt != 1 || github.event.action != 'edited' || github.event.changes.base != null || github.event.changes.head != null || github.event.changes.repository != null || (github.event.changes.title == null && github.event.changes.body == null) }}"
-const CODE_STEP_CONDITION = "env.RUN_CODE_EVIDENCE == 'true'"
-const ROUTE_GUARD_RUN = 'test "$RUN_CODE_EVIDENCE" = true || test "$RUN_CODE_EVIDENCE" = false'
+const CHECK_PULL_REQUEST_CONCURRENCY_GROUP =
+  "${{ github.event_name == 'pull_request' && format('pr-{0}-code', github.event.pull_request.number) || format('main-{0}', github.sha) }}"
+const CANCEL_PULL_REQUEST = "${{ github.event_name == 'pull_request' }}"
 const REQUIRED_JOB_NAMES = ['test (Node 24.11.0)', 'test (Node 26)', 'media (Node 26)'] as const
-
-function codeJobName(requiredName: string): string {
-  return `\${{ (${METADATA_ONLY_EXPRESSION}) && 'metadata-edit ${requiredName}' || '${requiredName}' }}`
-}
 
 function readWorkflow(file: string): Workflow {
   return parse(readFileSync(join(REPO_ROOT, '.github/workflows', file), 'utf8')) as Workflow
@@ -87,7 +79,7 @@ function runSteps(workflow: Workflow, needle: string): WorkflowStep[] {
   )
 }
 
-test('metadata and code evidence keep separate triggers and least-privilege permissions', () => {
+test('metadata and code evidence keep separate least-privilege triggers', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
 
@@ -98,30 +90,29 @@ test('metadata and code evidence keep separate triggers and least-privilege perm
     push: { branches: ['main'] },
   })
   assert.deepEqual(checks.on, {
-    pull_request: { types: PULL_REQUEST_TYPES },
+    pull_request: { types: CHECK_PULL_REQUEST_TYPES },
     push: { branches: ['main'] },
   })
   assert.deepEqual(metadata.permissions, { contents: 'read' })
   assert.deepEqual(checks.permissions, { contents: 'read' })
-  assert.deepEqual(checks.env, { RUN_CODE_EVIDENCE: CODE_EVIDENCE_EXPRESSION })
+  assert.equal(checks.env, undefined)
   assert.deepEqual(Object.keys(metadata.jobs ?? {}), ['metadata'])
   assert.deepEqual(Object.keys(checks.jobs ?? {}), ['test-node-24', 'test-node-26', 'media'])
 })
 
-test('code runs cancel superseded work in a separate group from title and body guards', () => {
+test('pull request runs cancel superseded work and every main SHA remains isolated', () => {
   const metadata = readWorkflow('metadata.yml')
   const checks = readWorkflow('checks.yml')
 
-  assert.equal(metadata.concurrency?.group, PULL_REQUEST_CONCURRENCY_GROUP)
-  assert.equal(metadata.concurrency?.['cancel-in-progress'], CANCEL_METADATA_PULL_REQUEST)
+  assert.equal(metadata.concurrency?.group, METADATA_PULL_REQUEST_CONCURRENCY_GROUP)
+  assert.equal(metadata.concurrency?.['cancel-in-progress'], CANCEL_PULL_REQUEST)
   assert.equal(checks.concurrency?.group, CHECK_PULL_REQUEST_CONCURRENCY_GROUP)
-  assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_CHECK_PULL_REQUEST)
-  assert.match(String(checks.concurrency?.group), /format\('pr-\{0\}-metadata'/)
+  assert.equal(checks.concurrency?.['cancel-in-progress'], CANCEL_PULL_REQUEST)
   assert.match(String(checks.concurrency?.group), /format\('pr-\{0\}-code'/)
   assert.match(String(checks.concurrency?.group), /format\('main-\{0\}', github\.sha\)/)
 })
 
-test('a first-attempt title or body edit skips code under non-required names', () => {
+test('normal code events publish the exact required contexts without step gates', () => {
   const checks = readWorkflow('checks.yml')
 
   for (const [jobName, requiredName] of [
@@ -130,40 +121,23 @@ test('a first-attempt title or body edit skips code under non-required names', (
     ['media', 'media (Node 26)'],
   ] as const) {
     const job = readJob(checks, jobName)
-    assert.equal(job.name, codeJobName(requiredName))
+    assert.equal(job.name, requiredName)
     assert.equal(job.if, undefined)
-    assert.match(String(job.name), /metadata-edit/)
-    assert.match(String(job.name), /github\.run_attempt == 1/)
+    assert.equal(job['continue-on-error'], undefined)
     assert.equal(job.needs, undefined)
     assert.equal(job.outputs, undefined)
-    const [guard, ...codeSteps] = job.steps ?? []
-    assert.equal(guard?.name, 'validate the code-evidence route')
-    assert.equal(guard?.if, undefined)
-    assert.equal(guard?.run, ROUTE_GUARD_RUN)
-    assert.ok(codeSteps.length > 0)
-    assert.ok(codeSteps.every((step) => step.if === CODE_STEP_CONDITION))
-  }
-})
-
-test('code-bearing events publish the exact required contexts directly', () => {
-  const checks = readWorkflow('checks.yml')
-
-  for (const [jobName, requiredName] of [
-    ['test-node-24', 'test (Node 24.11.0)'],
-    ['test-node-26', 'test (Node 26)'],
-    ['media', 'media (Node 26)'],
-  ] as const) {
-    const job = readJob(checks, jobName)
-    assert.equal(job.name, codeJobName(requiredName))
-    assert.ok(String(job.name).endsWith(`|| '${requiredName}' }}`))
-    assert.equal(job.if, undefined)
-    assert.equal(job.needs, undefined)
-    assert.equal(job.outputs, undefined)
+    assert.ok((job.steps ?? []).length > 0)
+    assert.ok((job.steps ?? []).every((step) => step.if === undefined))
+    assert.ok((job.steps ?? []).every((step) => step['continue-on-error'] === undefined))
   }
   assert.deepEqual(REQUIRED_JOB_NAMES, ['test (Node 24.11.0)', 'test (Node 26)', 'media (Node 26)'])
+})
 
+test('title and body edits cannot publish a newer code suite', () => {
   assert.equal(existsSync(join(REPO_ROOT, 'scripts/route-code-evidence.ts')), false)
+  assert.equal(existsSync(join(REPO_ROOT, '.github/workflows/checks-edited.yml')), false)
   const checksSource = readFileSync(join(REPO_ROOT, '.github/workflows/checks.yml'), 'utf8')
+  assert.doesNotMatch(checksSource, /metadata-edit|RUN_CODE_EVIDENCE/)
   assert.doesNotMatch(checksSource, /route-code-evidence|code-evidence-mirror|code-evidence-incomplete/)
 })
 
@@ -183,7 +157,7 @@ test('two direct test jobs keep both Node lines and version-independent gates on
 
   const node26Only = ['the shipped corpus', 'source formatting, lint and types', 'the shipped script bundles']
   for (const name of node26Only) {
-    assert.equal(readStep(node26, name).if, CODE_STEP_CONDITION)
+    assert.equal(readStep(node26, name).if, undefined)
     assert.equal(
       (node24.steps ?? []).some((step) => step.name === name),
       false,
@@ -193,9 +167,7 @@ test('two direct test jobs keep both Node lines and version-independent gates on
 
   for (const job of [node24, node26]) {
     const steps = job.steps ?? []
-    assert.equal(steps[0]?.name, 'validate the code-evidence route')
-    assert.equal(steps[0]?.run, ROUTE_GUARD_RUN)
-    assert.ok(steps.slice(1).every((step) => step.if === CODE_STEP_CONDITION))
+    assert.ok(steps.every((step) => step.if === undefined))
     const stepIndex = (name: string): number => {
       const index = steps.findIndex((step) => step.name === name)
       assert.notEqual(index, -1, `the test job must have ${name}`)
@@ -224,9 +196,7 @@ test('the media job pins its runner, preflights both binaries and runs the real 
   assert.equal(job['runs-on'], 'ubuntu-26.04')
   assert.equal(job['timeout-minutes'], 5)
   const steps = job.steps ?? []
-  assert.equal(steps[0]?.name, 'validate the code-evidence route')
-  assert.equal(steps[0]?.run, ROUTE_GUARD_RUN)
-  assert.ok(steps.slice(1).every((step) => step.if === CODE_STEP_CONDITION))
+  assert.ok(steps.every((step) => step.if === undefined))
   assert.ok(steps.some((step) => step.with?.runtime === 'node@26'))
 
   const install = readStep(job, 'install the browser GIF media dependency')
