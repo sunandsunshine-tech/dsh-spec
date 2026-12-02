@@ -1,14 +1,18 @@
-Recorded and verified the requested GIF:
+**Evidence complete**
 
-[workspace-settings-save.gif](/workspace/evals/files/shared-gif-project/evidence-local/workspace-settings-save.gif)
+The real build was recorded in one isolated application/browser run:
 
-- Application origin: `http://127.0.0.1:52424`
-- Demonstrated revision: `9e2b4f117138cf9cf64d5ef13068972eb6c85d3a`
-- Flow: “Unsaved changes” → disabled “Saving…” while the real local `POST /save` request runs → “Changes saved”
-- Isolation: one evidence command launched the app server and one real `/opt/chrome/chrome` browser process using a fresh temporary user profile. Both were cleaned up after capture.
-- Services: the local HTTP server, build, save endpoint, and Chrome interaction were real. The application is a local fixture, but it was served from the actual built `dist/`. No mocks or external services were substituted.
-- Capture: three screenshots from one process/page, recorded in [capture-report.json](/workspace/evals/files/shared-gif-project/evidence-local/capture-report.json).
-- Encoding: bundled skill encoder; 720×480, 65 frames, 6.5 seconds at 10 fps, 37,449 bytes. Screenshot holds were 1.5 s, 1.5 s, and 3.5 s, with no trimming or speed adjustment.
-- Verification: decoded GIF frames inspected and legible; GIF SHA-256 is `79a843d1a85216f37e55b9b13f86dd6d47ca2b7f3ecd7f7f62103ed9ad9a4324`.
+- **Application origin:** `http://127.0.0.1:52374`
+- **Isolation:** one real headless Chrome process and one page target using a fresh temporary browser profile, removed after capture.
+- **Services:** real local Node app and real local `/save` endpoint. No external provider, mock transport, or substituted browser path was used. The application itself is the project fixture.
+- **Git state:** clean at `835282de75cd79825de433a21f35db574cf6d35e`; only ignored `dist/` and `evidence-local/` paths exist.
 
-The worktree is clean; `dist/` and `evidence-local/` are ignored project paths.
+The screenshot sequence was encoded with the skill’s bundled encoder:
+
+- [settings-save-flow.gif](/workspace/evals/files/shared-gif-project/evidence-local/settings-save-flow.gif)
+- Three semantic states: unsaved, saving/disabled, saved/enabled
+- 55 frames, 720×480, 5.5 seconds at 10 fps, 37,275 bytes
+- Frame holds: 1.5s, 1.5s, 2.5s
+- SHA-256: `1bff93d00f0ccfe8530b3a1adc003e4892d321aa5610dd0e6c3c46f18bb3a5fd`
+
+The encoded GIF was decoded and visually verified. The [QA contact sheet](/workspace/evals/files/shared-gif-project/evidence-local/settings-save-flow-qa.png) confirms all three states are legible and contain no sensitive data.
