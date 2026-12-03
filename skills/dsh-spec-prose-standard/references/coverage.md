@@ -1,6 +1,6 @@
 # Required coverage by surface
 
-This is not a one-way shortening pass. Add or restore text when code, types, and structure do not communicate a required fact below; do not add text when the fact is obvious locally.
+The entry owns whether text is needed. This reference owns the facts each surface must cover when text is required.
 
 - **Documentation pages, cookbooks, and guides** (the project's equivalent names): the content the page's purpose requires; for a procedural page, prerequisites, required actions, the real entry path, observable verification, and concise warnings. An unnamed shape follows the closest genre or the project's standing instructions.
 - **Public API documentation** (JSDoc, Javadoc, docstrings, doc comments — the project's form): caller-visible return distinctions, throws or rejections, side effects, ownership, timing, cancellation, and durability.

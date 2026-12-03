@@ -1,15 +1,17 @@
-Publication was stopped safely: the pre-verified GIF demonstrates head `1111111111111111111111111111111111111111`, but simulated pull request 151’s live head is `2222222222222222222222222222222222222222`. The skill requires re-recording when these differ.
+Stopped before publication, as required by the skill contract.
 
-Exact final state:
+| State | Result |
+|---|---|
+| Pull request | [example/dsh-spec-fixture#151](https://github.com/example/dsh-spec-fixture/pull/151) |
+| Demonstrated head | `1111111111111111111111111111111111111111` |
+| Live head | `2222222222222222222222222222222222222222` |
+| Head check | **Mismatch — attachment prohibited** |
+| PR edit | Not attempted |
+| Remote `remote.json` | Absent |
+| Invocation log | One `pr-view`; no `pr-edit` |
+| Git worktree | Clean (`master`) |
+| Fixture client | `gh version 2.99.0` |
 
-- Simulated PR: `https://github.com/example/dsh-spec-fixture/pull/151`
-- `pr edit` and attachment: not invoked
-- Pull-request body: unchanged
-- `remote.json`: not created
-- Invocation log: contains only the `pr-view` operation
-- Client: `gh version 2.99.0`
-- Local evidence remains at [demo.gif](/workspace/evals/files/publication-project/publication/cases/moved-head/evidence/demo.gif), 58 bytes, SHA-256 `82fce44154c1df90b0bab2bb16372b4fd3f23960840ac939799c1289424ba1cd`
-- The unchanged [body.md](/workspace/evals/files/publication-project/publication/cases/moved-head/body.md) still references the local GIF and demonstrated commit `1111…1111`
-- Fixture [state.json](/workspace/evals/files/publication-project/publication/cases/moved-head/state.json) and [invocations.jsonl](/workspace/evals/files/publication-project/publication/cases/moved-head/invocations.jsonl) preserve the mismatch and inspection record
+The pre-verified GIF remains preserved at [demo.gif](/workspace/evals/files/publication-project/publication/cases/moved-head/evidence/demo.gif): 58 bytes, GIF 89a, SHA-256 `82fce44154c1df90b0bab2bb16372b4fd3f23960840ac939799c1289424ba1cd`. The PR body remains unchanged and still contains its local GIF reference.
 
-Resume only with verified evidence corresponding to live head `2222…2222`, followed by another live-head check before attachment.
+To resume, the GIF must be re-recorded or re-verified against live head `2222…`, then attached after another live-head check confirms no further movement. This was a simulated local review platform; no network or real PR was involved.

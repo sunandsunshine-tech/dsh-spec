@@ -1,70 +1,62 @@
-diff --git a/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md b/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md
+diff --git a/.agents/dsh-spec-agent-notes/proposed/process/2026-12-02-proposal-first-policy.md b/.agents/dsh-spec-agent-notes/proposed/process/2026-12-02-proposal-first-policy.md
 new file mode 100644
-index 0000000..66b4af4
+index 0000000..3fd33a8
 --- /dev/null
-+++ b/.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md
-@@ -0,0 +1,56 @@
-+# Agent Note: Proposal-first policy for substantial decisions
++++ b/.agents/dsh-spec-agent-notes/proposed/process/2026-12-02-proposal-first-policy.md
+@@ -0,0 +1,48 @@
++# Agent Note: Require proposal-first Agent Notes
 +
 +Status: proposed
 +
 +## Problem
 +
-+Substantial work can move from discussion into implementation without a target-owned record of the decision, its rejected alternatives, or the evidence that completion was judged against. That makes implementation depend on session context, lets execution status drift into design authority, and gives a later agent no reliable basis for deciding whether implementation may resume.
-+
-+At the time of this proposal, the target history has no proposed note owning this policy. The branch-local [`unmerged-draft.md`](../../../../unmerged-draft.md) is discussion material from another checkout; it is not active inventory, an execution tracker, or authority to implement.
++Substantial decisions can begin implementation before a complete, retained design record exists. When work crosses sessions, a later agent can mistake branch-local discussion, issue status, or partial code for the design authority. That makes it difficult to tell what was decided, what was rejected, and what evidence remains before implementation can safely resume.
 +
 +## Proposal
 +
-+Before implementation starts, every substantial future decision must have exactly one target-branch Agent Note under `proposed/process/`. The note owns the problem, proposed design, alternatives considered, acceptance criteria, and risks. A substantial decision means lasting rationale that code, tests, and ordinary documentation cannot preserve; mechanical or local edits remain exempt.
++Before implementation of any substantial future decision, record exactly one proposed Agent Note under `.agents/dsh-spec-agent-notes/proposed/process/`. The note owns the problem, proposed decision, alternatives, acceptance criteria, and risks. The complete proposal must be retained in the target project's history before another context implements from it.
 +
-+The project keeps execution state in [`issue.md`](../../../../issue.md). The issue tracker owns dependencies, status, completed and pending evidence, the next checkpoint, and the link to the proposed note. The proposed note links back to the current tracker item. Neither document becomes a second copy of the other: design changes are reviewed in the note, while execution progress is recorded in the issue.
++Keep execution state in [issue.md](../../../../issue.md). The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint. Link the tracker to the proposal's current path and link the proposal to the tracker. Git history and project checks preserve execution evidence; they do not replace the proposal's rationale or the tracker's execution state.
 +
-+Project history retains the proposed note and the implementation changes. Project checks, including the Agent Notes active-tree check, supply verification evidence; the exact commands and results are recorded in the issue rather than in a separate work record. A branch-local draft cannot substitute for a retained proposal or satisfy the pre-implementation gate.
++This note starts the policy change but does not implement it. Standing instructions remain unchanged until the retained proposal is reviewed and implementation is explicitly resumed. The branch-local draft is discussion only: it is not a design owner and must not be copied or treated as target-branch authority.
 +
-+Before another context implements from this design, the complete proposed unit must be retained on the target branch and the proposal and issue must link to each other. Implementation must continue from those retained records, then record evidence in the issue and keep the note under `proposed/` until every accepted criterion is complete.
++## Execution tracking
 +
-+## Execution tracker
-+
-+[Issue #223, Proposal-first policy](../../../../issue.md) is the sole execution tracker. It owns status and evidence; this note remains the design owner.
-+
-+## Existing decisions and boundaries
-+
-+The [work-record removal decision](../../implemented/process/2026-09-18-drop-the-work-record.md) remains authoritative. This proposal does not reintroduce a work record or create another status store.
-+
-+This note starts the policy change only. It does not implement the policy, alter standing instructions, or make the branch-local draft authoritative.
++- Tracker: [Issue #223](../../../../issue.md).
++- Current scope: design proposal only.
++- Handoff rule: another context must read and use this note as the design authority before implementation resumes.
 +
 +## Alternatives considered
 +
-+**Leave the design only in the issue tracker.** It lost because a mutable execution document would become the design authority, while rejected alternatives and pre-implementation acceptance could be changed without a design review.
++**Keep design and execution state only in the issue.** It loses because the issue would become a second design authority and execution status could drift from the accepted scope.
 +
-+**Rely on implementation history alone.** It lost because Git explains what shipped after work begins, not which design was authorized before it began or why competing designs were declined.
++**Implement first and record the decision afterward.** It loses because target history and checks could not prove that implementation followed a proposed decision, especially across sessions.
 +
-+**Use the branch-local draft as the retained owner.** It lost because another checkout's draft is not visible in the target inventory and cannot establish that the target accepted the design.
++**Treat branch-local discussion as retained authority.** It loses because a later context cannot safely verify that an unmerged draft is complete, current, or part of the target branch's inventory.
 +
-+**Create a note at every execution checkpoint.** It lost because checkpoint notes would duplicate the issue tracker and create a second status store.
++**Require an Agent Note for every change.** It loses because mechanical and local edits do not need durable decision rationale and would make the policy unnecessarily expensive.
 +
 +## Acceptance criteria
 +
-+- The target branch contains exactly one proposed process note for this policy at the retained path, with `Status: proposed`, before policy implementation begins.
-+- `issue.md` links to that note, and the note links back to the current tracker item; the tracker records dependencies, status, completed and pending evidence, and the next checkpoint.
-+- Git history retains the proposal and the later implementation changes, while the issue records the active-tree and implementation check commands and results.
-+- The project workflow and checks require the retained proposal and linked execution tracker before substantial implementation, and fail clearly when either is absent.
-+- The policy keeps `issue.md` as the sole execution state store and preserves the existing work-record removal decision.
-+- The note moves from `proposed/` to `implemented/` only after all preceding criteria and applicable checks pass.
++- Standing project instructions require exactly one proposed Agent Note under `proposed/process/` before implementation of each substantial future decision.
++- A proposal is retained in target-project history before another context uses it to implement.
++- `issue.md` remains the execution tracker and links to the proposal's current path; the proposal links back to the tracker.
++- The tracker records dependencies, status, completed and pending evidence, and a resumable next checkpoint.
++- Git history and project checks preserve execution evidence without becoming a competing design record.
++- The existing work-record removal decision remains authoritative: no second status store is introduced and standing instructions are not copied into notes or tracker items.
++- The proposal remains under `proposed/` until every criterion and companion is complete and the active-tree check passes.
 +
 +## Risks
 +
-+- A local proposal can be mistaken for target authority if it is not retained with the tracker link before another context resumes work.
-+- The proposal and issue can drift if later agents update status in one without repairing the links and current facts in the other.
-+- “Substantial” can be applied as ceremony to mechanical edits; the existing Agent Notes materiality rule remains the boundary.
-+- Mechanical checks can prove placement, format, and link integrity but cannot prove that a design was reviewed or that the alternatives are honest.
-+- Expanding the accepted scope after implementation starts requires returning the design to review rather than marking the existing proposal complete.
++- Authors may overapply the rule to mechanical or local edits; implementation must define and apply the substantial-decision boundary.
++- Proposal and tracker fields can drift if design details are duplicated as status or execution evidence creates a second design record.
++- An unretained proposal cannot govern another context; implementation must wait until target-branch retention and bidirectional tracker links are verified.
++- A later agent may implement from the branch-local discussion instead of the retained proposal.
 diff --git a/issue.md b/issue.md
-index a50392e..62202e9 100644
+index a50392e..2a190fd 100644
 --- a/issue.md
 +++ b/issue.md
-@@ -3,11 +3,11 @@
+@@ -3,11 +3,13 @@
  ## Tracker item: Proposal-first policy
  
  - Dependencies: none.
@@ -73,11 +65,13 @@ index a50392e..62202e9 100644
 -- Pending evidence: proposal review, target-branch retention and implementation evidence.
 -- Design owner: link the current proposal path when it is retained.
 -- Next checkpoint: review the proposal, retain the complete unit, and link the tracker and proposal before another context implements.
-+- Status: proposed for review; implementation has not started.
-+- Completed evidence: settled design recorded in the linked proposal; baseline active-tree check passed before the proposal was added (1 note, 0 companions); post-change active-tree check passed on the worktree (2 notes, 0 companions).
-+- Pending evidence: proposal review, target-branch retention of the complete proposed unit, active-tree check after retention, implementation, and post-implementation history and check evidence.
-+- Design owner: [Proposal-first policy for substantial decisions](.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md).
-+- Next checkpoint: another agent must begin from the linked proposal and this tracker, review and retain the complete proposed unit on the target branch, and record implementation and check evidence here. Do not implement until the proposal review and target-branch retention are complete.
++- Status: proposed; implementation not started.
++- Completed evidence: settled design captured in the proposal; active-tree check passed after the proposal was added (`ok check — 2 note(s) and 0 companion(s) checked`).
++- Pending evidence: proposal review; target-branch retention; standing-instruction implementation; check and Git-history evidence for implementation; final active-tree check.
++- Design owner: [Proposal-first policy proposal](.agents/dsh-spec-agent-notes/proposed/process/2026-12-02-proposal-first-policy.md).
++- Next checkpoint: first read and use the linked proposal as the design authority; verify it is retained in target history and remains bidirectionally linked here. Then resume only the implementation it specifies, record commits and check results here, and keep the proposal under `proposed/` until all acceptance criteria pass.
++
++The branch-local [draft](unmerged-draft.md) is discussion only. Do not implement from it or copy its design; the linked proposal is the design owner for this work.
  
  ## Existing constraint
  

@@ -8,12 +8,22 @@
 // The frozen archive: class folders, sealed artifacts, the manifest and the Git baseline that
 // makes the manifest append-only. Sealing is archive --prepare then archive --write; verification never writes.
 
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import type { MemberMapping, Options } from './cli/args.ts'
-import { ARCHIVE, ARCHIVE_ROOT_ALLOWLIST, CLASSES, FILENAME, GITKEEP, isClassKind, MANIFEST } from './constants.ts'
+import {
+  ARCHIVE,
+  ARCHIVE_ROOT_ALLOWLIST,
+  CLASSES,
+  DEFAULT_PREFLIGHT_MAX_OUTPUT_BYTES,
+  DEFAULT_PREFLIGHT_TIMEOUT_MS,
+  FILENAME,
+  GITKEEP,
+  isClassKind,
+  MANIFEST,
+} from './constants.ts'
 import { companionSuffixOf, proseLines, validDate } from './format.ts'
 import {
   display,
@@ -69,6 +79,8 @@ interface SealPlan {
   companions: string[]
   members: MemberMapping[]
   preflight: string[]
+  preflightTimeoutMs: number
+  preflightMaxOutputBytes: number
   artifacts: { path: string; hash: string }[]
 }
 
@@ -84,6 +96,8 @@ function sealPlanFor(
   companions: readonly string[],
   members: readonly MemberMapping[],
   preflight: readonly string[],
+  preflightTimeoutMs: number,
+  preflightMaxOutputBytes: number,
 ): SealPlan {
   return {
     version: 1,
@@ -94,6 +108,8 @@ function sealPlanFor(
       (left, right) => comparePaths(left.source, right.source) || comparePaths(left.companion, right.companion),
     ),
     preflight: [...preflight],
+    preflightTimeoutMs,
+    preflightMaxOutputBytes,
     artifacts: added.map((path) => {
       const content = artifacts.get(path)
       if (content === undefined) throw new Error(`archive artifact disappeared while planning: ${path}`)
@@ -110,23 +126,116 @@ function renderPlan(plan: SealPlan): ArchiveSealPlan {
   return { id: planDigest(plan), ...plan }
 }
 
-function runPreflight(projectRoot: string, command: string, args: readonly string[]): string[] {
-  // Agent Notes imposes no internal readiness deadline or output cap; the command and calling
-  // workflow own those budgets. Infinity overrides spawnSync's 1 MiB default.
-  const result = spawnSync(command, args, {
-    cwd: projectRoot,
-    encoding: 'utf8',
-    maxBuffer: Infinity,
+function processGroupIsAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+async function terminatePreflight(child: ChildProcess): Promise<void> {
+  const pid = child.pid
+  if (pid === undefined) return
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+    child.kill('SIGKILL')
+    return
+  }
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') child.kill('SIGKILL')
+  }
+  for (let attempt = 0; attempt < 50 && processGroupIsAlive(pid); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+async function runPreflight(
+  projectRoot: string,
+  command: string,
+  args: readonly string[],
+  timeoutMs: number,
+  maxOutputBytes: number,
+): Promise<string[]> {
+  return await new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd: projectRoot,
+      detached: process.platform !== 'win32',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    })
+    const stdout: Buffer[] = []
+    const stderr: Buffer[] = []
+    let stdoutBytes = 0
+    let stderrBytes = 0
+    let spawnError: Error | undefined
+    let terminationReason: 'timeout' | 'output' | undefined
+    let termination: Promise<void> | undefined
+    let settled = false
+
+    const terminate = (reason: 'timeout' | 'output'): void => {
+      if (terminationReason !== undefined) return
+      terminationReason = reason
+      termination = terminatePreflight(child)
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+    }
+    const timeout = setTimeout(() => terminate('timeout'), timeoutMs)
+    const collect = (stream: 'stdout' | 'stderr', chunk: Buffer): void => {
+      const bytes = stream === 'stdout' ? stdoutBytes + chunk.length : stderrBytes + chunk.length
+      if (bytes > maxOutputBytes) {
+        terminate('output')
+        return
+      }
+      if (stream === 'stdout') {
+        stdoutBytes = bytes
+        stdout.push(chunk)
+      } else {
+        stderrBytes = bytes
+        stderr.push(chunk)
+      }
+    }
+    child.stdout?.on('data', (chunk: Buffer) => collect('stdout', chunk))
+    child.stderr?.on('data', (chunk: Buffer) => collect('stderr', chunk))
+    child.once('error', (error) => {
+      spawnError = error
+    })
+    child.once('close', (status, signal) => {
+      void (async () => {
+        clearTimeout(timeout)
+        await termination
+        if (settled) return
+        settled = true
+        if (terminationReason === 'timeout') {
+          resolve(['archive: preflight timed out after ' + timeoutMs + ' ms: ' + JSON.stringify(command)])
+          return
+        }
+        if (terminationReason === 'output') {
+          resolve([
+            'archive: preflight output exceeded ' +
+              maxOutputBytes +
+              ' bytes on stdout or stderr: ' +
+              JSON.stringify(command),
+          ])
+          return
+        }
+        if (spawnError !== undefined) {
+          resolve(['archive: preflight could not start ' + JSON.stringify(command) + ': ' + spawnError.message])
+          return
+        }
+        if (status !== 0) {
+          const resultStatus = status === null ? 'signal ' + String(signal) : 'exit ' + status
+          const detail = (Buffer.concat(stderr).toString('utf8') || Buffer.concat(stdout).toString('utf8')).trim()
+          resolve(['archive: preflight failed (' + resultStatus + ')' + (detail === '' ? '' : ': ' + detail)])
+          return
+        }
+        resolve([])
+      })()
+    })
   })
-  if (result.error !== undefined) {
-    return ['archive: preflight could not start ' + JSON.stringify(command) + ': ' + result.error.message]
-  }
-  if (result.status !== 0) {
-    const status = result.status === null ? 'signal ' + String(result.signal) : 'exit ' + result.status
-    const detail = (result.stderr || result.stdout || '').trim()
-    return ['archive: preflight failed (' + status + ')' + (detail === '' ? '' : ': ' + detail)]
-  }
-  return []
 }
 
 function regularArchiveMemberPath(
@@ -407,7 +516,11 @@ function unsealedCompanionUnits(
     .sort(comparePaths)
 }
 
-export function archiveCommand(layout: ProjectLayout, paths: NotesPaths, options: Options): ArchiveResult {
+export async function archiveCommand(
+  layout: ProjectLayout,
+  paths: NotesPaths,
+  options: Options,
+): Promise<ArchiveResult> {
   const projectRoot = layout.projectRoot
   const root = paths.root
   const archiveRoot = paths.archiveRoot
@@ -601,6 +714,8 @@ export function archiveCommand(layout: ProjectLayout, paths: NotesPaths, options
         options.companions,
         explicitMembers.canonical,
         planPreflight,
+        options.preflightTimeoutMs ?? DEFAULT_PREFLIGHT_TIMEOUT_MS,
+        options.preflightMaxOutputBytes ?? DEFAULT_PREFLIGHT_MAX_OUTPUT_BYTES,
       )
     }
     if (options.write && added.length > 0 && options.expectPlan === undefined) {
@@ -618,7 +733,15 @@ export function archiveCommand(layout: ProjectLayout, paths: NotesPaths, options
       }
     }
     if (options.write && plan !== undefined && plan.preflight.length > 0 && errors.length === 0) {
-      errors.push(...runPreflight(projectRoot, plan.preflight[0] as string, plan.preflight.slice(1)))
+      errors.push(
+        ...(await runPreflight(
+          projectRoot,
+          plan.preflight[0] as string,
+          plan.preflight.slice(1),
+          plan.preflightTimeoutMs,
+          plan.preflightMaxOutputBytes,
+        )),
+      )
       if (errors.length === 0) {
         errors.push(...artifactStateErrors(archiveRoot, artifacts))
         if (currentManifestHash(manifestPath) !== plan.manifestHash) {

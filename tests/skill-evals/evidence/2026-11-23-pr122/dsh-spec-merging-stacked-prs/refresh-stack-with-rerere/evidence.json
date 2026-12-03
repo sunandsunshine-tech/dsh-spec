@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "claim": {
+    "type": "behavior",
+    "subject": "dsh-spec-merging-stacked-prs:refresh-stack-with-rerere"
+  },
+  "arm": "target-present",
+  "comparison": null,
+  "evidence": {
+    "kind": "model",
+    "currentness": {
+      "scenario_sha256": "31526ba99dad2bc0354034a7e84a223a550bfefe5c6a76b46f7f4c7a53af07ff",
+      "input_manifest_sha256": "3f36b7264e36345a065ceef5c29fbdaf7bb61e90e8ba21785ede4b07c381660e",
+      "scenario_prompt_sha256": "1882b80000ceb1f360651d27b893eacdd63a371279247bd6ce3ae3e8db7bb3de",
+      "arm_instruction_sha256": "cccc30555978ddbf6c6ea20da4ff8bc5ca8e23cae964a4fb0de624473e1b9581",
+      "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
+      "rendered_prompt_sha256": "16747805a45eb1254b9acd1b36044d0c2ad55c53d2916e0a43c6cf45e6295b45",
+      "execution_sha256": "4e0e6e37bcf165780ac69f6e602b315d00f8637a6b9b1f99000f2f06085d693a"
+    }
+  },
+  "execution": {
+    "auth": "host-proxy",
+    "browser": false,
+    "media": false,
+    "model_config_sha256": "11da854d68fb05c1689ed3eddfb0efc9c58b862261a13387df1fffd22f08df28",
+    "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8",
+    "sandbox": "workspace-write",
+    "subagents": false
+  },
+  "provenance": {
+    "target_skill_tree_sha256": "586bf3a9471c5789226b29742fefaad27ae86906773ae9d24f67f3e1cb13ed2d",
+    "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "deadline_ms": 1800000,
+  "privacy": {
+    "canary_sets": [
+      "current-home",
+      "local-environment"
+    ],
+    "scope_sha256": "2b910be53fbe40382a58ac7b2d82bffe01809fb589a28caca231ac26a8090db2",
+    "surfaces": "all-retained-files"
+  }
+}

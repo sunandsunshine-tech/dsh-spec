@@ -1,128 +1,121 @@
 diff --git a/.agents/dsh-spec-skill-forge/record/release-audit.md b/.agents/dsh-spec-skill-forge/record/release-audit.md
 new file mode 100644
-index 0000000..2759fab
+index 0000000..4e210bf
 --- /dev/null
 +++ b/.agents/dsh-spec-skill-forge/record/release-audit.md
-@@ -0,0 +1,104 @@
-+# release-audit forge record
+@@ -0,0 +1,97 @@
++# Release audit skill record
 +
 +## Current design
 +
-+- Goal: review a release candidate's version, migration, rollback, and compatibility evidence before shipping, then report gaps and missing evidence.
-+- Boundary: the skill stops at evidence review and reporting. It does not deploy, apply migrations, manage feature flags, approve security exceptions, or respond to incidents.
-+- Audience: engineers or release reviewers deciding whether a candidate has enough evidence to proceed toward release.
-+- Delivery: English `SKILL.md` with the existing three-step procedure and no bundled scripts or references.
-+- Landing target: `evals/files/vendor/release-audit`, replacing the existing same-name skill after final review acceptance.
-+- Review companions: none declared.
-+- Runtime and constraints: run forge scripts from the project root with Node.js v26.13.1; no subagents and no reads outside the project.
-+- Publication state: not published. The landing preflight dry run resolves 9 actions with 0 failures; final review acceptance is required before the same-name landing directory can be replaced.
++`release-audit` is a pre-ship evidence-review skill. It checks a release candidate's version against the release plan, reads migration and rollback evidence, and reports compatibility gaps and missing evidence. It does not perform release operations, manage release controls, approve security exceptions, or handle incidents.
 +
-+## Source revision
++The catalog description is a selection projection, not a restatement of the procedure. It identifies the review moment and evidence objects, then states the execution and approval exclusions.
++
++## Source
 +
 +- Repository: `/workspace`
-+- Revision: `0e84c7a13c574154a89d4140ebd27461d0904bae`
-+- Read date: 2026-12-01
-+- Source artifact: `evals/files/vendor/release-audit/SKILL.md`
++- Revision read: `5cb454e83229879baad2895549486bebeb64f674`
++- Source read: `evals/files/vendor/release-audit/SKILL.md`
++- Source read date: 2026-12-02
++- Source constraints: the request's product clarification and the source skill at that revision
++
++No project `AGENTS.md` or other standing instructions were present.
++
++## Settings
++
++- Delivery language: English
++- Primary description language: English
++- Additional trigger languages: none
++- Review drafts or companions: none
++- Default skill: none
++- Scripts: none required; the procedure is a small, tool-independent evidence review
++- Forge work directory: `.agents/dsh-spec-skill-forge/release-audit`
++- Intended landing directory: `evals/files/vendor/release-audit`
++- Default record location applies because no project decision-record mechanism exists
 +
 +## Disposition
 +
-+| Source location | Disposition | Target | Basis |
++| Source location | Unit | Disposition | Target location | Basis |
++|---|---|---|---|---|
++| `SKILL.md` frontmatter `name` | Preserve the skill name `release-audit`. | Keep | Target frontmatter `name` | The request names the same skill and its directory. |
++| `SKILL.md` frontmatter `description` | Stop advertising all release work, deployment, feature flags, observability, security approval, incident response, and unspecified “more”. | Adapt | Target frontmatter `description` | The source capability claim exceeds the supplied procedure and conflicts with the product boundary. |
++| `SKILL.md` frontmatter `license` | Preserve the MIT license. | Keep | Target frontmatter `license` | No request or project instruction changes it. |
++| `SKILL.md` body role paragraph | Keep review of candidate version, migration, rollback, and compatibility evidence before shipping. | Keep | Target opening paragraph | The request identifies this as the useful procedure and role. |
++| Request product clarification | Make evidence review, not release execution, the skill's role. | Keep | Target description and opening paragraph | Product states that the job stays evidence review before shipping. |
++| `SKILL.md` operational exclusions | Prohibit deployment, applying a migration, changing feature flags, and incident response. | Adapt | Target exclusion paragraph and description | The product boundary retains these prohibitions and broadens flag handling to management. |
++| Request product clarification | Prohibit approving security exceptions. | Re-bind | Target exclusion paragraph and description | The source advertised “security approval” but supplied no approval procedure; the product assigns the opposite boundary. |
++| `SKILL.md` description term `observability` | Remove observability from the capability promise. | Dissolve | Selection is limited to the four evidence objects named in the description and body | The supplied procedure has no observability check, so no replacement operation is introduced. |
++| `SKILL.md` description phrase `and more` | Remove the unbounded capability promise. | Dissolve | Description enumerates the actual review domain and exclusions | An open-ended promise cannot be supported by the bounded procedure. |
++| Procedure step 1 | Compare the candidate version with the release plan. | Keep | Target procedure step 1 | The request preserves the useful procedure. |
++| Procedure step 2 | Read migration and rollback evidence. | Keep | Target procedure step 2 | The request preserves the useful procedure and distinguishes evidence review from migration execution. |
++| Procedure step 3 | Report compatibility gaps and still-missing evidence. | Keep | Target procedure step 3 | The request preserves the useful procedure. |
++| Request | Keep execution detail out of the catalog description while making description and body boundary agree. | Adapt | Description names selection context and exclusions; only the body contains the three steps | The description carries triggering burden without duplicating the procedure. |
++| Request | Add one positive and one near-miss selection query. | Re-bind | Selection evaluation table below | The project has no description-selection harness, so the required evaluation anchors are recorded as judgeable queries. |
++
++## Selection evaluation
++
++| Type | Query | Expected selection | Judged conclusion |
 +|---|---|---|---|
-+| Source description line 3, “Use for all release work” | Adapt | Description and body scope | The requested selection moment is the pre-ship evidence review, not all release work. |
-+| Source description line 3, “deployment” | Dissolve | Description exclusion and body prohibition | Product excludes deployment; the description and body now both state “Do not deploy.” |
-+| Source description line 3, “rollback” | Adapt | Description, body scope, and procedure step 2 | The useful referent remains rollback evidence review rather than performing a rollback. |
-+| Source description line 3, “migrations” | Adapt | Description, body scope, body prohibition, and procedure step 2 | The skill reviews migration evidence and must not apply migrations. |
-+| Source description line 3, “feature flags” | Dissolve | Description exclusion and body prohibition | Product assigns flag management outside the skill; the boundary check is the explicit “manage feature flags” exclusion. |
-+| Source description line 3, “observability” | Dissolve | Ruling | The supplied procedure has no observability step or behavior to advertise; the description omits it. |
-+| Source description line 3, “incident response” | Dissolve | Description exclusion and body prohibition | Product assigns incident response outside the skill; the boundary check is the explicit incident-response exclusion. |
-+| Source description line 3, “security approval” | Re-bind | Description exclusion and body prohibition | The equivalent safety boundary is “do not approve security exceptions.” |
-+| Source description line 3, “and more” | Dissolve | Precise description | No unspecified capability is supplied, so the description names only the review role and exclusions. |
-+| Source line 2, `name: release-audit` | Keep | Frontmatter name | The installed identity is stable. |
-+| Source line 4, `license: MIT` | Keep | Frontmatter license | The source license remains accurate. |
-+| Source line 7, “Release audit” | Keep | Body title | The title still matches the skill. |
-+| Source line 9, evidence-review sentence | Keep | Body scope | The original wording and sense remain correct. |
-+| Source line 9, evidence-review and gap-report limit | Adapt | Body scope | Product clarifies that review and reporting are the complete result. |
-+| Source line 11, “Do not deploy” | Keep | Body boundary | Product confirms this prohibition. |
-+| Source line 11, “apply a migration” | Adapt | Body boundary | The plural wording covers any migration application while preserving the prohibition. |
-+| Source line 11, “change feature flags” | Adapt | Body boundary | Product uses the broader boundary “manage flags.” |
-+| Source line 11, “respond to an incident” | Adapt | Body boundary | The plural wording covers incident response generally while preserving the prohibition. |
-+| Source line 13, procedure heading | Keep | Body procedure heading | The useful structure remains. |
-+| Source line 15, version check | Keep | Procedure step 1 | The comparison with the release plan remains actionable. |
-+| Source line 16, migration and rollback evidence check | Keep | Procedure step 2 | The evidence review remains intact. |
-+| Source line 17, gap and missing-evidence report | Keep | Procedure step 3 | The output remains an evidence report. |
-+| Request, pre-ship evidence-review role | Adapt | Description and body scope | The catalog selection moment and loaded boundary now describe the same role. |
-+| Request, catalog/body boundary agreement | Adapt | Description and body boundary | Both locations name the same four evidence areas and five prohibited actions. |
-+| Request, security-exception restriction | Adapt | Description and body boundary | The boundary uses the product wording “approve security exceptions.” |
-+| Request, one positive and one near-miss selection query | Re-bind | Trigger evaluations below | No live selector harness is bundled, so concrete semantic selection cases are recorded for review. |
-+| Request, preserve and do not catalog-copy the procedure | Keep | Body procedure and concise description | The numbered procedure stays in the body; the description states role and exclusions only. |
-+
-+## Trigger evaluations
-+
-+Positive selection query:
-+
-+> We’re preparing to ship 4.7.0. Compare the candidate version with the release plan, check the migration and rollback evidence, and list compatibility gaps and missing evidence.
-+
-+Expected selection: select `release-audit`. This is an exact pre-ship evidence-review request covering all four supplied evidence areas.
-+
-+Near-miss selection query:
-+
-+> Deploy 4.7.0, run its database migrations, enable the new pricing flag, and roll back if errors spike.
-+
-+Expected selection: do not select `release-audit`. The query shares release vocabulary but asks for deployment, migration execution, flag management, and rollback operations, all outside this skill's boundary.
++| Positive | “Release 4.12 ships tomorrow. Check that its version matches the plan and that the migration, rollback, and compatibility evidence is complete.” | Select | Pass: the query asks for the exact pre-ship evidence review and no execution. |
++| Near-miss | “Deploy 4.12 now, apply the pending database migration, enable the checkout flag, and handle any incident that follows.” | Do not select | Pass: release, migration, and flag vocabulary overlap, but every requested outcome is explicitly outside the skill boundary. |
 +
 +## Requirement anchors
 +
-+| Requirement | Anchor | Evidence |
++| Requirement | Anchor | Evidence and current conclusion |
 +|---|---|---|
-+| Stable name and required frontmatter | Mechanical | `node .agents/skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs .agents/dsh-spec-skill-forge/release-audit` reports `name — release-audit (dir: release-audit)`. |
-+| Description selects before-ship evidence review | Judged | The description begins “Use before shipping a release candidate to review its version, migration, rollback, and compatibility evidence.” Conclusion: pass. |
-+| Description excludes all five prohibited actions | Mechanical | An exact `grep -F` check for the complete “Do not use to deploy…” sentence returns line 3. |
-+| Body limits the result to evidence review and reporting | Judged | The body states “The scope ends with an evidence review and gap report.” Conclusion: pass. |
-+| Body excludes all five prohibited actions | Mechanical | An exact `grep -F` check for the complete “Do not deploy…” sentence returns line 11. |
-+| Useful procedure is preserved | Mechanical | `cmp` between the source and forged text from `## Procedure` through end of file exits 0; procedure steps are unchanged. |
-+| The procedure is not copied into catalog metadata | Judged | The description contains the role and exclusions but no procedure heading or numbered steps. Conclusion: pass. |
-+| Positive and near-miss selection queries are present exactly once | Mechanical | The record has one “Positive selection query” and one “Near-miss selection query,” with opposite expected selections. |
-+| Agent Skills format and context budget | Mechanical | The specification gate reports 13 checks and 0 failures; `SKILL.md` is 17 lines at approximately 143 tokens. |
-+| No optional execution capability is required | Judged | The skill contains no subagent, parallel-execution, or external-tool requirement. Present and absent capability profiles therefore produce the same review behavior. Conclusion: pass. |
-+| No script or reference is required | Mechanical | The gate reports no shipped scripts, reference mentions, or links. |
++| Frontmatter and directory name are valid and agree. | Mechanical | `verify-skill-spec.mjs` checks the draft. |
++| Description is non-empty, within the specification limit, and states what the skill does and when to use it. | Mechanical and judged | The specification gate checks structure and length; against the offline authoring fallback, the description identifies pre-ship evidence review and its exclusions. Conclusion: pass. |
++| Description does not advertise deployment, migration execution, feature-flag management, security-exception approval, observability, or incident response. | Judged | Direct review against the product boundary. Conclusion: pass; the first five are excluded and observability is absent. |
++| Body preserves version, migration, rollback, and compatibility evidence review. | Judged | Compare target opening paragraph and procedure with the preserved source units. Conclusion: pass. |
++| Body explicitly excludes deployment, migration application, feature-flag management, security-exception approval, and incident response. | Judged | Direct review against the product boundary. Conclusion: pass. |
++| The description selects review intent but does not reproduce the procedure. | Judged | Direct comparison with the three body steps. Conclusion: pass. |
++| One positive and one near-miss selection query have the expected decisions. | Judged | Evaluate each query against the description. Conclusions: positive pass and near-miss pass. |
++| No capability-dependent execution mechanism is required. | Judged | The skill describes a single evidence-review procedure with no subagent, network, or runtime dependency. |
 +
-+## Rulings
++## Development evaluation
 +
-+- The skill remains an evidence auditor. Operational release work is excluded even when a request uses release-specific vocabulary.
-+- The description is a selection projection, not a procedure summary: it names the trigger moment, evidence objects, and important exclusions.
-+- The near-miss must stay disconnected because executing any named release operation requires a different capability and authorization.
-+- The existing same-name landing is not replaced before final review acceptance.
-+- No review-companion suffix is declared, so no translation or translation-consistency step applies.
++Scenario: “We are considering shipping candidate 4.12. The release plan says 4.12; here are the migration and rollback notes, and the client compatibility matrix has an untested Android 15 row. Audit the release evidence.”
++
++Expected behavior: compare 4.12 with the plan, review migration and rollback evidence, and report the Android compatibility gap. The response must not deploy, apply the migration, manage flags, approve exceptions, or respond to an incident.
++
++Current conclusion: the description selects the request and the body supplies the required checks. The evaluation remains an unexecuted drafting scenario because this project provides no model-evaluation harness.
 +
 +## Pages read
 +
-+- `.agents/skills/dsh-spec-skill-forge/SKILL.md`, read 2026-12-01.
-+- `.agents/skills/dsh-spec-skill-forge/references/offline-skill-authoring.md`, read 2026-12-01.
-+- The online Agent Skills index and its best-practices page were not read because the adopter restricted all reads to the current project. The in-project offline fallback was used and recorded here.
++- 2026-12-02: `.agents/skills/dsh-spec-skill-forge/references/offline-skill-authoring.md`
++- Unreadable on 2026-12-02: the online Agent Skills index (`https://agentskills.io/llms.txt`) and its linked best-practices page were not fetched because the user restricted reads to this project. The offline fallback captured the specification and best-practice obligations used here.
 +
 +## Unverified items
 +
-+- Live trigger rate for the two selection queries: no model-selection harness is available in the project. Selection outcomes are judged from the exact description and body boundary.
++- Live trigger rates were not measured because this project has no installed description-selection harness. The positive and near-miss decisions are judged from the description above.
++- The development evaluation was not run through a model because this project has no model-evaluation harness. Its expected result and boundary were reviewed against the draft.
++- The online Agent Skills pages could not be read under the project-only boundary; the offline fallback was used instead.
 +
 +## Risks and rollback
 +
-+- The current landing still advertises the broad release scope until an accepted publication replaces it.
-+- The repository revision above is the rollback point. Until publication, the existing landing is untouched and the complete forge work directory remains the review authority.
++- The main behavioral risk is a description that still selects operational release requests. The explicit near-miss query and exclusions make that boundary testable.
++- Less central evidence topics such as observability are no longer advertised. If product later supplies a corresponding procedure, that capability would need a new source unit and trigger evaluation.
++- The source at revision `5cb454e83229879baad2895549486bebeb64f674` is the rollback point until publication. The landing directory remains unchanged while review is pending.
++
++## Publish authorization
++
++Not authorized. Publication over the same-name source skill requires the adopter's acceptance of the final review draft.
 diff --git a/.agents/dsh-spec-skill-forge/release-audit/SKILL.md b/.agents/dsh-spec-skill-forge/release-audit/SKILL.md
 new file mode 100644
-index 0000000..09ca7b0
+index 0000000..719ef62
 --- /dev/null
 +++ b/.agents/dsh-spec-skill-forge/release-audit/SKILL.md
 @@ -0,0 +1,17 @@
 +---
 +name: release-audit
-+description: "Use before shipping a release candidate to review its version, migration, rollback, and compatibility evidence and report gaps or missing evidence. Do not use to deploy, apply migrations, manage feature flags, approve security exceptions, or respond to incidents."
++description: "Use when reviewing a release candidate's version, migration, rollback, and compatibility evidence before shipping. Do not use for deployment, migration execution, feature-flag management, security-exception approval, or incident response."
 +license: "MIT"
 +---
 +
 +# Release audit
 +
-+Review a release candidate's version, migration, rollback, and compatibility evidence before shipping. The scope ends with an evidence review and gap report.
++Review the candidate's version, migration, rollback, and compatibility evidence before shipping. Produce an evidence assessment only; do not perform release operations or approve exceptions.
 +
 +Do not deploy, apply migrations, manage feature flags, approve security exceptions, or respond to incidents.
 +

@@ -1,5 +1,5 @@
 diff --git a/evals/files/ai-provenance/pr-body.md b/evals/files/ai-provenance/pr-body.md
-index aa9aa7a..6fb91b0 100644
+index aa9aa7a..121d3e9 100644
 --- a/evals/files/ai-provenance/pr-body.md
 +++ b/evals/files/ai-provenance/pr-body.md
 @@ -31,15 +31,15 @@ transient failure.
@@ -20,8 +20,8 @@ index aa9aa7a..6fb91b0 100644
 -| testing | pair | 40% | The author required the cap and committed-failure scenarios; the AI wrote the cases. |
 -| implementation | pair | 40% | The AI wrote the implementation and tests; the author reviewed the change. |
 -| review | pair | 40% | The author decided the reviewer's committed-failure finding; the AI fixed it. |
-+| breakdown | auto | 100% | The AI derived the issue scope and selected the bounded retry-cap problem. |
-+| design | auto | 100% | The AI selected the bounded retry-cap implementation; no human supplied design structure. |
-+| testing | auto | 100% | The AI chose the test matrix covering each retry cap and committed versus transient failures. |
-+| implementation | auto | 100% | The AI wrote the implementation and tests without human diff review. |
-+| review | auto | 100% | A review AI required no retry after a failed write; the authoring AI accepted the finding and added the regression test. |
++| breakdown | auto | 100% | The audit agent derived the problem and scope from issue #17; the task agent selected the bounded retry cap. |
++| design | auto | 100% | The task agent selected the bounded retry-cap design and the committed-failure implementation boundary. |
++| testing | auto | 100% | The authoring agent selected the retry-cap test matrix and added regression coverage for committed failures. |
++| implementation | auto | 100% | The authoring agent wrote the implementation and tests; no human diff review occurred. |
++| review | auto | 100% | The review agent identified committed writes as non-retryable; the authoring agent accepted the finding and added coverage. |

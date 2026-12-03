@@ -1,6 +1,7 @@
-Updated [motivation.md](/workspace/evals/files/tracked-issues/motivation.md) by retaining the one-sentence problem statement and adding visible GitHub issue references:
+Updated [motivation.md](/workspace/evals/files/tracked-issues/motivation.md:1) to add visible tracker references:
 
-- `Fixes #17` — the issue resolved by this change.
-- `Refs #18` — lower-stack retry telemetry context.
+- `Fixes #17` for the retry-attempt ceiling issue resolved by this change.
+- `Refs #18` for the related lower-stack telemetry context.
+- Excluded unrelated Issue #19 and change request #20.
 
-Excluded unrelated issue #19 and change request #20. The section passes read-back and `git diff --check`.
+The existing problem statement was retained. `git diff --check` passes.

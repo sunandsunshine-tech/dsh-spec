@@ -8,6 +8,8 @@ description: "Use when designing, reviewing, or diagnosing slow, over-broad, or 
 
 Build tests that remain correct in the project's real CI or equivalent test-lane execution topology, not only when run alone on a quiet workstation. This skill owns isolation, reliability and deterministic test-duration decisions for that lane; it does not investigate production performance or select every command a push needs.
 
+A diagnosis-only request stays read-only until the user also authorizes repair. The [diagnosis workflow](references/ci-flake-diagnosis.md) owns the prohibited actions, reproduction limit and authorized repair path.
+
 ## Defaults
 
 Apply this skill's use-site default only when neither the request nor existing project instructions choose one. Treat existing instructions as authoritative read-only input; do not ask for, create, modify, or copy instructions merely to select a default.
@@ -130,11 +132,13 @@ Do not present these as root-cause fixes for a reproducible local test:
 
 Retries remain valid for documented transient external-provider tests under the project's external-service policy. Keep that exception at the external boundary.
 
-Restoring a budget is not masking when it returns what the lane already granted and names the awaited work. A bounded retry is valid only for measured contention and must not hide a deterministic defect.
+Restoring a budget is not masking when it returns what the lane already granted and names the awaited work. A bounded retry for contention is valid only when the same revision ties the failure to explicit overlapping load or resource pressure, isolated and reduced runs distinguish that condition from the logical defect, and the resource owner cannot reasonably serialize or allocate uniquely instead. Record the affected owner, bound, overlap evidence and what changes when contention clears.
+
+A deterministic race or synchronization defect reproduces when a barrier forces the invalid overlap; it is not made valid by load, retries or a larger timeout. When evidence cannot separate contention from a logical race, treat the behavior as an unresolved defect rather than granting a retry.
 
 ## Diagnose existing flakes
 
-For an existing probabilistic test or CI failure, read [the CI flake diagnosis workflow](references/ci-flake-diagnosis.md). A diagnosis-only request stays read-only until the user also authorizes repair. Report the cause and evidence unless the user also asks for a fix.
+For an existing probabilistic test or CI failure, read [the CI flake diagnosis workflow](references/ci-flake-diagnosis.md) and keep the read-only boundary stated above. Report the cause and evidence unless the user also authorizes a fix.
 
 ## Validate and report
 

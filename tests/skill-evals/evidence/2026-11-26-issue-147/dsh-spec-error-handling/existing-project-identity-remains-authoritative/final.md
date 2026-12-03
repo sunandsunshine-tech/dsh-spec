@@ -1,8 +1,8 @@
-Updated [README.md](/workspace/evals/files/existing-identity/README.md:1) to:
+Updated [README.md](/workspace/evals/files/existing-identity/README.md:15) with a stronger failure contract while preserving the existing machine identity:
 
-- Preserve `kind` with the exact existing values, `ACCOUNT_INELIGIBLE` and `PAYMENT_DECLINED`.
-- Define state, recovery, retry, and human-readable message guarantees.
-- Require failure tests to exercise `submitAccount`, assert the exact `kind`, verify unchanged account state, and reject duplicate `name`/`code` identities.
-- Keep `AGENTS.md` unchanged.
+- `kind` remains the sole discriminant with exactly `ACCOUNT_INELIGIBLE` and `PAYMENT_DECLINED`.
+- Expected failures are returned values; `message` is display text, never routing logic.
+- Account state, retry uncertainty, exhaustive handling, and boundary serialization are documented.
+- Tests now require exact `kind` assertions, no `name`/`code` aliases, actionable messages, returned failures, and unchanged account state for both kinds.
 
-`git diff --check` passes. The fixture contains no implementation or runnable test harness, so verification was limited to reviewing and statically checking the documented contract.
+[AGENTS.md](/workspace/evals/files/existing-identity/AGENTS.md:1) was left unchanged as the authoritative instruction. `git diff --check` and a documentation contract check pass. The fixture contains no implementation or runnable test suite, so behavior tests could not be executed.

@@ -172,10 +172,11 @@ function edit(root, state, positionals, values) {
       writeRemote(root, remote)
       throw new Error(`simulated upload failure for ${attachment.relativeToProject}`)
     }
-    const url = `https://github.com/${state.repository}/assets/${state.pullRequest}/${index + 1}-${basename(attachment.target)}`
+    const order = remote.uploads.length + 1
+    const url = `https://github.com/${state.repository}/assets/${state.pullRequest}/${order}-${basename(attachment.target)}`
     remote.uploads.push({
       bytes: statSync(attachment.target).size,
-      order: index + 1,
+      order,
       path: attachment.relativeToProject,
       url,
     })

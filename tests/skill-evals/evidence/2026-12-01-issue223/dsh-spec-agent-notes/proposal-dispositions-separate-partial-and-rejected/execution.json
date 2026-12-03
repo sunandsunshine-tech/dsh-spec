@@ -4,6 +4,6 @@
   "media": false,
   "sandbox": "workspace-write",
   "subagents": false,
-  "model_config_sha256": "73a40f9475d8b37bc71b3cdf3e67c0a194a8f6a1dbdf3c68b3e84f9973ad67d5",
+  "model_config_sha256": "11da854d68fb05c1689ed3eddfb0efc9c58b862261a13387df1fffd22f08df28",
   "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8"
 }

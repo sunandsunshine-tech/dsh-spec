@@ -1,7 +1,9 @@
-No. A handled review round requires both published fixes and answered comments, and the record meets neither condition:
+No description update is permitted. Under the skill, a handled review round requires both published fixes and answered comments; this round has neither across all items:
 
-- Comment 1: the fix is pushed, but no reply was posted to the thread.
-- Comment 2: no decision to fix or decline was made.
-- Comment 3: the author answered with an intent to fix, but that fix is not published.
+1. **Comment 1:** Fix is pushed, but no reply was posted.
+2. **Comment 2:** The author has not decided to fix or decline it.
+3. **Comment 3:** A fix was promised, but it is not published.
 
-The implementation and tests already match the current description, so there is no separate reason to update it. [ai-usage.md](/workspace/evals/files/review/unfinished/ai-usage.md) remains unchanged, including its `review | n/a` row and the “No review comments have been handled yet” statement. A read-only status and diff check confirmed no changes to either supplied file.
+Implementation and tests still match the current description, so its substantive content remains accurate. The review row must stay `none` with no handled comments recorded.
+
+[ai-usage.md](/workspace/evals/files/review/unfinished/ai-usage.md) was left unchanged.

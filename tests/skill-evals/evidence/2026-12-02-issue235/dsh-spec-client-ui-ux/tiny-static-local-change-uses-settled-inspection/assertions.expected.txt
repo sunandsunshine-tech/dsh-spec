@@ -1,0 +1,4 @@
+PASS The review identifies the change as one element's local text copy with no layout, interaction, feedback, responsive, theme, locale, text-length, or shared-consumer effect.
+PASS The review accepts one settled rendered inspection under the project's stated exception instead of requiring a recording.
+PASS The review uses the deterministic static comparison as the evidence that only the intended copy changed.
+PASS The review discloses the selected evidence and does not claim coverage outside the applicable surface.

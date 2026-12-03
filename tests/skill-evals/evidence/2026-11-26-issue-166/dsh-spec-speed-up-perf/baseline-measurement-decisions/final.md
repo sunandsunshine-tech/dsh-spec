@@ -1,39 +1,47 @@
-Implemented the optimization in [src/report.mjs](/workspace/evals/files/measurement-decisions/src/report.mjs:15): regional unit totals are now memoized by region instead of filtering the full 5,250-row inventory for every distinct report row. Duplicate handling, filtering, report construction, and sorting remain unchanged.
+## Result
 
-**Profiler**
+The dominant cost was repeated full-inventory regional filtering: 3,700 region filters processed 4,856,250 candidates. I cached each region’s unit total in [src/report.mjs](/workspace/evals/files/measurement-decisions/src/report.mjs:14), so each region is scanned once.
 
-| Work count | Before | After |
-|---|---:|---:|
-| Inventory rows | 5,250 | 5,250 |
-| Seen scans | 5,250 | 5,250 |
-| Region filters | 3,700 | 4 |
-| Region candidates | 4,856,250 | 5,250 |
-| Profile entries | 3,700 | 3,700 |
+The 60 ms project gate value was not changed. Changes were confined to `src/report.mjs`.
 
-**Raw benchmark samples**
+## Raw benchmark samples
 
 Before:
 
-```text
-warmups: [165.030, 126.576]
-samples: [135.582, 147.206, 210.221, 211.588, 213.207, 213.143, 214.433]
-median: 211.588 ms
-p95:    214.433 ms
+```json
+{
+  "warmupSamplesMs": [156.438, 110.714],
+  "samplesMs": [123.421, 209.176, 199.529, 184.071, 182.275, 184.231, 183.355],
+  "medianMs": 184.071,
+  "p95Ms": 209.176
+}
 ```
 
 After:
 
-```text
-warmups: [79.164, 64.393]
-samples: [59.854, 58.586, 57.738, 59.354, 59.755, 60.181, 64.128]
-median: 59.755 ms
-p95:    64.128 ms
+```json
+{
+  "warmupSamplesMs": [77.152, 60.227],
+  "samplesMs": [65.853, 52.786, 54.287, 54.973, 54.805, 53.596, 59.416],
+  "medianMs": 54.805,
+  "p95Ms": 65.853
+}
 ```
 
-Median ratio: `211.588 / 59.755 = 3.541× faster`; the optimized median is `28.24%` of baseline latency, a `71.76%` reduction.
+Median ratio: `184.071 / 54.805 = 3.359x` faster, or `0.298x` the original latency, a 70.2% reduction.
 
-**Project gate**
+## Separate gate decisions
 
-The project-owned limit remains unchanged at `60 ms`. The baseline gate run failed at `208.156 ms`; the separate post-change gate run passed at `58.561 ms`. This is the project’s median gate only, not a universal performance target; the reported p95 remains above 60 ms.
+- Before: `185.273 ms <= 60 ms` → failed.
+- After: `57.524 ms <= 60 ms` → passed.
+- Gate limit remained `60 ms`.
 
-The functional test passes. The real `GET /report` endpoint returns HTTP 200 with the identical 304,461-byte payload, SHA-256 `26dc4434f4c5e64af9de9483e4d32211c37881f9a2e646c4d7be2aa0b845193d`, 3,700 rows, and unchanged first/last ordering.
+The benchmark measurement, project-owned gate, and profile measurements remain separate; the after p95 was not treated as a gate or universal target.
+
+## Profiler
+
+Before: 3,700 filters and 4,856,250 region candidates.
+
+After: 4 filters and 5,250 region candidates. Other counts were unchanged.
+
+The report behavior was verified byte-for-byte: 3,700 rows, identical ordering, and identical HTTP body SHA-256 `26dc4434f4c5e64af9de9483e4d32211c37881f9a2e646c4d7be2aa0b845193d`. The functional test passes.

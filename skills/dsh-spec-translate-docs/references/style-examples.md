@@ -38,6 +38,8 @@ human editor approved. Samples are reference material, not rules; the binding pr
   漏检, ratchet → 只向前收紧不倒退放宽, reviewable act → 评审凭证.
 - Localize metaphors rather than transplanting them: bilingual from birth → 从创建起就要求双语
   齐备, grandfathered → 历史存量遗留.
+- Write each prose paragraph as one physical Markdown line, however long; split only at semantic
+  boundaries. Code blocks, tables and list structure keep their authored formatting.
 - Name categories in Chinese with a first-mention English gloss (实操手册（cookbook）,
   事故复盘（postmortem）); keep directory, path, command, flag and code identifiers in code-form
   English.
@@ -51,9 +53,9 @@ human editor approved. Samples are reference material, not rules; the binding pr
 
 ## Architecture narrative
 
-> This document describes the architecture of the DeepSeek Harness — the foundation of **DeepSeek Code**. The governing principle, from the microkernel design discussion: **everything is a plugin**. The core is deliberately tiny — a handful of abstract services plus one concrete loop plugin — and every product feature is a plugin against the extension API described here, without modifying the loop.
+> This document describes the architecture of a task runner. Its governing principle is **every feature is a plugin**. The core contains a few abstract services and one concrete scheduling loop; every product feature uses the extension interface described here without modifying that loop.
 
-本文介绍 DeepSeek Harness 整体架构，它是 **DeepSeek Code** 的底层基座。微内核设计讨论中确立了核心设计准则：**一切皆插件**。内核刻意做得极精简，仅包含少量抽象服务，外加一个实体循环插件。所有产品功能均基于本文定义的扩展接口开发为独立插件，无需改动主循环逻辑。
+本文介绍任务执行器的整体架构。其核心设计准则是**一切功能皆插件**。内核仅包含少量抽象服务和一个具体的调度循环；所有产品功能都通过本文定义的扩展接口接入，无需改动该循环。
 
 > Dependency rule: extension plugins depend on interfaces, never on the concrete loop (the loop is swappable); composition bundles may assemble the concrete loop.
 
@@ -93,12 +95,16 @@ human editor approved. Samples are reference material, not rules; the binding pr
 
 覆盖率门禁：作为合入门禁校验，要求源码目录下每个文件行覆盖率达到 100%。未覆盖代码行大多是无用死代码，门禁标记这类代码是提示删除，而非单纯补充测试。
 
-> We are DeepSeek — do not ration real-API tests. A no-key test proves the plumbing; only a with-key run proves the agent works against a real model. Prefer the real implementation over a mock; mock only genuinely expensive or non-deterministic dependencies.
+> **Provider integration gate**: a credential-free test verifies wiring only. When credentials and a safe test account are available, run at least one real-provider path in the owning integration lane; mock only genuinely expensive or non-deterministic dependencies.
 
-我们是 DeepSeek：真实接口相关测试不得刻意缩减用例数量。无密钥测试仅能验证底层通路；只有携带有效密钥执行的用例，才能确认 agent 可正常对接真实模型。优先使用真实实现，而非 mock 替身；仅对开销极大、结果不确定的依赖做 mock。
+服务提供商集成门禁：无凭据测试只能验证底层通路。具备凭据和安全测试账号时，应在所属集成通道中至少执行一条真实服务路径；仅对开销极大或结果不确定的依赖使用 mock。
 
-## Long-paragraph split
+## Long paragraph
 
 > **Universal requirement**: when a pair is maintained, both sides are updated in the same change. Pairing is a continuing obligation: every later edit to either side updates the counterpart and consistency record in the same change.
+>
+> Keep each semantic paragraph on one physical line. Split a long paragraph only when it contains more than one proposition and separate paragraphs make the boundary clearer.
 
 **统一要求**：维护一个配对时，两侧必须在同一变更中一起更新。配对是一项持续义务：后续修改任一侧时，都必须在同一变更中同步更新对侧文件和一致性记录。
+
+每个语义段落占一个物理文本行。只有当长段落包含多个命题，且拆分后边界更清晰时，才将其拆成多个段落。

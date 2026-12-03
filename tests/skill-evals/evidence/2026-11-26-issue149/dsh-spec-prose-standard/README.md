@@ -1,6 +1,7 @@
 # Prose standard behavior and trigger evidence
 
-Model: host-configured `deepseek-flash`; Codex CLI `0.171.0-alpha.13`. Run date: 2026-11-26.
+Model: host-configured `deepseek-flash`; Codex CLI `0.171.0-alpha.13`. Behavior run date: 2026-12-02.
+Trigger evidence date: 2026-11-26.
 
 ## Behavior runs
 

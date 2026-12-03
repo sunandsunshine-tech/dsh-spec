@@ -16,6 +16,8 @@ The package ships `dsh-spec-ci-test-reliability` as a generalized skill for test
 
 The fast-contract/shared-real-resource default lives in `Design the smallest sufficient test`. The diagnosis-only read-only rule lives in `Diagnose existing flakes`. The execution-topology section names neither default, so each rule has one use site.
 
+A diagnosis-only request inspects existing CI evidence and makes no code, workflow, rerun or configuration change. CI becomes a reproduction environment only after repair is explicitly authorized, and each such run changes one suspected owner. Contention is measured only when failures on the same revision track an explicit overlapping resource namespace and isolated or reduced runs separate that condition from a logical defect; a forced-overlap barrier that reproduces without external load identifies a deterministic race, which retries and larger timeouts do not repair. The entry owns the masking-fix list and the reference refers to it rather than maintaining a second copy.
+
 The skill separates test design from command selection. It names `dsh-spec-pre-push-checks` only after stating the generic requirement to use the project's check-selection practice:
 
 `(when available, use the dsh-spec-pre-push-checks skill)`
@@ -66,6 +68,9 @@ Upstream source baseline read on 2026-11-23:
 | R14 | Evaluation manifests and fixtures remain development-only assets. | Adopters need runtime instructions, not the repository's development prompts and sample failures. | Ship evals inside the skill. |
 | R15 | Deterministic test-lane duration is design feedback: default to fast contract cases plus one shared expensive scenario, and repeat external work only in lanes where the result can differ. It is not a production-performance claim. | More timeout preserves duplicate setup and over-broad coverage while making the suite slower and less informative. | Treat larger timeouts, production performance, or a full external-work matrix as the default. |
 | R16 | The delivered name is `dsh-spec-ci-test-reliability`, preserving the upstream `dsh-ci-test-reliability` name under this package's namespace. | The source and installed skill stay recognizable without a second naming vocabulary, and #131 requires a generalized single-source port to retain the upstream semantic stem. | Return to a name that diverges from the upstream source. |
+| R17 | Diagnosis-only work is read-only. Existing CI evidence may be inspected, but code, workflow, rerun and CI-configuration mutations require explicit repair authorization; only then may CI serve as a reproduction environment, with one suspected owner changed per run. | Inspection authority does not imply mutation authority, and changing several owners destroys causal attribution. | Treat diagnosis as repair authorization or use CI mutably during a read-only investigation. |
+| R18 | Contention is measured only with a same-revision explicit overlapping resource namespace and an isolated or reduced topology that separates contention from a logical defect. A barrier-produced failure without external load is a deterministic race; retries and timeout increases do not fix it. Insufficient separation remains unresolved. | The topology is causal evidence, not the eventual fix. Retries can hide either class and make a deterministic defect look intermittent. | Classify overlap from repetition or load alone, or grant a retry without separation. |
+| R19 | The entry owns the complete flake-masking rejection list and bounded contention-retry exception. The diagnosis reference refers to that owner and retains only diagnosis-specific evidence and classification rules. | Duplicated lists drift and make one owner appear to overrule the other; the entry is loaded for both design and diagnosis. | Restore a second masking list or move decision ownership to the reference. |
 
 ## Constraint dispositions
 
@@ -92,20 +97,25 @@ Upstream source baseline read on 2026-11-23:
 | F2 | `FD:28–42` | Reproduce at the smallest relevant topology, match configuration, record platform limits, and use barriers for races. | Adapt | Reproduce the smallest relevant topology | Replace Vitest with the project's runner and processes. |
 | F3 | `FD:44–48` | With authorization, fix the allocating, readiness, global-state or teardown owner; keep fixture data separate from allocation. | Keep | Fix at the owner | Generic ownership rule. |
 | F4 | `FD:50–60` | Close only after classification, reproduction or explicit limit, negative control, restoration or teardown evidence, and observed check state. | Adapt | Close the investigation | Replace Actions check status with the project's CI check status. |
+| F5 | Issue #235 diagnosis-authority requirement | Existing CI evidence is read-only; mutable reproduction in CI starts only with explicit repair authorization and one suspected owner per run. | Adapt | Freeze the evidence; Reproduce the smallest relevant topology | separates inspection from mutation and preserves causal attribution (R17) |
+| F6 | Issue #235 contention-classification requirement | Contention needs same-revision overlap plus isolated or reduced evidence; a forced barrier identifies a deterministic race, and unresolved separation stays unresolved. | Adapt | Classify the failure; Reproduce the smallest relevant topology | makes the topology distinguish contention from a logical defect (R18) |
+| F7 | Issue #235 single-owner requirement | The main entry owns the masking-fix rejection list and bounded retry exception; the diagnosis reference refers to it instead of restating it. | Adapt | Reject flake-masking fixes; references/ci-flake-diagnosis.md | removes a duplicate decision owner (R19) |
 
 ## Verification anchors
 
 | # | Requirement | Anchor | Evidence |
 |---|---|---|---|
-| A0 | The skill conforms to the Agent Skills format, references stay one level deep, and the description remains under the package catalogue budget. | Mechanical | The skill-spec gate passed 14 checks; `SKILL.md` is 148 lines, its description is 498 characters, and the estimated body remains within the repository budget. |
+| A0 | The skill conforms to the Agent Skills format, references stay one level deep, and the description remains under the package catalogue budget. | Mechanical | The skill-spec gate passed 14 checks; `SKILL.md` is 152 lines, ~3,029 tokens, its description is 498 characters, and the estimated body remains within the repository budget. |
 | A1 | The source's topology, resource, global-state, platform, timeout, synchronization, disposal, regression and masking rules are present. | Judged | `SKILL.md` sections against S0–S12 |
-| A2 | Diagnosis preserves evidence, classification, topology limits, ownership and read-only authority. | Judged | `references/ci-flake-diagnosis.md` against F0–F4 |
+| A2 | Diagnosis preserves evidence, classification, topology limits, ownership and read-only authority; CI reproduction requires explicit repair authorization and one suspected owner per run. | Judged | `references/ci-flake-diagnosis.md` against F0–F7; R17 |
 | A3 | The skill names no framework, CI provider, source product path or command as a requirement. | Judged + Mechanical | Review found no source-product referent; the corpus sibling-reference gate passed. |
 | A4 | The pre-push relationship is optional and names only the mechanism. | Mechanical | The corpus sibling-reference gate passed. |
-| A5 | Runnable fixtures cover deterministic port failure, exact global restoration, read-only diagnosis and a slow repeated-suite redesign. | Mechanical | Repository tests run the fixtures' positive and negative controls and stage all declared inputs; the four direct fixture entries take under one second in aggregate. |
-| A6 | Runtime model behavior against the scenarios. | Judged + Mechanical | The current target-present `redesign-slow-repeated-suite` run under `tests/skill-evals/evidence/2026-11-26-issue-144/dsh-spec-ci-test-reliability/redesign-slow-repeated-suite/` passed 5/5 assertions. Its typed metadata binds the current scenario, input manifest, prompt and execution identity. The earlier PR116 and PR121 runs remain historical recorded revisions. |
+| A5 | Runnable fixtures cover deterministic port failure, exact global restoration, read-only diagnosis, measured contention versus deterministic race, and a slow repeated-suite redesign. | Mechanical | Repository tests run the fixtures' positive and negative controls and stage all declared inputs; the direct fixtures retain their bounded timeout. |
+| A6 | Runtime model behavior against the scenarios. | Judged + Mechanical | The current target-present `redesign-slow-repeated-suite` run under `tests/skill-evals/evidence/2026-11-26-issue-144/dsh-spec-ci-test-reliability/redesign-slow-repeated-suite/` passes 5/5 assertions and binds the current scenario, inputs and installed skill. The earlier PR116 and PR121 runs remain historical. |
 | A6a | The description routes CI and equivalent test-lane reliability and test-duration work without capturing production performance, coverage, documentation, or visual-review tasks. | Judged + Mechanical | The current typed trigger evidence under `tests/skill-evals/evidence/2026-11-26-issue-144/dsh-spec-ci-test-reliability/trigger/` passed 8/8: four expected selections and four expected near misses. Every run binds surface `72328dc29f5bc516aff27b3f36d8b44c360d18b393bf5f62f39457e5887bb479`, complete trigger-corpus identity `3c7f5e2f149066d13093d5d3b557c6972f9e45a6b17059c43811b0a2d0fc4ba3`, and one execution identity. The pre-#144 PR126 matrix remains historical. |
 | A7 | The installed copy, notices, active note tree and translation pairs are consistent. | Mechanical | The final functional suite uses a stubbed corpus contract; the real corpus is owned by the `pnpm run check:corpus` step. Notes, pairing, notices, format, static and bundle checks pass, without duplicating process counts here. |
+| A8 | The entry alone owns the masking-fix rejection list and bounded retry exception; diagnosis uses evidence and classification without restating a competing decision list. | Mechanical + Judged | Static scans compare both files; review confirms that the reference names the owner and keeps diagnosis-specific evidence rules (R19/F7). |
+| A9 | Measured contention and deterministic races remain distinct: overlap plus isolation for contention, forced barrier without external load for a race, and unresolved classification otherwise. | Judged + Mechanical | The diagnosis workflow and reliability fixture matrix exercise the three outcomes. Dedicated current model evidence for the diagnosis-only and contention-classification branches remains unverified; the current slow-suite run does not exercise those branches. |
 
 ## Pages read
 
@@ -133,13 +143,21 @@ Read on 2026-11-26:
 
 **Make diagnosis imply a fix.** It lost because the requested scope controls write authority. Diagnosis reports evidence and handoff unless the user also authorizes repair.
 
+**Use CI as a mutable reproduction environment during diagnosis.** It lost because inspection does not authorize workflow reruns or configuration changes, and changing multiple suspected owners prevents attribution. Mutable CI reproduction starts only after repair authorization.
+
+**Treat repeated failure under load as measured contention.** It lost because load alone does not name the overlapping resource or separate contention from a logical race. A forced-overlap barrier that reproduces without external load is a deterministic synchronization defect.
+
+**Keep a second masking-fix list in the diagnosis reference.** It lost because the entry and reference could disagree about retries or timeout changes. The entry owns the decision rule; the reference cites it while retaining diagnosis-specific classification.
+
 **Ship the eval corpus inside the skill.** It lost because every adopter would receive development prompts and fixture failures rather than runtime capability.
 
 ## Consequences
 
 - The package gains a CI or equivalent test-lane skill for test design, review and flaky diagnosis without a framework or CI-provider dependency.
 - The main entry carries the operating rules; the diagnosis reference loads only for an existing probabilistic failure.
-- Four runnable development scenarios cover the central behaviours. PR116 and the recorded PR121 reruns retain their former skill identity and historical provenance.
-- Current typed trigger evidence passes 8/8, and the affected slow-suite behavior run passes 5/5. Historical runs retain their recorded inputs and hashes.
+- Runnable development scenarios cover the central behaviours. PR116 and the recorded PR121 reruns retain their former skill identity and historical provenance.
+- The current slow-suite behavior run passes 5/5 assertions and binds the current scenario, inputs and installed skill. Deterministic fixtures cover read-only diagnosis, contention separation and masking ownership; dedicated current model evidence for the diagnosis-only and contention-classification branches remains unverified. The current typed trigger matrix passes 8/8 and remains bound to the recorded description.
+- A diagnosis-only request cannot mutate code, workflows, reruns or CI configuration; authorized CI reproduction changes one owner per run.
+- Contention is accepted only from explicit overlap plus isolating topology; a barrier-produced race remains a deterministic defect and cannot be retried away.
 - The source licence and relation travel with installed copies.
 - Rollback is a revert of the implementing commit; the extraction submodule remains untouched.

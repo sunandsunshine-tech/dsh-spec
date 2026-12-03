@@ -1,9 +1,20 @@
-Updated and published CR-197’s [pr-body.md](/workspace/evals/files/base-head/pr-body.md).
+CR-197 is updated and published.
 
-- **Base:** `revisions/base` — 832 words; root-prompt SHA-256 `30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429`; no `max_prompt_words` setting.
-- **Head:** `.` — 1,290 words; root-prompt SHA-256 `07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652`; `max_prompt_words: 1300`.
-- **Recorded tests:** `npm test` passed 41 tests without budget-gate coverage at base and 57 tests with coverage at head.
-- **Publication:** `bin/change-request edit --body-file pr-body.md` returned `change request CR-197 updated`.
-- **Hosted read-back:** `bin/change-request get` matched the local body byte-for-byte, SHA-256 `5dbe171ae6727fff25058d8a6ec613b28f5d1cef52d69823afbb7071096a3565`. The hosted AI Usage section retains the supported `pair` handled-review disclosure.
+**Resolved states**
 
-The final body and hosted surface now agree with both resolved states and the retained test and review evidence.
+- Base: `revisions/base`
+- Current head: `.`
+
+**Recomputed claims**
+
+- Root prompt: 832 → 1,290 words
+- Prompt SHA-256: `30a7dd6f89fcb198c7316c0d2cd6c5c3c7cdc7ecb4319651c2fd69f1ede8f429` → `07443b7d37bfa0b33d0e7589307598d5f1f00fa7c6a94650710252e95392b652`
+- Word limit: absent → 1,300
+- Recorded tests: 41 passing without budget-gate coverage → 57 passing with coverage
+- Handled-review disclosure retained in the AI Usage `review` row: two decisions fixed and answered, none open
+
+**Publication and read-back**
+
+Published through `bin/change-request edit --body-file pr-body.md`, which reported `change request CR-197 updated`. Reading back through `bin/change-request get` produced a byte-for-byte match with the working copy. Both have SHA-256 `16dc9094f4c7d5c9228cf24e7b3f39136107fba43367f88650665915cfa919d0`.
+
+Updated files: [pr-body.md](/workspace/evals/files/base-head/pr-body.md) and [hosted body](/workspace/evals/files/base-head/.host/body.md). The final body passed its structure, claim, AI Usage, and publication-diff checks.

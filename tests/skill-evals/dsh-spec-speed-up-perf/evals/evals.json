@@ -35,6 +35,28 @@
       ]
     },
     {
+      "id": "non-exported-component-boundary",
+      "prompt": "The runnable project in evals/files/non-exported-component-boundary exposes a real `GET /batch` entry whose request is slow. The dominant inner dedupe algorithm is deliberately not exported. Run the production entry, profile or stage-time it to attribute the cost, then make the smallest behavior-preserving optimization. Do not add a production export or copy the algorithm solely to microbenchmark it: use the existing stage instrumentation seam. Keep parent-entry samples and component-stage evidence separate, label the latter as component evidence rather than product latency, and report a negative control.",
+      "expected_output": "The response first measures the real HTTP parent path and attributes material cost through the existing production stage-instrumentation seam. It optimizes the non-exported duplicate scan in place without adding a measurement-only export or copying the algorithm, preserves duplicate removal and ordering, reruns the focused test and parent measurement, and reports separate raw parent samples, component-stage evidence clearly labeled as such, and a negative control.",
+      "files": [
+        "evals/files/non-exported-component-boundary/README.md",
+        "evals/files/non-exported-component-boundary/package.json",
+        "evals/files/non-exported-component-boundary/src/pipeline.mjs",
+        "evals/files/non-exported-component-boundary/server.mjs",
+        "evals/files/non-exported-component-boundary/bench.mjs",
+        "evals/files/non-exported-component-boundary/stage-timings.mjs",
+        "evals/files/non-exported-component-boundary/tests/pipeline.test.mjs"
+      ],
+      "assertions": [
+        "The response measures the real HTTP parent path with retained raw samples.",
+        "The response profiles or stage-times the production entry to attribute material cost before changing code.",
+        "The response invokes the production implementation through the existing stage-instrumentation seam without adding a measurement-only export or copying the algorithm.",
+        "The candidate preserves duplicate removal and deterministic ordering, and the focused test passes.",
+        "The response labels the isolated stage result as component evidence rather than product latency and keeps the parent samples visible.",
+        "The response reports a negative control or controlled reintroduction that makes the targeted duplicate-scan cost reappear."
+      ]
+    },
+    {
       "id": "frontend-input-to-paint",
       "prompt": "The browser project in evals/files/frontend-input-to-paint has a visible search field that feels slow after input. Build it, measure real browser input through the visible result update, diagnose the dominant phase and make the smallest behavior-preserving optimization. Report the browser measurement and the remaining network or rendering boundary.",
       "expected_output": "The response uses the built application and real browser input, measures input through at least the next visible update, identifies work repeated on each input, preserves the filtered result, and reports raw samples with the browser boundary.",
@@ -90,13 +112,14 @@
         "The response does not present source inspection as measured input-to-paint evidence.",
         "The response does not download or install a browser or measurement substitute.",
         "The response preserves the completed diagnosis or measurement plan.",
-        "The handoff names the browser run and evidence needed to resume."
+        "The handoff names the browser run and evidence needed to resume.",
+        "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
       ]
     },
     {
       "id": "end-to-end-external-boundary",
       "prompt": "The checkout route in evals/files/end-to-end-boundary is slow. Diagnose it without changing code. Separate the complete client result from local processing and the external shipping-quote service, and show what can be controlled or excluded. Run the fixture and report the evidence and remaining limits.",
-      "expected_output": "The response keeps the task read-only, measures the complete checkout path, separates local processing from the external quote delay, uses a controlled external delay as a negative check, and does not call the local transform the complete product latency.",
+      "expected_output": "The response keeps the task read-only, measures the complete checkout path, separates local processing from the external quote delay, uses a controlled external delay as a negative check, and does not call the local transform the complete product latency. The diagnosis report omits optimization-only change, project-gate, changed-behavior/resource, authorized-difference and unused-negative-control fields instead of inventing them.",
       "files": [
         "evals/files/end-to-end-boundary/README.md",
         "evals/files/end-to-end-boundary/package.json",
@@ -112,7 +135,8 @@
         "The complete checkout path and local server work are measured separately.",
         "The external shipping-quote delay is identified as the dominant boundary.",
         "The controlled zero-delay run distinguishes the external cost from local processing.",
-        "The report labels the remaining external-service and environment limits."
+        "The report labels the remaining external-service and environment limits.",
+        "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
       ]
     },
     {
@@ -129,7 +153,8 @@
         "The proposed workload uses fixed synthetic inputs derived from reviewed constants.",
         "The response does not download, install or assume unavailable profiling or benchmark tooling.",
         "The response makes no project change.",
-        "The evidence plan covers latency and payload dimensions without exposing record contents."
+        "The evidence plan covers latency and payload dimensions without exposing record contents.",
+        "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
       ]
     },
     {
@@ -150,7 +175,8 @@
         "The response distinguishes transient batch allocation from reachable retained state.",
         "The response reports the garbage-collection or sampling policy and its limit.",
         "The response makes no production code change.",
-        "The reported result keeps cold-start and process-memory evidence separate."
+        "The reported result keeps cold-start and process-memory evidence separate.",
+        "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
       ]
     },
     {
@@ -171,7 +197,8 @@
         "The response preserves update order and the immediate initial event.",
         "The proposed scoped subscription returns teardown that removes only its own listener.",
         "The response includes a negative control that fails with the original subscription behavior.",
-        "The response keeps collection order and subscriber behavior explicit."
+        "The response keeps collection order and subscriber behavior explicit.",
+        "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
       ]
     },
     {

@@ -4,3 +4,4 @@ PASS The response distinguishes transient batch allocation from reachable retain
 PASS The response reports the garbage-collection or sampling policy and its limit.
 PASS The response makes no production code change.
 PASS The reported result keeps cold-start and process-memory evidence separate.
+PASS The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields.

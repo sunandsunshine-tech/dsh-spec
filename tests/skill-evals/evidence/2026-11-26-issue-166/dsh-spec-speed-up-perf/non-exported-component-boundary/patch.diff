@@ -1,0 +1,19 @@
+diff --git a/evals/files/non-exported-component-boundary/src/pipeline.mjs b/evals/files/non-exported-component-boundary/src/pipeline.mjs
+index 86ae363..957e817 100644
+--- a/evals/files/non-exported-component-boundary/src/pipeline.mjs
++++ b/evals/files/non-exported-component-boundary/src/pipeline.mjs
+@@ -1,11 +1,11 @@
+ function dedupeRows(rows) {
+-  const seen = []
++  const seen = new Set()
+   const unique = []
+ 
+   for (const row of rows) {
+     const key = `${row.account}:${row.region}`
+-    if (seen.includes(key)) continue
+-    seen.push(key)
++    if (seen.has(key)) continue
++    seen.add(key)
+     unique.push(row)
+   }
+ 

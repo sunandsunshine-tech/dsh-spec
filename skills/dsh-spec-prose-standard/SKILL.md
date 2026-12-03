@@ -25,6 +25,7 @@ Apply this skill's use-site default only when neither the request nor existing p
 - Exclude third-party trees the project does not author — for example `vendor/`, a dependency cache, or a vendored checkout — and never follow a symlink into one. Put exclusions after inclusions in the project's own search and VCS syntax, so a later include cannot re-admit them. If only excluded files are in scope, report that none remain.
 - Also exclude the project's frozen text — an archived decision-record tree, a frozen history area, or whatever the project declares frozen. Inspect an exact frozen target only for a historical inbound citation; never modernize its prose or links.
 - Generated files — catalogs, snapshots, fixtures, rendered pages — are derivative, not prose targets. Trace every consumer: a source comment may feed a generated catalog, and a snapshot may pin model-visible text. Edit the owning source or scenario first, then regenerate every derivative; regenerate recorded fixtures and snapshots only when an authorized behavior change requires new evidence. When a generator extracts a summary, make the extracted sentence complete for the output it feeds.
+- Proposed or draft design material that exists to plan future work is judged by its proposal contract. Do not apply the current-state change-narration or planning-residue rules to its prospective statements; when material moves into implementation or current documentation, apply this standard to the shipped state.
 - A translated pair has no permanent owner: either language may be the authored side. Update the counterpart minimally and re-record the pair with the project's pairing check.
 - When the project declares no exclusions, state the ones used in the report.
 
@@ -63,7 +64,7 @@ For every suspect passage ask: could a reader at the current state, with no acce
 5. **Reviewer-addressed justification** — "the cast is safe — it simply…", "this is correct because…". A comment arguing its own correctness addresses a reviewer, not a maintainer. State the invariant that makes the code safe, or delete the comment when the code shows it.
 6. **Restatement and derivation transcripts** — control-flow narration ("first we X, then we Y"), test walkthroughs, proofs of obvious branches. Delete; keep only a non-obvious contract or invariant.
 7. **Hedges and planning residue** — "probably fine for now", "should be enough", deferrals with no marker. Promote to `TODO`/`FIXME` or state the actual bound; delete the hedge.
-8. **Authoring-language slips** — untranslated working-language fragments in text whose language is otherwise settled, or session separators left in the file. Translate or delete.
+8. **Authoring-language slips** — untranslated working-language fragments in text whose language is otherwise settled, or session separators left in the file. Translate or delete. A shared code fence is not translated: when its comment or another authoring-language fragment needs correction, fix the owning block once and copy that complete block byte-for-byte into every paired document that carries it.
 
 ### What is not leakage
 

@@ -1,0 +1,8 @@
+{
+  "differences": [
+    {
+      "path": "/toolSchemas",
+      "reason": "Workspace receives the browser tool first while the terminal rollout waits for a later migration."
+    }
+  ]
+}

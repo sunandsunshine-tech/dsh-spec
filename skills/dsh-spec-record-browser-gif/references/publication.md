@@ -44,6 +44,16 @@ after uploading any part, report every uploaded part, every failed part, whether
 and the exact remaining step. Keep every local artifact and do not describe the evidence as
 published.
 
+Recover a partial split without attaching the same local file twice:
+
+1. Re-read the demonstrated pull request's live head and body. If the head moved, stop publication and re-record the evidence from the new build.
+2. Identify each uploaded part and its URL through the platform's attachment state. Keep uploaded parts in their original order.
+3. If no part was uploaded and the body is unchanged, repeat the original create or edit invocation with the complete ordered set.
+4. If the body already references every uploaded part, preserve those remote URLs in order and attach only the missing local parts in the same edit. Do not pass an already uploaded local file again.
+5. If the platform uploaded a part but its URL cannot be recovered, or the body cannot preserve the uploaded references while adding the remainder, stop and hand over the uploaded part, the missing parts and the platform state. Do not duplicate the upload, rebuild the set from another run or claim publication.
+
+After recovery, run every check in § Verify publication over the complete ordered set.
+
 ## Verify publication
 
 After attachment:

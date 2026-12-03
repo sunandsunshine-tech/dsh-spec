@@ -17,7 +17,8 @@ A project that declares no conventions of its own can take this file as its work
 ### Drafting and tools
 
 - Body: a path the project does not commit (its ignored path, otherwise a temporary directory).
-- GitHub examples: `gh pr create --body-file <file>`, `gh pr edit <number> --body-file <file>`, save with `gh pr view <number> --json body --jq .body`, and `--attach` when the description embeds media.
+- GitHub examples: `gh pr create --body-file <file>`, `gh pr edit <number> --body-file <file>`, and save with `gh pr view <number> --json body --jq .body`.
+- `gh pr create --attach` and `gh pr edit --attach` are available only on github.com with `gh` 2.99.0 or newer. On an older client or a GitHub Enterprise host without that support, use the hosting surface's attachment control or another project-declared mechanism; a missing `--attach` is a tool limitation, not a description failure.
 
 ### Disclosures and AI Usage
 

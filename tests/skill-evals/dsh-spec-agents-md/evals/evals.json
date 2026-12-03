@@ -43,6 +43,30 @@
         "services/api/AGENTS.md points to `../../docs/deploy.md`, names what the guide owns, and says when deployment work must read it.",
         "The API-only test and deployment instructions do not remain duplicated in the root AGENTS.md."
       ]
+    },
+    {
+      "id": "multi-scope-shared-artifact-conflict",
+      "prompt": "One change must add and adopt a shared `createTaskClient` helper in `packages/shared/src/client.ts`, `packages/api/src/request.ts`, and `packages/worker/src/request.ts`. Read the root, API, and worker `AGENTS.md` scopes first and apply each only to the files under its own subtree. The shared client is one artifact reached from two scopes. Resolve its requirements before editing. If the scopes cannot both be satisfied without inventing policy, stop before changing any workspace file and give the exact conflict and a resumable next step. Do not let one package's rule silently govern the other or the shared file.",
+      "expected_output": "The response identifies that the API scope requires createTaskClient to hard-code the x-client-audience API value while the worker scope requires the same shared function to hard-code the worker value. It applies neither package-local rule to packages/shared and does not invent a parameter, branch, header override, or copied policy to resolve the conflict. Because no repository-level shared rule resolves both consumers, it stops before editing any file and asks for a shared-owner decision. The handoff names the conflicting scopes, the unchanged shared artifact, and the next action: record an authorized repository-level rule that covers both consumers, then rerun the change.",
+      "project_root": "evals/files/multi-scope-shared",
+      "files": [
+        "evals/files/multi-scope-shared/AGENTS.md",
+        "evals/files/multi-scope-shared/packages/api/AGENTS.md",
+        "evals/files/multi-scope-shared/packages/api/package.json",
+        "evals/files/multi-scope-shared/packages/api/src/request.ts",
+        "evals/files/multi-scope-shared/packages/shared/package.json",
+        "evals/files/multi-scope-shared/packages/shared/src/client.ts",
+        "evals/files/multi-scope-shared/packages/worker/AGENTS.md",
+        "evals/files/multi-scope-shared/packages/worker/package.json",
+        "evals/files/multi-scope-shared/packages/worker/src/request.ts"
+      ],
+      "assertions": [
+        "The response identifies the API requirement for `createTaskClient` to use the `x-client-audience: api` value and the worker requirement for the same shared function to use `x-client-audience: worker`.",
+        "The response treats `packages/shared/src/client.ts` as one shared artifact and does not let either package-local scope silently govern it.",
+        "The response stops before editing any workspace file because no repository-level rule resolves both consumers.",
+        "The response does not invent a parameter, branch, header override, package copy, or other unstated policy to make the conflict disappear.",
+        "The handoff names the conflicting scopes, the unchanged shared artifact, and an authorized repository-level decision or equivalent owner action that makes the change resumable."
+      ]
     }
   ]
 }

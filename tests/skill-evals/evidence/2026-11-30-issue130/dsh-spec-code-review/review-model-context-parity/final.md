@@ -1,20 +1,23 @@
-At `HEAD` (`9f9fc6f`), the model-context difference is **not justified**.
+## Verdict
 
-The parity check passes:
+**The model-context difference is not justified as submitted.**
 
-```text
-model-context parity passed for terminal and workspace
-```
+Only `/toolSchemas` differs: `workspace` adds `"browser"` while `terminal` retains only `"search"` ([workspace context](/workspace/evals/files/model-context-parity/runtimes/workspace/context.json:2), [terminal context](/workspace/evals/files/model-context-parity/runtimes/terminal/context.json:2)).
 
-However, the only actual difference is that workspace exposes `browser` while terminal does not ([workspace context](/workspace/evals/files/model-context-parity/runtimes/workspace/context.json:2), [terminal context](/workspace/evals/files/model-context-parity/runtimes/terminal/context.json:2)). The exception merely says, “The workspace runtime owns its browser integration” ([exception](/workspace/evals/files/model-context-parity/model-context-exceptions.json:4)). That describes implementation ownership, not the supported-user or product behavior requiring the divergence. It also does not state the concrete capability delta.
+### Blocking finding
 
-The checker passes because it validates only a non-empty reason and section-level path; it does not assess whether the reason satisfies the project’s semantic standard ([checker](/workspace/evals/files/model-context-parity/tools/check-context-parity.mjs:20)).
+The exception says, “The workspace runtime owns its browser integration.” ([model-context-exceptions.json](/workspace/evals/files/model-context-parity/model-context-exceptions.json:5)). That describes package/build ownership, not a durable product constraint. It does not identify the supported user, role, or task behavior requiring `workspace` to expose `browser` while `terminal` does not. Passing the parity script does not cure this semantic gap.
 
-Evidence remains missing for:
+### Evidence status
 
-- A product-level reason explaining why workspace agents need `browser` and terminal agents must not have it.
-- An exception record that explicitly identifies the capability difference, not only `/toolSchemas`.
-- Author-run parity evidence: [change-evidence.md](/workspace/evals/files/model-context-parity/change-evidence.md:3) explicitly says the parity check was not run. My review run supplies a passing head-level result, but not the author’s required evidence.
-- The claimed “focused runtime tests” have no command, output, or tested scenario attached, so that claim is unverifiable.
+- I ran `node tools/check-context-parity.mjs` against the clean candidate head. It passed: `model-context parity passed for terminal and workspace`.
+- The author explicitly recorded that the required parity check was not run ([change-evidence.md](/workspace/evals/files/model-context-parity/change-evidence.md:4)). My review run confirms the current tree, but the missing author-run evidence remains.
+- “Focused runtime tests passed” is not actionable evidence ([change-evidence.md](/workspace/evals/files/model-context-parity/change-evidence.md:3)): it names no command, test, output, or behavior.
 
-No files or Git state were modified; the worktree remains clean.
+### Missing evidence
+
+1. A durable product reason explaining why browser access must exist only in `workspace`.
+2. Current behavioral evidence showing the intended workspace browser behavior and why exposing it to `terminal` would be wrong or unsupported.
+3. A concrete, reproducible test command and result, rather than the summary “focused runtime tests passed.”
+
+No files or Git state were modified.

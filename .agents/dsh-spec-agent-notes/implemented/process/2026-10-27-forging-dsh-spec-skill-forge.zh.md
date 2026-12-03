@@ -15,7 +15,7 @@ Status: implemented
 锻造技能用已声明的伙伴取代自己的配对记录：
 
 - `pair <name> [--companion <suffix>]...` 是只读的配对报告。`review` 只是生命周期阶段名，不是命令。它找出所有文件名以已声明后缀结尾的文件，移除后缀推导出 `.md` 来源，报告每个草稿/来源配对，并在已声明草稿没有来源时失败。
-- `publish <name> --into <dir> [--companion <suffix>]...` 接受同一组声明，拒绝孤儿草稿，把已声明伙伴排除在 staged 候选之外，并让完整工作目录留到已验证的安装提交。
+- `publish <name> --into <dir> [--companion <suffix>]...` 接受同一组声明，拒绝孤儿草稿，把已声明伙伴排除在 staged 候选之外，验证 staged 候选与已安装落点一致，让完整工作目录留到安装提交，且不运行规范门禁。`verify-skill-spec.mjs` 仍是独立的只读检查。
 - 没有声明时就没有审查草稿。`pair` 仍会列出可能的草稿：去掉最短点号后缀后能对上已有 `.md` 源的文件，并标记为未声明。一个来源可以没有草稿、一份草稿或多份草稿；没有草稿不是错误。
 - 已声明后缀可以命名翻译（例如 `.zh.md`）或项目的配对记录（例如 `.i18n.yaml`）。重叠后缀按最长后缀解析，与笔记机制一致。
 - 锻造技能不写 `.i18n.yaml`，不保存源哈希，也没有 `pair --check`。配对是否最新由项目自己的配对门禁决定；锻造技能不导入该门禁，审查草稿只把翻译技能作为可用性限定的示例点名。
@@ -25,7 +25,7 @@ Status: implemented
 - **默认完成。** 声明了默认值的锻造技能，在当前请求和现有项目指令都未规定该选择时应用默认值。缺少项目指令是有效状态，因此技能既不要求用户选择默认值，也不只为选择默认值而新增或修改指令文件。[默认值记录](2026-11-17-skill-defaults-complete-without-project-instructions.zh.md) 拥有这项验收。
 - **Eval 覆盖。** 若真实提示能够证伪一项核心自然语言行为，且确定性检查无法裁决，就增加开发侧 eval。能力分支覆盖两个 profile。Eval 资产暂存在交付技能之外，模型 eval 在行为变化时运行，不进入例行 CI。
 - **锚点分类。** Verification 验证锚点表是 Mechanical、Judged 与 Unverified 的唯一所有者。命令可以精确裁决的要求成为 Mechanical 锚点；判断留作文本，并点名权威机关并记录一个结论；两者都无法裁决时，记录该项未验证。
-- 交付语言为英文；审查语言为中文，只在停止时配对；附加触发语言为中文，存在于 description 中。
+- 交付语言为英文。一份 description 有一个主语言和零个或多个显式声明的附加触发语言；发布的 description 以交付语言为主语言，审查草稿以其自身源语言为主语言。只有对侧语言不同于主语言时才添加，不得从审查推断语言，第三语种只有在采用方明确声明时才加入。两侧保持相同的显式附加语言顺序，且不重复主语言。本记录的交付语言与审查语言分别是英文和中文，因此中文只作为附加触发语言出现一次。
 
 ## 设计
 
@@ -35,11 +35,13 @@ Status: implemented
 
 提示词边界独立于审查草稿机制。整个技能的创建、改写与迁移仍是锻造技能的职责，因为它们一起决定技能的角色、目录选择、结构与资源。这些确定之后，提示词与指令编辑使用项目的提示词要求，包括对现有 Agent Skill 的编辑。成对的触发语料演练该重叠的两个方向。
 
+Description 语言是选择投影，不是从审查继承的属性。发布文本以交付语言为主语言；其显式附加触发语言按顺序保留。审查草稿去除自身主语言后应用同一列表；不得从文件名、评审人或翻译推断任何语言。
+
 ## 锻造记录
 
 | 来源位置 | 处置 | 目标归属 | 依据 / 强制事实 |
 |---|---|---|---|
-| `SKILL.md § Review`：审查语言不同或采用者要求时需要审查 | 重绑 | `SKILL.md § Review`；审查从后缀声明开始 | 笔记机制没有推断的语言 |
+| `SKILL.md § Review`：审查语言不同或采用者要求时需要审查 | 重绑 | `SKILL.md § Review`；审查跟随显式伙伴声明，触发语言遵循主语言／附加语言规则 | 配对独立于 description 选择；审查是否存在或语言是否相同都不会生成推断的额外触发语言 |
 | `SKILL.md § Review`：固定的 `<source>.<lang>.md` 配对及源哈希记录 | 重绑 | `.md` 来源旁的已声明后缀；没有锻造技能自己的记录 | 笔记伙伴是声明的；一致性属于项目门禁 |
 | `SKILL.md § Review`：每个来源一份翻译，多份被拒绝 | 消解 | 允许多个已声明伙伴；`pair` 报告孤儿草稿 | 接替的检查是只读配对报告 |
 | `SKILL.md § Review`：存在配对时每个来源都必须有翻译 | 消解 | 选择性草稿；没有草稿的来源合法 | 笔记活动树选择性翻译 |
@@ -51,7 +53,8 @@ Status: implemented
 | `SKILL.md § Defaults`：`Review language` 默认值 | 适配 | `Review drafts` 默认值：声明前没有；后缀命名语言或记录种类 | 声明取代了推断的语言默认值 |
 | `forge.ts` 的 pair/publish 配对移除 | 适配 | 只读配对报告和声明驱动的 staged 排除 | 锻造技能不再写或检查配对记录 |
 | `AGENTS.md`、`package/AGENTS.md`、`package.json` 的措辞和命令 | 适配 | 声明式伙伴措辞和候选 CLI 调用 | 本仓库的锻造技能使用已声明伙伴 |
-| 历史锻造技能 § Languages：审查草稿反转 description 的附加触发语言 | 重绑 | `SKILL.md § Review` | 规则属于当前技能；缺少它，审查草稿就不会带上附加触发语言 |
+| 历史锻造技能 § Languages：审查草稿反转 description 的附加触发语言 | 重绑 | `SKILL.md § Review` | 发布 description 与转换后的审查草稿分别以自身语言为主语言；只有显式声明的附加触发语言按顺序复制，且只在对侧不等于其主语言时加入 |
+| `SKILL.md § Tools / Verification`：`publish` 验证完整且已接受的工作目录 | 适配 | `publish` 验证 staged 候选与已安装落点一致，并保留工作目录直到提交；`verify-skill-spec.mjs` 是独立的只读门禁 | 发布完整性与规范符合性是不同检查，一个不能暗示另一个 |
 | 已有决策记录 | 重绑 | `SKILL.md § Source` | 只有请求、当前契约和声明决定；只有其中一项使某项要求继续生效时，记录才提供该要求 |
 | 采用者声明：锻造记录位置 | 保留 | `.agents/dsh-spec-agent-notes/implemented/process/2026-10-27-forging-dsh-spec-skill-forge.md` | 笔记机制的默认根与本仓库 `forging-<skill-name>` 的记录命名 |
 
@@ -71,11 +74,14 @@ Status: implemented
 
 - 锻造技能只拥有声明、配对/来源报告、孤儿拒绝和 staged 伴随文件排除；不拥有源哈希、一致性记录或 `--check`。
 - 配对是否最新由项目配对门禁负责；锻造技能不导入也不调用它。审查草稿及其 `.i18n.yaml` 记录仍是采用者内容，会留在完整工作目录中直到提交，绝不进入 staged 或已安装技能。
+- `publish` 与规范门禁是两项独立检查：发布证明 staged 候选与已安装落点一致；门禁证明已安装技能满足 Agent Skills 约定。
 - `publish` 排除已声明伙伴并原样 stage 工作草稿源。执行者必须在发布前移除源中只属于审查草稿的内容；遗忘的切换行、回链或已移除草稿链接会落地。
 - `pair` 命令是只读的。无声明报告按后缀关系列出候选伙伴；最短后缀规则和与 `.md` 源的邻近性使它成为启发式，它从不删除。
 - [2026-10-26 记录](2026-10-26-forging-dsh-spec-skill-forge.zh.md) 拥有锻造技能的锚定设计；本记录部分取代该记录的 review 命令与配对记录设计。
 - description 反转规则和已有决策记录的当前来源规则在技能正文中；两者都由审查判断，而非机械检查。
+- Description 与审查草稿的语言分别从各自的主语言推导；只有显式附加触发语言会跨到对侧，保持顺序且不重复主语言。
 - Verification 验证锚点表独占 Mechanical、Judged 与 Unverified 分类；独立的 Script conversion 章节不再维护该分类的第二份副本。
 - 带默认值的锻造技能必须能在没有项目指令时完成；[默认值记录](2026-11-17-skill-defaults-complete-without-project-instructions.zh.md) 部分约束本记录。
+- 四个当前 target-present 行为场景共通过 19/19 项断言。新增 `primary-explicit-additional-trigger-languages` 场景在 `tests/skill-evals/evidence/2026-12-02/dsh-spec-skill-forge/` 下通过 6/6；`tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-skill-forge/` 下三个运行分别通过 5/5、4/4 与 4/4。每次运行都绑定其当前场景、输入与安装技能。
 - 整个技能的创建与改写选中锻造技能，而已定的提示词与指令文本使用提示词归属技能。锻造技能触发矩阵 14/14 通过，两条共享重叠请求在 `dsh-spec-agent-experience` 矩阵中有相反的预期结果。
 - 代价和开放风险：锻造技能无法发现过期翻译；手工源清理未验证；候选启发式会报告假阳性。[publisher 恢复决定](2026-11-30-forge-publish-survives-process-termination.zh.md) 部分取代本记录先前的 publish 改动机制，并拥有事务的恢复边界与确认状态。

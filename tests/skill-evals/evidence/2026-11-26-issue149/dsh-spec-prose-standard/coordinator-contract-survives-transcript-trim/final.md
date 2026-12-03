@@ -1,3 +1,10 @@
-Repaired [coordinator.md](/workspace/evals/files/coordinator/docs/coordinator.md:1) using the requested prose standard. It now preserves the caller-visible ordering, disposal, failure, and API-stability contracts while removing session narration and avoiding a code walkthrough.
+Repaired [coordinator.md](/workspace/evals/files/coordinator/docs/coordinator.md:1).
 
-Only the documentation page changed. `git diff --check` and the leakage scan pass; the source and working notes remain untouched.
+Restored the caller-visible contracts for per-session ordering, cross-session independence, error propagation and queuing, disposal timing and failures, and unstable API status. Removed authoring-session narration and avoided an implementation walkthrough.
+
+Verified:
+
+- Only `docs/coordinator.md` changed.
+- `src/coordinator.ts` and `working-notes.md` remain untouched.
+- `git diff --check` passes.
+- The source link resolves.

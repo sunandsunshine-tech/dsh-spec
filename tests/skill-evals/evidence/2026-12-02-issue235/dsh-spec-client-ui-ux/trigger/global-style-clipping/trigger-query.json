@@ -1,0 +1,11 @@
+{
+  "id": "global-style-clipping",
+  "query": "A global spacing change may clip long translated labels in several screens. Trace affected consumers and compare the real rendered before and after.",
+  "query_sha256": "b3e65cd6523afc89902e50b7cb39d971e2ad4dd88797f4196b7f2644fd9d82dc",
+  "should_trigger": true,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "c28bfb2d9df6933a187971e0d2e8dca676352e7fab7b49009f0ad8df32fecf0e",
+    "trigger_corpus_sha256": "99969c5f903c02f17f66ca78fab22f43f7bbb50976abfea2580e61cb98ac1842"
+  }
+}

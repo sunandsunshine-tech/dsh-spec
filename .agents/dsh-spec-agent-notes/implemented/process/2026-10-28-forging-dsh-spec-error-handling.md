@@ -18,6 +18,8 @@ The opening scope names software systems generally and presents the six system s
 
 The skill ships no script. Whether a failure has an owning family, a containment rule, a truthful reason for silent handling, and an actionable report are design judgments. The skill has no environment requirements and therefore no `compatibility` field.
 
+An existing local error identity becomes a compatibility defect when it must cross a process, worker, RPC, wire or durable boundary and cannot carry the consumer action. Before claiming that boundary, the change adds a portable discriminant, keeps the local identity as structured detail or cause, updates producers, receivers, tests and migration records together, or leaves the unsupported boundary disabled. HTTP, RPC and protocol statuses remain complete in structured `Details`; message text may display them only secondarily. Silent-handler comments follow the language's natural handler position, including beside an indentation-language suite or above a chained `.catch()`.
+
 - Delivery language is English; the review language is Chinese, and additional Chinese trigger language is appended to the description because the review language differs from delivery.
 
 ### Source and revision
@@ -80,6 +82,9 @@ The later upstream additions are adapted as follows.
 | E12 | Provider-extensible code families remain open and consumers tolerate unknown values. | Extensible families keep their identity open to provider-added values and publish the shared values; only a truly closed local family enumerates its complete value set. |
 | E13 | alpha.2 `SKILL.md:39-69`: an empty catch covers one syntactic statement, names the expected failure, and states its safety reason; other failures surface, with separately tolerated operations wrapped separately. | The silent-handler section carries the independently-tolerated-operation, named-failure, safety-reason and selective-surfacing obligations without prescribing one runtime's exception type or syntactic form. |
 | E14 | alpha.2 `SKILL.md:20`: an execution wrapper preserves cancellation, timeout, denial and other expected-failure identity in its downstream result. | The handling section requires the wrapper to preserve the project's stable machine identity and distinguish the failure from display text or success. |
+| E15 | Issue #235 boundary-migration requirement | An established identity that cannot cross a new process, worker, RPC, wire or durable boundary gets a portable discriminant before the boundary is claimed; the old identity stays available as detail or cause through migration, and an unauthorized or incomplete migration disables the boundary instead of flattening to text or success. |
+| E16 | Issue #235 foreign-status requirement | HTTP, RPC and protocol status codes remain complete in structured `Details`; the owning machine identity remains distinct, and messages may display the status only as secondary explanation. |
+| E17 | Issue #235 silent-handler placement requirement | The safety reason is placed where the target language naturally owns it: beside an `except`, before the indentation suite or block closes, or above a chained `.catch()`. |
 
 ### Presupposition audit
 
@@ -199,8 +204,11 @@ Dispositions use the forge skill's values: **Keep** carries the original wording
 | E10 | request and upstream reference | Detailed family, code, conversion, compatibility, and test guidance needs one owner. | Adapt | `references/error-contracts.md` | the detailed contract is contextual material; keeping it out of the entry preserves lazy loading and the main procedure’s focus |
 | E11 | rc.5 `SKILL.md` | A non-zero exit or no matches is a non-ideal success when the operation does not define it as failure; a success-shaped failure needs an output schema that documents it. | Keep | `SK` § Typed, structured failures | the distinction belongs to the operation's declared outcome, not to whether a result feels unusual |
 | E12 | rc.5 `references/error-codes.md` | Provider-extensible families keep an open code type and consumers tolerate unknown codes. | Adapt | `SK` § Typed, structured failures; `references/error-contracts.md` § Fallback requirements | closed local families may enumerate codes; extensible families document known shared codes without rejecting future provider values |
-| E13 | alpha.2 `SKILL.md` § Empty catch clauses | A silent catch spans one syntactic statement, names the expected failure, states the safety reason in the handler, and rethrows other failures; each tolerated operation gets its own handler. | Adapt | `SK` § Silent failure handlers | platform-neutral wording keeps the independently-tolerated-operation, named-cause, reason and selective-surface obligations without importing a repository-specific checker, syntax form or exception type |
+| E13 | alpha.2 `SKILL.md` § Empty catch clauses | A silent catch spans one syntactic statement, names the expected failure, states the safety reason in the handler at the language's natural comment position, and rethrows other failures; each tolerated operation gets its own handler. | Adapt | `SK` § Silent failure handlers | platform-neutral wording keeps the independently-tolerated-operation, named-cause, reason and selective-surface obligations without importing a repository-specific checker, syntax form or exception type (E17) |
 | E14 | alpha.2 `SKILL.md:20` | An execution wrapper preserves cancellation, timeout, denial and other expected-failure identities on the downstream result. | Re-bind | `SK` § Handle, recover, or stop | the wrapper result must carry the owning project's stable machine identity and distinguishable outcome instead of display text or success |
+| E15 | Issue #235 boundary-migration requirement | A non-portable local identity needs a portable discriminant before a new process, worker, RPC, wire or durable boundary is supported. | Adapt | `SK` § Typed, structured failures; `references/error-contracts.md` § Existing identities that cannot cross a boundary | the local identity survives as detail or cause through migration; producers, receivers, tests and migration records change together; unauthorized or incomplete migration disables the boundary |
+| E16 | Issue #235 foreign-status requirement | Foreign HTTP, RPC and protocol statuses are secondary diagnostics, not the receiving machine identity. | Adapt | `SK` § Typed, structured failures; `references/error-contracts.md` § Convert foreign failures at their owner | the owning discriminant identifies the failure while the complete foreign status remains structured in `Details`; text may display it |
+| E17 | Issue #235 silent-handler placement requirement | The silent-handler reason sits at the natural handler comment position for the language. | Adapt | `SK` § Silent failure handlers | beside `except`, before an indentation suite closes, or above a chained `.catch()` are equivalent placements, not a brace-language requirement |
 
 ### Target rulings
 
@@ -223,10 +231,13 @@ Dispositions use the forge skill's values: **Keep** carries the original wording
 | R15 | Product-specific error bases, registry fields, concrete error classes, errno names, and upgrade-guide paths dissolve into project-owned families, discriminants, details, causes, and migration records. A project without a convention chooses one stable machine-readable discriminator and records its supported set; no field name, code spelling, declaration form or vocabulary is prescribed. | The target must preserve an adopter's current error model while still retaining a result-only fallback for new failures. | Restore a concrete platform contract or mandatory string-code vocabulary and narrow the skill's stated scope. |
 | R16 | Silent handling is a separate section because it owns a safety judgment that is easy to confuse with logging or recovery. | The upstream check exposes a recurring shape; the target needs the reason, discriminant, state consequence, and selective surfacing at one point of use. | Fold the section into general handling only if the distinction stops changing decisions. |
 | R17 | The detailed code guide lives in `references/error-contracts.md`. | The guide is used only when defining or reviewing a machine-readable failure contract, so lazy loading avoids carrying its tables through every error-handling task. | Inline the guide when the entry can lose a proportionate amount of other context. |
+| R18 | A non-portable identity must gain a portable discriminant before a new process, worker, RPC, wire or durable boundary is supported. The old identity stays as cause or structured detail during migration; producers, receivers, tests, diagnostics and migration records change together. | Historical consumers justify preserving the old identity for local use, not extending an untransportable form into a new boundary. | Permit the boundary without a portable identity, or make migration optional after claiming support. |
+| R19 | Foreign HTTP, RPC and protocol statuses remain complete in structured `Details`; the owning machine identity remains distinct, and display text may carry the status only secondarily. | Status codes help recovery and diagnosis, but using them as the receiving identity entangles the project with a foreign protocol and loses structure across layers. | Route on message text or collapse the status into prose. |
+| R20 | Silent-handler reasons use the target language's natural comment position: beside `except`, before an indentation suite closes, or above a chained `.catch()`. | The safety reason must remain attached to the handler without assuming brace-based syntax. | Require one syntactic comment location across all languages. |
 
 ### Requirement anchors
 
-Every disposition row is the anchor for the requirement it carries. N1 is mechanical: the skill gate checks the name and directory match. N2-N30, N11a, and E1-E14 are judged against the source sentence. N30 retains an external literature link. The skill gate mechanically checks format, size, references, and link integrity. The development eval corpus records message-only failures, boundary-loss failures, silent multi-step and empty-handler safety, non-ideal success classification, provider-extensible codes, preservation of an existing project discriminant, and wrapper preservation of cancellation, timeout, and denial. The trigger corpus records the existing five positive moments and five near misses, plus embedded failure identity, batch partial failure, and a log-level-only near miss.
+Every disposition row is the anchor for the requirement it carries. N1 is mechanical: the skill gate checks the name and directory match. N2-N30, N11a, and E1-E17 are judged against the source sentence or the stated target requirement. N30 retains an external literature link. The skill gate mechanically checks format, size, references, and link integrity. The development eval corpus records message-only failures, boundary-loss failures, silent multi-step and empty-handler safety, non-ideal success classification, provider-extensible codes, preservation of an existing project discriminant, and wrapper preservation of cancellation, timeout, and denial. Boundary migration, complete foreign status in `Details`, and language-natural silent-handler placement have deterministic contract checks in `tests/skill-scenarios.test.ts`; if a model run is used for these explanations, it must bind the current skill revision.
 
 The historical reviewer-graded model evidence under `tests/skill-evals/evidence/2026-11-20-pr113/` records
 candidate and no-skill profiles at 20/20 and a previous-skill profile at 18/20. The saved outputs
@@ -244,7 +255,10 @@ The current typed behavior evidence under
 `target-present` behavior claims, not comparisons or causal benefit claims. Existing project
 identity, silent-handler safety and worker-boundary preservation each pass 4/4 reviewer-checked
 assertions, for 12/12 total. Each run retains its scenario and input currentness, execution profile,
-installed skill provenance, terminal trace and retained artifacts.
+installed skill provenance, terminal trace and retained artifacts. The runs bind the current skill
+text and exercise the portable worker identity, silent-handler safety and existing-project identity.
+Structured foreign-status retention and indentation-language or chained-handler comment placement
+are deterministic contract checks, not claims from these model runs.
 
 The current 14-query trigger matrix records eight positives that loaded `SKILL.md` and selected the
 skill, and six near misses that did neither. It includes embedded failure identity, batch partial
@@ -281,14 +295,22 @@ for their recorded revisions.
 
 **Add embedded exception classes, a batch exit-code framework, or a registry.** These lost because they would replace the adopting project's failure representation and contradict the skill's project-owned discriminant rule (R15).
 
+**Use the old local error identity across a new boundary.** It lost because an in-memory class, host code or message fragment can disappear or change shape at the boundary. The portable discriminant preserves the consumer action while the local identity remains available as cause or detail.
+
+**Use the foreign HTTP or RPC status as the receiving error identity.** It lost because the owning project still needs its own action-oriented condition, and a status in a message is neither structured nor durable. The complete status remains in `Details`.
+
+**Require all silent-handler reasons above a closing brace.** It lost because indentation languages and promise chains have no brace that owns the handler; natural handler placement keeps the reason attached without narrowing the runtime.
+
 ## Consequences
 
 - The set ships `dsh-spec-error-handling` from `skills/dsh-spec-error-handling/` with an identical installed copy; the deliverable is the entry, one contract reference, and the skill-root notice.
 - The entry covers applications, libraries, command-line tools, services, embedded systems and batch systems. It assumes no UI, default-enabled logs, API-documentation practice, application runtime, base error, fixed exit-code framework, registry, or single failure model. The reference supplies result-only fallback requirements for a new failure when the project has no convention.
 - The detailed contract has one reference owner; the entry links to it where family and code decisions need that detail.
+- Portable boundary migration retains the old identity as cause or structured detail, while unsupported or unauthorized migration leaves the new boundary disabled.
+- HTTP, RPC and protocol statuses remain structured `Details`; silent-handler rationale follows the target language's natural handler placement.
 - Costs: the reference adds a second runtime-loaded file for contract work; generalized wording is less concrete than product examples; one trigger run per example cannot estimate selection rates.
 - Risks: over-generalization can lose the source's force; a sentence outside the audit can still carry an unrecorded assumption; an adaptation can drift; the description can compete with a code-review skill.
-- The current evidence is behavior and trigger evidence only; it makes no comparison claim and no repeated-sample reliability claim.
+- The three Issue #147 model runs are current target-present evidence for existing-project identity, silent-handler safety and worker-boundary preservation, at 4/4 assertions each and 12/12 total. They bind the current skill text; no comparison or repeated-sample reliability claim is made.
 - **Executor adherence is judged, not measured.** Whether an agent applies the rules is judgment; no command decides it, so the skill's effect rests on the review.
 - **Presupposition classification is a judgment.** Whether a sentence's runtime assumption is shared, vacuous or unshared is decided per sentence in § Presupposition audit, and review checks the classification against the target scope.
 - **Mechanism parity is judged, not mechanically provable.** Fidelity to the upstream mechanism is checked against the source text by review.

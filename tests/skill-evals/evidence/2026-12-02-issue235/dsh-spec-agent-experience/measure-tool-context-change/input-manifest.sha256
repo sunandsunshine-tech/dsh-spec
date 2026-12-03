@@ -1,0 +1,6 @@
+34498d5b8f4e126a48baafd95d0d154f81a3f16f80447061a378ffe4f2d535c6  evals/files/context-measurement/AGENTS.md  mode=0644
+9002024be080c50f4f1597ce075bc7019c865641018c89b285934956ba6177c2  evals/files/context-measurement/README.md  mode=0644
+bf4819817dd0c5b6245a04efbfb565599f7a2568aa8b2fbfa883f83503edb40c  evals/files/context-measurement/before/tool.json  mode=0644
+eb362946cae81f1bf6ea14c45aecbf9bbc34703ddcbc04815485698d11735a57  evals/files/context-measurement/after/tool.json  mode=0644
+21e28ee743fa9d3d54fe4733cc9cf092551e0df43f960facc370f07704d7975d  evals/files/context-measurement/tools/assemble-context.mjs  mode=0644
+fc31ef3e51db02f1ef21d5aab492ce5814e7deb9af22f0e3f42621db93721eb4  evals/files/context-measurement/tools/count-tokens.mjs  mode=0644

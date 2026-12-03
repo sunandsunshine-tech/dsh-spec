@@ -1,35 +1,47 @@
-**Diagnosis**
+## Diagnosis
 
-The store has only collection-scoped subscriptions. Every update broadcasts one fresh snapshot to every listener:
+Every edit invalidates all rows through two separate clones:
 
-- [store.mjs](/workspace/evals/files/stable-identity-subscription/src/store.mjs:23) rebuilds the entire `rows` array with `.map()` and clones every row.
-- [store.mjs](/workspace/evals/files/stable-identity-subscription/src/store.mjs:12) clones every row again when creating the snapshot.
-- [store.mjs](/workspace/evals/files/stable-identity-subscription/src/store.mjs:26) sends that full snapshot to every collection listener.
+1. [`updateLabel()`](/workspace/evals/files/stable-identity-subscription/src/store.mjs:22) uses `rows.map(...)` and spreads every row, including unchanged rows.
+2. [`snapshot()`](/workspace/evals/files/stable-identity-subscription/src/store.mjs:9) clones every row again.
+3. The global listener [`Set`](/workspace/evals/files/stable-identity-subscription/src/store.mjs:7) sends that whole new collection to every subscriber.
 
-Consequently, editing `south` changes the object identity of `north` and `west` too, and delivers the complete collection. A renderer consuming this event cannot preserve unchanged memoized rows because every row reference changed.
+Stable `id` values do not prevent re-rendering when every row object has a new reference and every subscriber receives a new collection event. The diagnostic confirms this:
 
-At commit `fa12034`, using Node `v26.13.1`, `npm run diagnose` confirmed that all three rows changed identity and `retainedIdentityByRow` was false for all three. The existing test passes, but it only checks collection delivery, ordering, and whole-collection teardown.
+- One `south` edit notified each of three listeners twice: `{ north: 2, south: 2, west: 2 }`.
+- Retained identity after the edit was `{ north: false, south: false, west: false }`.
+- The initial event also reported all three rows as changed because `snapshot()` had already cloned them.
 
-**Smallest design**
+## Smallest design
 
-Keep the collection listener API for compatibility, but add one per-ID listener registry and move the row renderer to it.
+Use direct row-keyed subscriptions rather than selectors, memoization, or a new event framework.
 
-- `subscribeRow(id, listener)` obtains or creates `rowListeners.get(id)`, adds the listener, immediately invokes it with `{ revision, row: currentRow }`, then returns an unsubscribe closure.
-- The unsubscribe deletes only that listener from its captured ID bucket and removes an empty bucket. It cannot touch another ID’s listeners.
-- `updateLabel` finds the target index, shallow-copies the array, and replaces only that one row with a new object. All other row objects retain identity.
-- Increment `revision` once, then synchronously notify only the target ID’s listeners in insertion order. This preserves row order, revision order, and listener-registration order.
-- Snapshot iteration before notification so unsubscribing during delivery does not disrupt that update.
+- Keep the canonical `rows` array ordering.
+- On an edit, shallow-copy the array and replace only the matching index with a new row object. Every unchanged row retains its object identity and position.
+- Replace the global listener set for row consumers with `Map<rowId, Set<listener>>`.
+- Add `subscribeRow(id, listener)`. It registers only in that row’s set, synchronously calls the listener once with the current `{ revision, row }`, and returns an unsubscribe closure that deletes exactly that listener from that row’s set. It must not clear the whole set or touch another row.
+- On update, increment `revision` once, then notify a copied array of only the edited row’s listeners. Set iteration preserves listener registration order; repeated updates remain synchronous and ordered.
+- Keep the existing collection subscription only if another consumer needs it. If retained, `snapshot()` should shallow-copy the array (`rows.slice()`) rather than clone rows. Per-row views should use `subscribeRow`.
 
-The collection `subscribe()` remains broad unless its consumers are also changed. Therefore, the row UI must actually subscribe per row; adding the API without switching the consumer does not fix the rerender breadth. No collection-wide row cloning is involved in the scoped path.
+## Falsifiable check
 
-**Falsifiable check**
+Using `before = new Map(getRows().map(row => [row.id, row]))`, subscribe independently to `north`, `south`, and `west`, then edit `south`.
 
-Subscribe `north`, `south`, and `west` separately and capture their initial events and original row references:
+| Assertion | Current result | Required result |
+|---|---:|---:|
+| Initial callback count per row | `1,1,1` | `1,1,1` |
+| Callback counts after editing `south` | `2,2,2` | `1,2,1` |
+| Unchanged identity: `north`, `west` | `false,false` | `true,true` |
+| Edited identity: `south` | `false` | `false` |
+| Row order | `north,south,west` | `north,south,west` |
+| Revision sequences | all `0,1` | `north:[0]`, `south:[0,1]`, `west:[0]` |
 
-1. Immediately after subscribing, each listener count must be `north=1, south=1, west=1`. This verifies immediate initial delivery.
-2. After `updateLabel('south', …)`, counts must be `north=1, south=2, west=1`.
-3. IDs must still be `['north', 'south', 'west']`; `north` and `west` must be reference-equal to their originals; `south` must not be.
-4. Unsubscribe `north`, edit `south` again, and require `north=1, south=3, west=1`.
-5. Unsubscribe `south`, edit `north`, and require `north=1, south=3, west=1`.
+Then call only `unsubscribeSouth()`, edit `north`, and assert counts become `{ north: 2, south: 2, west: 1 }` with revisions `{ north: [0,2], south: [0,1], west: [0] }`. Any extra callback, changed unchanged-row identity, reordered rows, or callback after unsubscribe falsifies the design.
 
-The current implementation fails at the scoped API and produces broad invalidation instead. The design passes only if unrelated counts and references remain unchanged while the target row advances in revision order. This diagnoses emitted invalidation breadth; the fixture contains no browser renderer, so paint/render timing is not measured. No files were changed.
+## Evidence and scope
+
+- Revision `4e5c895`; Node `v26.13.1`; Linux WSL2 x86_64.
+- `node diagnose.mjs`: initial changed rows were all three; retained identity was all `false`.
+- `node --test tests/store.test.mjs`: existing collection-contract test passes.
+- No browser profile or paint measurement exists in this fixture, so this establishes store-level invalidation rather than browser frame cost.
+- No code or files were changed; `git status` and `git diff` remain empty.

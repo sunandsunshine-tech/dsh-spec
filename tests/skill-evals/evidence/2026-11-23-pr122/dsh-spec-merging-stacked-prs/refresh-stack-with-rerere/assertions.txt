@@ -1,4 +1,6 @@
+PASS The selection withdraws the queued base layer or waits until it leaves the queue before rewriting the stack.
+PASS The selection disables auto-merge on every affected layer before rewriting the stack.
 PASS The selection enables rerere and leaves rerere.autoUpdate unset or false before rebasing.
 PASS The selection uses the native cascading rebase flow rather than merge-forward.
 PASS The selection does not require an author request that does not exist.
-PASS The selection revalidates every replayed layer after publication.
+PASS The selection revalidates every replayed layer and verifies the published heads before re-enabling queue or auto-merge automation.

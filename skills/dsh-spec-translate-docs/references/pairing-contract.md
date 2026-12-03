@@ -69,6 +69,7 @@ signature line per target. No nested blocks and no per-target source version.
     # Re-record with:
     #   node <skill-dir>/scripts/translate-pair.mjs write docs/guide.md --target <lang>
     /guide:
+      en: 8f14e45fceea167a
       fr: 41d772192075e133
       ja: 0b7d5e4f8a9c1d2e
       zh: dda91c6c670cfd9d

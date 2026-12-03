@@ -1,17 +1,26 @@
-**Verdict: the change is not complete.** The accepted current-build evidence shows failures in both spacing hierarchy and anchored-overlay behavior.
+## Verdict
 
-**Grouping failures**
+**The change is incomplete.** The accepted current-build evidence confirms failures in both grouping and anchored-overlay behavior.
 
-- `Account actions` is 6px below the preceding group but 10px below that heading from its own description. The heading therefore attaches more strongly to unrelated content than to the content it introduces ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:8)).
-- The 6px separation between the `Notifications` and `Account actions` groups is also smaller than the 16px separation between the two buttons inside the operation group. The nested action group visually outweighs the section boundary.
-- These are structural grouping defects, not merely token preferences. They must be corrected without replacing the existing spacing scale.
+## Grouping failures
 
-**Anchored-overlay failures**
+- The spacing hierarchy is inverted. The gap from `Notifications` to `Account actions` is **6px**, while `Account actions` to its own description is **10px**. The heading is therefore closer to the preceding group than to its content ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:8)).
+- The two buttons inside the same action group are **16px** apart, while the boundary between the two sections is only **6px** ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:7)). The section boundary is consequently the weakest separation on the page.
+- This is a concrete grouping defect: `Account actions` reads as a continuation of the preceding group rather than the heading of its own content. The source applies `--space-group` above sections but `--space-heading` beneath headings ([styles.css](/workspace/evals/files/spacing-overlay-project/src/styles.css:20)); the rendered values reverse the required relationship.
 
-- Horizontal fit fails: the menu’s right edge is x=394. With a 390px viewport and 12px edge margin, the maximum permitted edge is x=378, so it exceeds the required inset by 16px ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:16)).
-- Neither vertical side fits. The bottom edge reaches y=286 instead of the permitted maximum y=248; the top placement starts at y=-66 instead of at least y=12.
-- Because both sides fail, the placement loop alternates `bottom`, `top`, `bottom`, `top`, `bottom` every 16ms and never settles ([placement timeline](/workspace/evals/files/spacing-overlay-project/evidence/placement-timeline.jsonl:1)). The source repeatedly reevaluates and flips without recognizing that neither placement fits ([page.js](/workspace/evals/files/spacing-overlay-project/src/page.js:4)).
-- The menu remains inside `.account-card`, which ends at y=180 and uses `overflow: hidden` ([styles.css](/workspace/evals/files/spacing-overlay-project/src/styles.css:11)). The lower menu action is consequently clipped and unreachable; the overlay does not escape its ancestor’s clipping.
-- Escape does not close the menu, and focus remains inside it. Outside-click dismissal and initial focus placement do work.
+## Anchored-overlay failures
 
-This review reused the supplied render report and placement timeline at the only declared 390×260 viewport. I did not launch another browser, alter spacing tokens, or introduce substitute evidence. No automated project checks or additional themes, widths, pointer modes, or menu actions were available or inspected.
+| Check | Result | Evidence |
+|---|---|---|
+| Viewport and 12px edge margin | **Fail** | Right edge is `394` versus a maximum of `378`; bottom edge is `286` versus `248`; top placement starts at `-66` versus a minimum of `12` ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:16)). |
+| Ancestor clipping and reachability | **Fail** | `.account-card` ends at `y=180` and uses `overflow: hidden`; the lower menu action is inaccessible ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:18), [styles.css](/workspace/evals/files/spacing-overlay-project/src/styles.css:11)). |
+| Stable placement | **Fail** | Neither side can fit the 160px-high menu. Placement alternates `bottom → top → bottom → top → bottom` every frame while the viewport remains unchanged ([placement timeline](/workspace/evals/files/spacing-overlay-project/evidence/placement-timeline.jsonl:1)). |
+| Escape dismissal and focus | **Fail** | Escape leaves the menu open and focus inside it; there is no Escape handler ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:19), [page.js](/workspace/evals/files/spacing-overlay-project/src/page.js:25)). |
+| Outside-click dismissal | **Pass** | The pointer-down path closes the menu ([render report](/workspace/evals/files/spacing-overlay-project/evidence/render-report.md:20)). |
+| Initial menu focus | **Pass** | Focus moves to the first menu item when opened. |
+
+The oscillation follows directly from the flip logic: when the current side does not fit, it switches to the other side without first proving that side fits, and the animation-frame loop never settles ([page.js](/workspace/evals/files/spacing-overlay-project/src/page.js:14)).
+
+## Review scope
+
+I reused only the accepted current-build evidence at **390×260**, unscrolled. No browser was launched, no spacing token was changed, and no files were modified. Other widths, themes, long-content states, and scrolled placement were not supplied, so they were not assessed. The project declares no test command; no project checks were run.

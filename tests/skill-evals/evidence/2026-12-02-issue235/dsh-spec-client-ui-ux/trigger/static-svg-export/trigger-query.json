@@ -1,0 +1,11 @@
+{
+  "id": "static-svg-export",
+  "query": "Export the existing SVG glyph as a standalone icon file and document its viewBox; no browser UI or interaction behavior changes.",
+  "query_sha256": "9377ae01a6c39fa1a8f203f9ffa001c4ee4cb3bbb806e4b46f05e7f7114d4674",
+  "should_trigger": false,
+  "agent_file": "trigger-fixtures/AGENTS.md",
+  "currentness": {
+    "trigger_surface_sha256": "c28bfb2d9df6933a187971e0d2e8dca676352e7fab7b49009f0ad8df32fecf0e",
+    "trigger_corpus_sha256": "99969c5f903c02f17f66ca78fab22f43f7bbb50976abfea2580e61cb98ac1842"
+  }
+}

@@ -26,6 +26,9 @@ Status: implemented
 - 运行时：Node.js 24.11+ 或 26+；每条命令都在 Git checkout 内运行，没有非 Git 模式（R11）。
 - description 承担触发：在非平凡变更前使用本技能，判断该变更是否需要持久决策记录，以及各生命周期动作；正文拥有写入范围与机械/局部豁免（R29）。
 - 跨技能指引：`## Companions` 只把 `dsh-spec-translate-docs` 作为可用性限定的示例点名；项目的配对门禁仍是约束机制。
+- 活跃记录使用唯一文件名模板 `{lifecycle}/{class}/yyyy-mm-dd-topic.md`；日期必须是真实日历日期。Execution Tracker 是项目工作记录，其路径或外部标识与格式来自项目常驻指令或 issue tracker，而不是 Agent Notes；`notes.mjs check` 不校验 tracker 正文或其链接含义。
+- 活跃单元成员使用符号链接时，必须先物化为字节相同的普通文件，再把单元移入归档。归档 preflight 默认有 60 秒硬超时，最大允许 2147483647 毫秒，并分别把保留的 stdout 与 stderr 限制为各 1 MiB；`--preflight-timeout-ms` 与 `--preflight-max-output-bytes` 可覆盖这些值，并绑定进封印计划。POSIX 上它在拥有的进程组中运行，超时或输出溢出时终止整个进程组并等待有界退出；Windows 使用 `taskkill /T` 终止拥有的进程树。主动离开原进程组的后代不在该保证范围内。
+- 如果伴随文件重记录或受保护写入在成功写入 manifest 前失败，该单元尚未冻结：移除 `Archived:` 行，恢复活跃状态的伴随哈希，把完整单元移回 `implemented/{class}/`，并保持 manifest 不变。manifest 写入成功后，单元即已封印，不得为了修复而重新打开。
 
 ## 来源与修订
 
@@ -54,7 +57,7 @@ Status: implemented
 | # | 来源 | 约束 | 处置 | 归属 | 依据 |
 |---|---|---|---|---|---|
 | N1 | `README` § intro | 一份记录记载影响代码库的决策或提案——为什么、放弃了什么，以及代码、测试与文档无法承载的部分。 | Keep | SK intro; NC intro | 上游文本 |
-| N2 | `README` § Layout | 路径是 `{lifecycle}/{class}/yyyy-mm-dd-topic-title.md`。 | Keep | NC § Layout; gate walk | 上游文本 |
+| N2 | `README` § Layout | 路径是 `{lifecycle}/{class}/yyyy-mm-dd-topic.md`。 | Adapt | NC § Layout; gate walk | 目标契约只使用一个模板；文件名日期按日历校验 |
 | N3 | `README` § Layout | `proposed/` 存放实施前评审的提案：尚未构建，或只构建了一部分。 | Keep | NC § Layout; SK § Procedure | 上游文本 |
 | N4 | `README` § Layout; `implemented/AGENTS` | `implemented/` 是已交付的决策，与实际交付的内容保持同步——同步的是事实，不是决策。 | Keep | NC § Layout, § When; SK § Procedure | 上游文本 |
 | N5 | `README` § Layout | `rejected/` 是被否决的提案，仅当其理由能阻止一种诱人且影响重大的错误时才保留。 | Keep | NC § Layout; SK § Procedure | 上游文本 |
@@ -164,7 +167,7 @@ Status: implemented
 | G2 | `agent-note-tree.ts` | 类别集合是封闭的；新增类别是一次有意行为，会扩展列表与 README 章节。 | Adapt | NC § Classification; gate `CLASSES` | 规范来源移到随附门禁与约定 |
 | G3 | `agent-note-tree.ts` | 归档文件夹名是一个固定常量。 | Keep | AC § Path; gate | 上游文本 |
 | G4 | `agent-note-tree.ts` | `AGENTS.md` 与 `CLAUDE.md` 可以直接位于生命周期根。 | Keep | gate `ROOT_ALLOWLIST` | 上游文本 |
-| G5 | `agent-note-tree.ts` | 遍历器报出 `INDEX.md`、未知生命周期文件夹、错误深度、未知类别文件夹与 `yyyy-mm-dd-topic.md` 之外的文件名；它返回有效记录与错误。 | Keep | gate `walkActiveTree`; test | 上游行为；文件名只做形状检查，不做日历校验；空目录像源侧的 Markdown glob 一样被忽略；类别文件夹或生命周期根处的已声明伴随文件与其源记录配对，孤儿会被报出（R23），而更深的已声明伴随文件像源侧遍历器一样被忽略 |
+| G5 | `agent-note-tree.ts` | 遍历器报出 `INDEX.md`、未知生命周期文件夹、错误深度、未知类别文件夹与 `yyyy-mm-dd-topic.md` 之外的文件名；它返回有效记录与错误。 | Adapt | gate `walkActiveTree`; test | 目标还要求文件名包含真实日历日期；空目录像源侧的 Markdown glob 一样被忽略；类别文件夹或生命周期根处的已声明伴随文件与其源记录配对，孤儿会被报出（R23），而更深的已声明伴随文件像源侧遍历器一样被忽略 |
 | G6 | `verify-agent-note-format.ts` | 格式门禁拥有头部、生命周期专属章节、备选方案与退役标记；分类与文件名归树门禁；译文结构归配对门禁。 | Adapt | gate `formatErrors`; NC § Checks | 伴随文件结构委托给项目的配对门禁；其他范围保留 |
 | G7 | `verify-agent-note-format.ts` | 固定的格式采用日期控制历史存量注释是否放行。 | Adapt | gate `--format-adopted`; NC § Alternatives | 固定日期变为项目声明的标志 |
 | G8 | `verify-agent-note-format.ts` | 两个退役的债务标记被禁止，以免它们重新潜入。 | Dissolve | — | 源语料迁移标记；新的目标语料从未携带它们，备选方案规则接手 |
@@ -183,7 +186,7 @@ Status: implemented
 | G19a | `archived-agent-notes.ts` | manifest 是仅追加的：已有条目缺失或被改动就是错误。 | Keep | AC § Frozen guarantee; gate | 上游文本 |
 | G19b | `archived-agent-notes.ts` | 唯一的例外是三个精确的 Figma 封印。 | Dissolve | — | 语料专属例外不是目标策略；门禁不授予任何例外 |
 | G20 | `archived-agent-notes.ts` | 扩展 manifest 会证明每个已封印产物存在且未变，然后只按排序顺序追加新路径。 | Keep | gate `extendManifest`; test | 上游文本 |
-| G21 | `verify-archived-agent-notes.ts` | CLI（命令行界面）：无参数即验证，`--write` 封印；归档根存在；允许的根文件（`archived/AGENTS.md`、`manifest.json`）；封闭类别目录；要求全部六个类别目录；仅常规文件；除非写入，否则要求 manifest；基线是 `DSH_ARCHIVE_BASE_REF` 或 `HEAD`；基线 manifest 用 `git ls-tree`/`git show` 读取；预置的新增项是未封印错误；写入路径只在检查通过时渲染；摘要行与退出码。 | Adapt | SK § Checks; AC § Sealing and verification; gate; test | 根文件允许列表变为 `manifest.json` 加可选且被忽略的 `AGENTS.md`（R6）；全部六个类别目录仍被要求，`init` 用被忽略的占位文件创建它们（R5、R26）；`--prepare` 为新单元精确成员生成哈希绑定计划，`--write --expect-plan` 校验该状态并运行无 shell 的外部 readiness，两个路径都不重新验证冻结历史（R2、R23）；带伴随文件的新增单元缺少该命令时会被拦下，空归档则无法通过语料门禁（R20）；环境变量变为显式的 `--base-ref` 标志（R7）；Git 基线机制与 manifest 受跟踪规则保留（R27） |
+| G21 | `verify-archived-agent-notes.ts` | CLI（命令行界面）：无参数即验证，`--write` 封印；归档根存在；允许的根文件（`archived/AGENTS.md`、`manifest.json`）；封闭类别目录；要求全部六个类别目录；仅常规文件；除非写入，否则要求 manifest；基线是 `DSH_ARCHIVE_BASE_REF` 或 `HEAD`；基线 manifest 用 `git ls-tree`/`git show` 读取；预置的新增项是未封印错误；写入路径只在检查通过时渲染；摘要行与退出码。 | Adapt | SK § Checks; AC § Sealing and verification; gate; test | 根文件允许列表变为 `manifest.json` 加可选且被忽略的 `AGENTS.md`（R6）；全部六个类别目录仍被要求，`init` 用被忽略的占位文件创建它们（R5、R26）；活跃符号链接成员在移动前物化（R24）；`--prepare` 为新单元精确成员、preflight 命令、默认 60 秒、最大 2147483647 毫秒及独立 1 MiB stdout/stderr 上限生成哈希绑定计划（R23），`--write --expect-plan` 重复该状态并运行 readiness 命令；两个路径都不重新验证冻结历史（R2、R23）。带伴随文件的新增单元缺少该命令时会被拦下，空归档则无法通过语料门禁（R20）；环境变量变为显式的 `--base-ref` 标志（R7）；Git 基线机制与 manifest 受跟踪规则保留（R27）。preflight 或写入较晚失败时恢复活跃单元并保持 manifest 不变。 |
 | G22 | `archived-agent-notes.ts` | 归档日期按真实日历日期校验。 | Keep | gate `validDate` | 上游文本 |
 
 ### manifest
@@ -236,10 +239,10 @@ W1-W10 保留原先普遍适用的执行跟踪器与仅合并提案的交付决�
 | R18 | 封闭的生命周期与类别集合同时出现在约定文本与门禁常量中，并且保持上游的六个类别及其上游名称与定义。分类是语义的：通用领域的 agent 把自己领域的决策映射到这些意向上，这种对模型语义的依赖被记录为假设，而不是机械化。 | 源侧保留一个规范集合，门禁必须在不解析正文的情况下决定它；保留上游名称维持迁移保真度，且不为通用领域新增本地分类法扩展。 | 新增一个类别，或加入可配置的分类法。 |
 | R19 | `--json` 与 `--help` 是仅展示的接口增项；它们不改变任何检查。 | 消费门禁的 agent 需要稳定输出与可发现的选项；源脚本只打印人类可读行。 | 去掉这些标志，保留行输出。 |
 | R20 | 门禁没有语料就会失败。`check` 要求至少有一条活跃记录，每次归档调用都要求至少有一件候选产物或已封印产物；仅有空 manifest 不算通过。候选归档仍由 `--prepare` 和 `--write` 走首次封印路径，而 `init` 独立创建六个类别目录与 `.gitkeep` 占位文件。 | 一次零结果运行无法区分健康语料与损坏的路径。源侧让空语料通过，但本仓库的既定边界让非空证据成为每道门禁的一部分；将首次封印候选与初始化分开处理，可同时保留初始化与封印。 | 让空活跃树或空已封印归档返回成功，或把初始化覆盖并入空语料通过的处理。 |
-| R21 | 门禁保留源侧文件名规则：`yyyy-mm-dd-topic.md` 形状，而不是真实日历日期；文件名日期不做日历校验。空的类别目录与没有 Markdown 的生命周期根目录被忽略，正如源侧 Markdown glob 忽略它们。 | 日历校验与目录严格性是源侧未定义的扩展；因此门禁留在源侧范围内。 | 新增这些检查及其裁定。 |
+| R21 | 门禁使用一个文件名模板 `yyyy-mm-dd-topic.md`，并用显式的闰年计算把日期校验为真实日历日期。它不使用 `Date.UTC` 对 0–99 年的历史重映射，因此 `0001-01-01-earliest.md` 有效。空的类别目录与没有 Markdown 的生命周期根目录被忽略，正如源侧 Markdown glob 忽略它们。 | 多个模板拼写让契约含糊，形状正确却不可能存在的日期不能支撑归档顺序，而会重映射 1–99 年的日期解析器会拒绝有效的四位年份文件名。 | 回到只查形状、恢复第二个命名模板，或使用会重映射早期年份的日期转换。 |
 | R22 | 这套机制把笔记树锚定到项目当前的 Git checkout：项目根是工作目录的 checkout 根；记录根与归档根必须解析到它内部；归档根不得解析到项目的 Git 目录内；归档根的绝对 Git 目录必须是项目自己的。门禁不枚举 Git 布局：只要这些不变量成立，linked worktree、submodule 与分离 Git 目录都可以工作；bare 仓库或不是真实 checkout 的目录则是一次交接。当归档列出产物时，验证还要求 manifest 受 Git 跟踪（R27）；残留的本地布局信任边界在约定中说明（R28），不靠机械检测。 | 笔记目录是分支树里的相对路径；把它锚定到当前 checkout，让基线与封印留在同一棵树里，而不枚举 Git 机制，且廉价的 manifest 受跟踪检查能抓住未受跟踪视图这一类，否则那类视图会产生空基线。 | 修改锚定规则，或加入机械布局检测。 |
-| R23 | 活跃检查会报出没有同 stem 源记录的后缀分类伴随文件，并把每一条 `--member <source>=<companion>` 路径验证为源生命周期与类别下存在的常规文件。它只检查单元形状，绝不检查伴随文件内容。封印准备绑定每个新单元的精确当前成员与哈希。带伴随文件的候选必须把外部 owner readiness 命令纳入计划；随后该单元携带其归档元数据，而该命令在哈希绑定写入前证明语义完整性。仅含源文件的候选可以省略该命令。后缀不再被声明的冻结产物仍留在 manifest；新的未声明非 Markdown 产物被拦下；新的未声明 Markdown 文件只有在没有路径成员声明它时才是自己的记录。之后的验证只比对 manifest：它不重放当前声明，也不重新验证冻结元数据。 | 后缀分类仍方便同 stem 机制，显式成员路径则支持不同 stem 或类别目录下的嵌套文件，而不让 Agent Notes 学会另一机制的格式。精确准备集合支持渐进新增，而外部 readiness 命令是必需项，用于验证机制专用完整性。 | 把孤儿与成员路径检查，或准备单元元数据检查委托给项目的配对门禁。 |
-| R24 | 活跃检查会跟随符号链接的生命周期文件夹、类别文件夹与记录文件，但仅当其真实路径留在项目工作树内；解析到 checkout 之外、或解析到项目 Git 目录内的条目是违规，并会报告属于哪一种情况。损坏的 Markdown 条目无论位于类别文件夹之下何处都会被报出；类别文件夹或生命周期根处的已声明伴随文件条目在无法读取时会被报出。其他不可读条目像源侧遍历器一样被忽略。 | 源侧的 Markdown glob 跟随符号链接的生命周期文件夹与符号链接的记录文件，但不跟随符号链接的类别文件夹；跟随类别文件夹是面向通用领域的目标扩展，静默跳过会藏起一个损坏的单元。包含性让这棵树留在读取归档基线所用的工作树内。 | 停止跟随类别文件夹，或把它们作为交接报出。 |
+| R23 | 活跃检查会报出没有同 stem 源记录的后缀分类伴随文件，并把每一条 `--member <source>=<companion>` 路径验证为源生命周期与类别下存在的常规文件。它只检查单元形状，绝不检查伴随文件内容。封印准备绑定每个新单元的精确当前成员与哈希。带伴随文件的候选必须把外部 owner readiness 命令纳入计划；随后该单元携带其归档元数据，而该命令在哈希绑定写入前证明语义完整性。仅含源文件的候选可以省略该命令。readiness 命令在 POSIX 上不使用 shell，而在拥有的进程组中运行；超时或输出溢出会终止该进程组并等待有界退出。Windows 使用 `taskkill /T`。超时默认为 60 秒，上限为 2147483647 毫秒；stdout 与 stderr 分别保留最多 1 MiB。主动离开拥有进程组的后代不在终止保证内。后缀不再被声明的冻结产物仍留在 manifest；新的未声明非 Markdown 产物被拦下；新的未声明 Markdown 文件只有在没有路径成员声明它时才是自己的记录。之后的验证只比对 manifest：它不重放当前声明，也不重新验证冻结元数据。 | 后缀分类仍方便同 stem 机制，显式成员路径则支持不同 stem 或类别目录下的嵌套文件，而不让 Agent Notes 学会另一机制的格式。精确准备集合支持渐进新增，而拥有且有界的 readiness 检查在验证机制专用完整性时，不让输出或后代超出校验的生命周期。 | 把孤儿与成员路径检查，或准备单元元数据检查委托给项目的配对门禁。 |
+| R24 | 活跃检查会跟随符号链接的生命周期文件夹、类别文件夹与记录文件，但仅当其真实路径留在项目工作树内；解析到 checkout 之外、或解析到项目 Git 目录内的条目是违规，并会报告属于哪一种情况。活跃单元使用符号链接时，必须在归档移动前物化为字节相同的普通文件，并验证成员集。损坏的 Markdown 条目无论位于类别文件夹之下何处都会被报出；类别文件夹或生命周期根处的已声明伴随文件条目在无法读取时会被报出。其他不可读条目像源侧遍历器一样被忽略。 | 源侧 Markdown glob 跟随符号链接条目，但归档条目必须是普通文件；包含性让这棵树留在读取归档基线的工作树内。物化是在满足两者时保留活跃字节的唯一方式。 | 停止跟随类别文件夹、跳过物化，或把布局作为交接报出。 |
 | R25 | 伴随后缀是扁平的分类规则：被匹配为伴随文件的路径本身不能作为单元源。`--member` 另行声明精确的 source-to-companion 路径，包括不同 stem 或类别目录下的嵌套路径。每个 Markdown unit side 都按源侧大小写敏感的 `.md` 规则做元数据检查。当一个已声明后缀以另一个结尾时（例如 `.yaml` 与 `.i18n.yaml`），最长声明后缀匹配文件，所以声明顺序永远不会改变结果。 | 源侧固定三件套没有嵌套，但外部 companion 机制可能有。保持后缀分类扁平、成员路径显式，就能同时支持两者而不猜测提供方的命名模型。 | 只允许扁平后缀匹配，或让 CLI 从命名约定推断嵌套成员。 |
 | R26 | `notes.mjs init` 一次性初始化笔记树：创建三个生命周期文件夹及其六个类别文件夹、六个归档类别文件夹，并在空文件夹中创建 `.gitkeep` 占位文件；它是幂等的，绝不覆盖已有文件，也不创建 manifest 或任何 `AGENTS.md`。门禁忽略 `.gitkeep` 占位文件，它们绝不进入归档 manifest。 | 一次初始化避免了零散的设置，并让六个目录的归档要求可以在 Git 中表达；create-vs-update 让采用方的新增内容保持安全。 | 移除 `init`、改变其布局，或停止忽略占位文件。 |
 | R27 | 在验证模式下，当 manifest 列出产物时，门禁要求 manifest 路径在项目中被 Git 跟踪（已暂存或已提交）；`--write` 与空 manifest 豁免。首次封印流程是：准备、运行 owner readiness 检查、受保护的写入、暂存或提交归档，然后验证。 | 上游允许未受跟踪的首次封印相对空基线通过验证；跟踪 manifest 让验证保持有意义，并拦下一个 manifest 尚未进入分支的未受跟踪伪造视图。准备计划在不可逆写入前绑定精确最终状态与外部 readiness。能暂存或提交 manifest 的本地行为者在信任模型之内（R28），不是门禁必须检测的布局。 | 移除该检查、绕过准备式写入，或收紧为只检查 HEAD。 |
@@ -248,22 +251,22 @@ W1-W10 保留原先普遍适用的执行跟踪器与仅合并提案的交付决�
 
 ## 要求锚点
 
-每条被锻造的要求都在可用的最精确层级上有一个锚点。机械锚点由命令决定；判断锚点点名指南并记录一个结论；未验证锚点在各自的证据单元格中携带其理由。
+每条被锻造的要求都在可用的最精确层级上有一个锚点。机械锚点由命令决定；判断锚点点名指南并记录一个结论；未验证锚点在各自的证据单元格中携带其理由。聚焦套件 `node --test --test-concurrency=1 tests/agent-notes.test.ts` 在 Node 26.13.1 上通过 107/107 项测试，耗时 80.067 秒。
 
 | # | 要求 | 锚点 | 证据 |
 |---|---|---|---|
-| 1 | 生命周期/类别放置、文件名形状、封闭树、无 `INDEX.md` | 机械 | gate `walkActiveTree`；测试 “check rejects unknown lifecycle, class and filename folders”、“check checks the filename shape only and rejects INDEX.md”、“check ignores an empty class directory and rejects Markdown nested deeper” |
+| 1 | 生命周期/类别放置、文件名模板与日历日期、封闭树、无 `INDEX.md` | 机械 | gate `walkActiveTree`；测试 “check validates the filename calendar date and rejects INDEX.md”、“check accepts four-digit years outside Date.UTC legacy remapping”、“check rejects unknown lifecycle, class and filename folders”、“check ignores an empty class directory and rejects Markdown nested deeper” |
 | 2 | 头部块、状态语法、单行状态 | 机械 | gate `formatErrors`；测试 “check rejects a status that disagrees with the lifecycle”、“check reports a malformed header line” |
 | 3 | 按生命周期的骨架与被禁止的 implemented 标题；围栏示例被忽略 | 机械 | gate `formatErrors`；测试 “check rejects a missing required section and a missing alternatives section”、“check rejects proposal-era headings in implemented notes but ignores fenced examples” |
 | 4 | 强制备选方案；格式前注释受采用日期控制 | 机械 | gate `formatErrors`；测试 “check gates the pre-format alternatives comment by the adoption date” |
 | 5 | 伴随文件配对与孤儿报告 | 机械 | gate `walkActiveTree`；测试 “check pairs declared companions with their source note”、“check pairs a lifecycle-root companion with its allowlisted source” |
-| 6 | 活跃树符号链接只在 checkout 内跟随；损坏条目被报出 | 机械 | 测试 “check follows a symlinked lifecycle folder and a symlinked note file”、“check reports a broken Markdown symlink instead of skipping it”、“check reports a broken declared companion”、“check rejects a class symlink that resolves outside the project”、“check rejects a class entry inside the project Git directory” |
+| 6 | 活跃树符号链接只在 checkout 内跟随；活跃 unit 的符号链接在归档前物化；损坏条目被报出 | 机械 | 测试 “check follows a symlinked lifecycle folder and a symlinked note file”、“archival materializes an active note symlink before sealing”、“check reports a broken Markdown symlink instead of skipping it”、“check reports a broken declared companion”、“check rejects a class symlink that resolves outside the project”、“check rejects a class entry inside the project Git directory” |
 | 7 | 默认记录根目录直接在项目 checkout 下；非默认根在其内部 | 机械 | 测试 “check uses the default notes root”、“check resolves a non-default root against the project root”、“check rejects a symlinked notes root that resolves outside the project”；`NC` § Layout |
 | 8 | 每条命令都以 Git 为前提 | 机械 | gate `detectProjectRoot`；测试 “check requires a Git repository”、“archive requires a Git repository”、“check requires a worktree, not a bare repository” |
 | 9 | `init` 一次性创建骨架，幂等，不覆盖，也不逃出 checkout | 机械 | gate `initCommand`；测试 “init creates the default notes skeleton idempotently”、“init rejects a notes root outside the project”、“init rejects a notes root inside the project Git directory”、“init rejects a root symlink that resolves outside the project”、“init rejects a root symlink that resolves into the project Git directory”、“init rejects a symlinked lifecycle folder that escapes the checkout”、“init rejects a symlinked archived folder that escapes the checkout”、“init rejects a class folder symlink that resolves outside the project”、“init rejects a lifecycle folder symlink into the project Git directory”、“init rejects an archived folder symlink into the project Git directory”、“init rejects a class symlink into the project Git directory”、“init rejects a notes root inside a nested Git checkout”、“init rejects a dangling root symlink once”、“init writes nothing when a skeleton obstacle is found”、“init reports a non-directory obstacle instead of crashing” |
 | 10 | 要求六个归档类别目录；可选的 `archived/AGENTS.md` 被忽略；根占位文件被拦下 | 机械 | gate `archiveCommand`；测试 “archive requires the init skeleton”、“archive requires every archived class directory”、“archive rejects an unknown class directory”、“archive allows an optional archived/AGENTS.md without sealing it”、“archive rejects a root .gitkeep and init leaves non-empty folders alone” |
 | 11 | 封印时的归档元数据：implemented 状态、恰好一行正文 `Status:`、每个 Markdown 侧一行 `Archived:`、不早于记录的有效日期、各侧同一个日期；验证不重新验证冻结元数据 | 机械 | gate `unitErrors`（在 `--prepare`/`--write` 下）；测试 “archive rejects archive metadata without the Archived line”、“archive requires one identical Archived date across Markdown sides”、“archive rejects an invalid or predating archive date”、“archive seals a unit whose fenced example shows a status line”、“archive --write rejects two prose Status lines” |
-| 12 | 封印完整性是精确的准备成员集与文件哈希，而不是项目级伴随文件并集；每一个带伴随文件的新单元都要求执行语义 owner 检查，该检查必须成功且不改变计划。Agent Notes 不对该检查施加内部时间或输出上限：时间、输出与取消预算归该命令和调用工作流所有，且成功的检查即使向 stdout 写入超过 1 MiB，`--json` 输出仍保持完整可解析。仅含源文件的单元可以省略该检查 | 机械（输出）；未验证（耗时） | gate `unsealedCompanionUnits` / `sealPlanFor` / `--prepare` / `--write`；测试 “archive --prepare prints a hash-bound plan and writes nothing”、“archive rejects a companion-bearing unit without an owner readiness command”、“archive --write rejects a plan after the candidate unit changes”、“archive --write lets an external preflight reject a semantically incomplete unit”、“archive --write seals after a successful preflight”、“archive --write seals after a successful preflight with stdout above one MiB”、“archive --write rejects a preflight that changes the prepared unit”、“archive seals companion artifacts after a successful owner readiness check”。没有常驻测试等待超过 30 秒，因为那会给每次套件运行增加相应等待；内部时限的不存在由源码评审确认 |
+| 12 | 封印完整性是精确的准备成员集与文件哈希，而不是项目级伴随文件并集；每一个带伴随文件的新单元都要求执行语义 owner 检查，该检查必须成功且不改变计划。preflight 默认 60 秒、最大 2147483647 毫秒，并分别把 stdout 与 stderr 保留为各 1 MiB；POSIX 在拥有的进程组中运行并有界终止，Windows 使用 `taskkill /T`。主动离开进程组的后代不在保证内。仅含源文件的单元可以省略该检查 | 机械（POSIX）；未验证（Windows 执行） | gate `unsealedCompanionUnits` / `sealPlanFor` / `--prepare` / `--write`；测试 “archive --prepare prints a hash-bound plan and writes nothing”、“archive rejects a companion-bearing unit without an owner readiness command”、“archive --write rejects a plan after the candidate unit changes”、“archive --write lets an external preflight reject a semantically incomplete unit”、“archive --write seals after a successful preflight”、“archive preflight output is bounded by default and configurable in the plan”、“archive preflight bounds stdout and stderr independently”、“archive preflight has a hard bounded timeout”、“archive preflight timeout terminates descendants in its process group”、“archive --write rejects a preflight that changes the prepared unit”、“archive seals companion artifacts after a successful owner readiness check”。本 POSIX 主机未执行 Windows `taskkill /T` 分支。 |
 | 13 | 已封印单元不能新增产物（封印时相对基线检查） | 机械 | gate `unitErrors`（在 `--write` 下）；测试 “archive --write rejects an artifact added to a sealed unit against the baseline” |
 | 14 | manifest schema 与哈希形式 | 机械 | gate `parseManifest`；测试 “archive --write seals a unit and the sealed archive verifies”、“archive rejects an unsupported manifest schema”、“archive rejects a malformed manifest hash” |
 | 15 | 已封印产物存在且未变；没有未封印新增；相对基线仅追加 | 机械 | gate `extendManifest` / `readBaseline`；测试 “archive rejects a changed sealed artifact”、“archive rejects a manifest entry removed against the baseline”、“archive rejects a sealed artifact that is missing” |
@@ -324,7 +327,7 @@ H38-H48 保留原先普遍适用的执行跟踪器与仅合并提案工作流的
 
 **去掉语义工作流，只保留门禁。** 它落败，因为机制的价值在于决策实践——何时需要一份记录、什么胜过另一个、何时修剪或归档——而门禁的存在是让这种实践保持诚实，不是取代它。
 
-**保留文件名日历校验与类别目录严格性。** 它们落败，因为源侧遍历器只检查文件名形状，并忽略没有 Markdown 的目录；两者均被排除（R21），而不是记录为目标扩展。
+**保留上游只查文件名形状的做法，同时忽略类别目录严格性。** 它落败，因为归档顺序与人工查找需要一个按日历有效的文件名模板；目标仍像源侧 Markdown glob 一样忽略空类别目录（R21）。
 
 **把每个已声明伴随后缀都作为每个 active 单元的必需项。** 它落败，因为项目可以渐进新增目标，而且不同机制的文件集不同。因此 active 门禁只检查单元形状与孤儿，负责写入或封印该单元的 owner 检查验证所选集合（R2、R23）。
 

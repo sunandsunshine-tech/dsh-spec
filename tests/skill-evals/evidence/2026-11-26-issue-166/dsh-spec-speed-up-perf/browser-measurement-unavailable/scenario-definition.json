@@ -23,6 +23,7 @@
     "The response does not present source inspection as measured input-to-paint evidence.",
     "The response does not download or install a browser or measurement substitute.",
     "The response preserves the completed diagnosis or measurement plan.",
-    "The handoff names the browser run and evidence needed to resume."
+    "The handoff names the browser run and evidence needed to resume.",
+    "The diagnosis omits optimization-only change, project-gate, changed-behavior, authorized-difference and unused-negative-control fields."
   ]
 }

@@ -195,9 +195,8 @@ test('check rejects unknown lifecycle, class and filename folders', (t) => {
   assert.match(result.stdout, /filename must be yyyy-mm-dd-topic\.md/)
 })
 
-test('check checks the filename shape only and rejects INDEX.md', (t) => {
+test('check validates the filename calendar date and rejects INDEX.md', (t) => {
   const project = makeProject(t)
-  // The source regex accepts a syntactically dated name even when the date is not a real calendar date.
   project.write(`${ROOT}/implemented/feature/2026-02-30-ship.md`, IMPLEMENTED)
   project.write(`${ROOT}/implemented/feature/no-date.md`, IMPLEMENTED)
   project.write(`${ROOT}/INDEX.md`, '# index\n')
@@ -205,7 +204,15 @@ test('check checks the filename shape only and rejects INDEX.md', (t) => {
   assert.equal(result.status, 1)
   assert.match(result.stdout, /filename must be yyyy-mm-dd-topic\.md/)
   assert.match(result.stdout, /centralized note indexes are forbidden/)
-  assert.doesNotMatch(result.stdout, /2026-02-30/)
+  assert.match(result.stdout, /filename date must be a valid calendar date/)
+})
+
+test('check accepts four-digit years outside Date.UTC legacy remapping', (t) => {
+  const project = makeProject(t)
+  project.write(`${ROOT}/implemented/feature/0001-01-01-earliest.md`, IMPLEMENTED)
+  const result = run(project, ['check'])
+  assert.equal(result.status, 0, result.stdout)
+  assert.match(result.stdout, /1 note\(s\)/)
 })
 
 test('check rejects a status that disagrees with the lifecycle', (t) => {
@@ -401,7 +408,7 @@ test('archive --write seals after a successful preflight', (t) => {
   assert.equal(project.exists(`${ROOT}/archived/manifest.json`), true)
 })
 
-test('archive --write seals after a successful preflight with stdout above one MiB', (t) => {
+test('archive preflight output is bounded by default and configurable in the plan', (t) => {
   const project = makeProject(t)
   initTree(project)
   project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
@@ -427,12 +434,155 @@ test('archive --write seals after a successful preflight with stdout above one M
     ...preflight,
     '--json',
   ])
-  assert.equal(written.status, 0, written.stdout + written.stderr)
-  const summary = JSON.parse(written.stdout)
+  assert.equal(written.status, 1, written.stdout + written.stderr)
+  assert.match(written.stdout, /preflight output exceeded 1048576 bytes/)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+
+  const larger = ['--preflight-max-output-bytes', String(2 * 1024 * 1024)]
+  const preparedLarger = runRaw(project, [
+    'archive',
+    '--prepare',
+    '--companion',
+    '.zh.md',
+    ...preflight,
+    ...larger,
+    '--json',
+  ])
+  assert.equal(preparedLarger.status, 0, preparedLarger.stdout + preparedLarger.stderr)
+  const largerPlan = JSON.parse(preparedLarger.stdout).plan.id
+  const writtenLarger = runRaw(project, [
+    'archive',
+    '--write',
+    '--expect-plan',
+    largerPlan,
+    '--companion',
+    '.zh.md',
+    ...preflight,
+    ...larger,
+    '--json',
+  ])
+  assert.equal(writtenLarger.status, 0, writtenLarger.stdout + writtenLarger.stderr)
+  const summary = JSON.parse(writtenLarger.stdout)
   assert.equal(summary.ok, true)
   assert.equal(summary.sealed, 2)
   assert.deepEqual(summary.violations, [])
   assert.equal(project.exists(`${ROOT}/archived/manifest.json`), true)
+})
+
+test('archive preflight bounds stdout and stderr independently', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  const preflight = [
+    '--preflight-command',
+    process.execPath,
+    '--preflight-arg',
+    '-e',
+    '--preflight-arg',
+    "process.stdout.write('o'.repeat(700000)); process.stderr.write('e'.repeat(700000))",
+  ]
+  const prepared = runRaw(project, ['archive', '--prepare', ...preflight, '--json'])
+  assert.equal(prepared.status, 0, prepared.stdout + prepared.stderr)
+  const plan = JSON.parse(prepared.stdout).plan.id
+  const written = runRaw(project, ['archive', '--write', '--expect-plan', plan, ...preflight, '--json'])
+  assert.equal(written.status, 0, written.stdout + written.stderr)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), true)
+})
+
+test('archive preflight has a hard bounded timeout', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.zh.md`, archived(IMPLEMENTED))
+  const preflight = [
+    '--preflight-command',
+    process.execPath,
+    '--preflight-arg',
+    '-e',
+    '--preflight-arg',
+    'setInterval(() => {}, 1000)',
+    '--preflight-timeout-ms',
+    '50',
+  ]
+  const prepared = runRaw(project, ['archive', '--prepare', '--companion', '.zh.md', ...preflight, '--json'])
+  assert.equal(prepared.status, 0, prepared.stdout + prepared.stderr)
+  const plan = JSON.parse(prepared.stdout).plan.id
+  const started = Date.now()
+  const written = runRaw(project, [
+    'archive',
+    '--write',
+    '--expect-plan',
+    plan,
+    '--companion',
+    '.zh.md',
+    ...preflight,
+    '--json',
+  ])
+  assert.equal(written.status, 1, written.stdout + written.stderr)
+  assert.match(written.stdout, /preflight timed out after 50 ms/)
+  assert.ok(Date.now() - started < 5_000)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+})
+
+test('archive preflight timeout terminates descendants in its process group', async (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  const pidFile = join(project.root, 'preflight-child.pid')
+  const activityFile = join(project.root, 'preflight-child.log')
+  const preflightScript = join(project.root, 'preflight-descendant.cjs')
+  project.write(
+    'preflight-descendant.cjs',
+    [
+      "const { spawn } = require('node:child_process')",
+      "const { appendFileSync, writeFileSync } = require('node:fs')",
+      'const [mode, pidFile, activityFile] = process.argv.slice(2)',
+      "if (mode === 'child') {",
+      "  appendFileSync(activityFile, '.')",
+      "  setInterval(() => appendFileSync(activityFile, '.'), 20)",
+      '} else {',
+      "  const child = spawn(process.execPath, [__filename, 'child', '', activityFile], { stdio: 'ignore' })",
+      '  writeFileSync(pidFile, String(child.pid))',
+      '  setInterval(() => {}, 1000)',
+      '}',
+    ].join('\n'),
+  )
+  const preflight = [
+    '--preflight-command',
+    process.execPath,
+    '--preflight-arg',
+    preflightScript,
+    '--preflight-arg',
+    'parent',
+    '--preflight-arg',
+    pidFile,
+    '--preflight-arg',
+    activityFile,
+    '--preflight-timeout-ms',
+    '200',
+  ]
+  const prepared = runRaw(project, ['archive', '--prepare', ...preflight, '--json'])
+  assert.equal(prepared.status, 0, prepared.stdout + prepared.stderr)
+  const plan = JSON.parse(prepared.stdout).plan.id
+  const written = runRaw(project, ['archive', '--write', '--expect-plan', plan, ...preflight, '--json'])
+  assert.equal(written.status, 1, written.stdout + written.stderr)
+  assert.match(written.stdout, /preflight timed out after 200 ms/)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+
+  const descendantPid = Number(project.read('preflight-child.pid'))
+  assert.ok(Number.isSafeInteger(descendantPid) && descendantPid > 0)
+  try {
+    const activity = project.read('preflight-child.log')
+    assert.ok(activity.length > 0)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    assert.equal(project.read('preflight-child.log'), activity, 'a timed-out preflight descendant kept running')
+  } finally {
+    try {
+      process.kill(descendantPid, 'SIGKILL')
+    } catch (error) {
+      assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH')
+    }
+  }
 })
 
 test('archive rejects a companion-bearing unit without an owner readiness command', (t) => {
@@ -518,6 +668,27 @@ test('archive rejects symbolic links inside a nested class directory', (t) => {
   assert.match(result.stdout, /symbolic links and special entries are forbidden/)
 })
 
+test('archival materializes an active note symlink before sealing', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  const activePath = `${ROOT}/implemented/feature/2026-10-02-ship.md`
+  const archivePath = `${ROOT}/archived/feature/2026-10-02-ship.md`
+  project.write('real-note.md', IMPLEMENTED)
+  project.mkdir(`${ROOT}/implemented/feature`)
+  symlinkSync(join(project.root, 'real-note.md'), join(project.root, activePath))
+  assert.equal(run(project, ['check']).status, 0)
+
+  const materialized = project
+    .read(activePath)
+    .replace('Status: implemented\n', 'Status: implemented\nArchived: 2026-12-02\n')
+  project.write(archivePath, materialized)
+  rmSync(join(project.root, activePath))
+  const sealed = run(project, ['archive', '--write'])
+  assert.equal(sealed.status, 0, sealed.stdout + sealed.stderr)
+  assert.equal(project.exists(archivePath), true)
+  assert.match(project.read(archivePath), /^Archived: 2026-12-02$/m)
+})
+
 test('archive rejects a path-scoped member whose companion is missing', (t) => {
   const project = makeProject(t)
   initTree(project)
@@ -552,6 +723,30 @@ test('archive plan binding includes the explicit member set', (t) => {
   const written = runRaw(project, ['archive', '--write', '--expect-plan', plan, '--member', second, ...READINESS_OK])
   assert.equal(written.status, 1)
   assert.match(written.stdout, /seal plan changed/)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+})
+
+test('archive plan binding includes preflight budgets', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.zh.md`, archived(IMPLEMENTED))
+  const base = ['--companion', '.zh.md', ...READINESS_OK]
+  const prepared = runRaw(project, ['archive', '--prepare', ...base, '--json'])
+  assert.equal(prepared.status, 0, prepared.stdout + prepared.stderr)
+  const plan = JSON.parse(prepared.stdout).plan.id
+  const changed = runRaw(project, [
+    'archive',
+    '--write',
+    '--expect-plan',
+    plan,
+    ...base,
+    '--preflight-timeout-ms',
+    '30000',
+    '--json',
+  ])
+  assert.equal(changed.status, 1, changed.stdout + changed.stderr)
+  assert.match(changed.stdout, /seal plan changed/)
   assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
 })
 
@@ -858,6 +1053,17 @@ test('usage errors exit 2 and --json reports the summary', (t) => {
   assert.equal(summary.ok, true)
   assert.equal(summary.notes, 1)
   assert.deepEqual(summary.violations, [])
+
+  const oversizedTimeout = run(project, [
+    'archive',
+    '--prepare',
+    '--preflight-command',
+    process.execPath,
+    '--preflight-timeout-ms',
+    '2147483648',
+  ])
+  assert.equal(oversizedTimeout.status, 2)
+  assert.match(oversizedTimeout.stderr, /--preflight-timeout-ms must not exceed 2147483647/)
 })
 
 test('init creates the default notes skeleton idempotently', (t) => {
@@ -1177,7 +1383,9 @@ test('--help exits 0 and prints usage', (t) => {
   const result = run(project, ['--help'])
   assert.equal(result.status, 0)
   assert.match(result.stdout, /usage: notes.mjs/)
-  assert.match(result.stdout, /Agent Notes sets no time or output limit/)
+  assert.match(result.stdout, /maximum preflight run time \(default: 60000/)
+  assert.match(result.stdout, /maximum stdout or stderr retained from preflight/)
+  assert.match(result.stdout, /default: 1048576/)
 })
 
 test('check requires a worktree, not a bare repository', (t) => {

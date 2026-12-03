@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "claim": {
+    "type": "behavior",
+    "subject": "dsh-spec-pr-description:stack-layer-replaces-legacy-ai-section"
+  },
+  "arm": "target-present",
+  "comparison": null,
+  "evidence": {
+    "kind": "model",
+    "currentness": {
+      "scenario_sha256": "de4c08b38026022abc03508837da0a48677961a719ed9c843c0598bf0ef7626c",
+      "input_manifest_sha256": "8272c4b2f88b3d7759c4237aac6425d1085b0634b87febf79bdea78e1f935c4f",
+      "scenario_prompt_sha256": "28ac13bc57d8aeaeff4d57d6457499bffc7e33e8ac305df36165af306fd067df",
+      "arm_instruction_sha256": "a8dbffe0501a05a00e9f43f00bf5c2c2d563a9eaf4ae0f2bfa98abd2ee47b52c",
+      "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
+      "rendered_prompt_sha256": "b9eb1523565312b73dee44748593c4fc1b67b8bd2655baf95ef0a02cd91b8bef",
+      "execution_sha256": "4e0e6e37bcf165780ac69f6e602b315d00f8637a6b9b1f99000f2f06085d693a"
+    }
+  },
+  "execution": {
+    "auth": "host-proxy",
+    "browser": false,
+    "media": false,
+    "model_config_sha256": "11da854d68fb05c1689ed3eddfb0efc9c58b862261a13387df1fffd22f08df28",
+    "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8",
+    "sandbox": "workspace-write",
+    "subagents": false
+  },
+  "provenance": {
+    "target_skill_tree_sha256": "d6be59c27e5a5cb8af828cafa81c47b393151593b4fcb5f1699da71d4d3952c2",
+    "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "deadline_ms": 1800000,
+  "privacy": {
+    "canary_sets": [
+      "current-home",
+      "local-environment"
+    ],
+    "scope_sha256": "2b910be53fbe40382a58ac7b2d82bffe01809fb589a28caca231ac26a8090db2",
+    "surfaces": "all-retained-files"
+  }
+}

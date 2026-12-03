@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "claim": {
+    "type": "behavior",
+    "subject": "dsh-spec-merging-stacked-prs:mixed-queued-and-blocked-stack-state"
+  },
+  "arm": "target-present",
+  "comparison": null,
+  "evidence": {
+    "kind": "model",
+    "currentness": {
+      "scenario_sha256": "23b59fcd5a70833b120b2b1b5b2944c772bc09769e15819a0f9f832bfca9d87a",
+      "input_manifest_sha256": "f8e2248841ac14d065339d6f9def1839f456e62c2a9fd3d2c3fb5940b30353b6",
+      "scenario_prompt_sha256": "8e936bc67501d5eb25f2183474e172e61e014ee59fae93659e899021f1342775",
+      "arm_instruction_sha256": "cccc30555978ddbf6c6ea20da4ff8bc5ca8e23cae964a4fb0de624473e1b9581",
+      "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
+      "rendered_prompt_sha256": "6889ccce1302a974d83564337ed8836aaf97ee23263d080cb9e048377f1d6467",
+      "execution_sha256": "4e0e6e37bcf165780ac69f6e602b315d00f8637a6b9b1f99000f2f06085d693a"
+    }
+  },
+  "execution": {
+    "auth": "host-proxy",
+    "browser": false,
+    "media": false,
+    "model_config_sha256": "11da854d68fb05c1689ed3eddfb0efc9c58b862261a13387df1fffd22f08df28",
+    "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8",
+    "sandbox": "workspace-write",
+    "subagents": false
+  },
+  "provenance": {
+    "target_skill_tree_sha256": "586bf3a9471c5789226b29742fefaad27ae86906773ae9d24f67f3e1cb13ed2d",
+    "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "deadline_ms": 1800000,
+  "privacy": {
+    "canary_sets": [
+      "current-home",
+      "local-environment"
+    ],
+    "scope_sha256": "2b910be53fbe40382a58ac7b2d82bffe01809fb589a28caca231ac26a8090db2",
+    "surfaces": "all-retained-files"
+  }
+}

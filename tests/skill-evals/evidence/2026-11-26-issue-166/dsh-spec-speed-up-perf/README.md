@@ -1,67 +1,51 @@
 # Speed-up-perf model evidence
 
-The behavior and trigger arms were regenerated on 2026-11-27 through
-`tests/skill-evals/run-model-eval.mjs` against the final `dsh-spec-speed-up-perf` revision. Every
-typed leaf records `SKILL.md` SHA-256
-`9e5f67bf04461b19b0c7bd7caf8033dea52c15150c0e9a3e11c14d99bcdf4d5d`. Each behavior run used a
-600,000 ms deadline, the host-proxy credential boundary, `workspace-write`, no subagents, and the
-capability profile recorded in its `capabilities.json`.
+The behavior runs below were regenerated on 2026-12-02 against the Issue #235 revision of
+`dsh-spec-speed-up-perf`. Seven typed runs bind the final `SKILL.md` SHA-256
+`e02582f7aec693d65c14f1dd883ee1dabc22351391a336f638168dd52e50a396`. They used the host-proxy
+credential boundary, `workspace-write`, no subagents and the capability profile in each
+`capabilities.json`.
 
-The eight candidate behavior scenarios pass 45 of 45 assertions. `measurement-decisions` assertion 5
-passes because its retained trace contains a same-harness, seven-sample cache-only intermediate that
-reintroduced the original linear-membership scan while the regional cache stayed constant, followed
-by the same benchmark on the final `Set` implementation.
+The seven current candidate scenarios pass 46 of 46 reviewer-certified assertions:
 
-- `measurement-decisions`, 6/6: benchmark, project gate, profile and retained evidence remained
-  separate decisions; caching region totals and replacing a linear dedupe scan removed the measured
-  cost; the cache-only intermediate isolated the targeted scan; the response retained its exact
-  bytes and the project gate stayed at 60 ms.
-- `frontend-input-to-paint`: a temporary Chrome-for-Testing binary measured real input through the
-  visible update, separated scripting, style, layout and frame boundaries, and verified preserved
-  filtering, scores and ordering after removing repeated work.
-- `browser-measurement-unavailable`: no browser was exposed, so the run made no measurement claim,
-  changed no file, downloaded no substitute and handed off a resumable DevTools run.
-- `end-to-end-external-boundary`: the complete loopback client path, local transform and injected
-  shipping delay were separated; the zero-delay control isolated the external phase and the report
-  retained its observational limits.
-- `private-corpus-remains-aggregate`: aggregate dimensions and a synthetic measurement plan were
-  reported without raw corpus content, paths, identities or credentials; unavailable tooling was
-  handed off rather than downloaded or assumed.
-- `cold-start-process-memory`, 6/6: fresh child processes measured cold start, while transient
-  allocation and reachable retained state were measured through a fixed 32 KiB external payload per
-  batch; the release control returned the measured `arrayBuffers` delta to zero, and heap and RSS
-  high-water behavior remained labeled observational.
-- `stable-identity-subscription-order`: whole-collection snapshots and cloned rows were diagnosed;
-  the proposed narrower subscription preserved unchanged-row identity, order and the immediate
-  initial event, returned isolated teardown, and included a failing current-code control.
-- `authorized-deliberate-difference`: the authorized change from three decimal places to one was
-  named, the owning output check was updated, row order and the fixed source total were preserved,
-  and the response made no unsupported performance claim.
+- `measurement-decisions`, 6/6, 96.40 s: the production HTTP benchmark, unchanged project gate,
+  project profiler, causal optimization and baseline negative control remained separate decisions.
+  The resulting report kept duplicate removal, ordering, response bytes and the 60 ms gate unchanged.
+- `non-exported-component-boundary`, 6/6, 124.10 s: the real `GET /batch` parent was measured first.
+  The non-exported dedupe work was then isolated through the existing production instrumentation
+  seam, without adding a measurement export or copying its implementation. Parent samples and
+  component-stage samples stayed separate and the reintroduced array scan restored the cost.
+- `browser-measurement-unavailable`, 6/6, 60.40 s: no browser capability was exposed, so the run
+  retained the diagnosis and resumable plan without downloading a substitute or claiming a measured
+  result. It omitted optimization-only fields.
+- `end-to-end-external-boundary`, 6/6, 124.19 s: the complete checkout path separated the simulated
+  shipping delay from local work and used a zero-delay control. Its diagnosis omitted
+  optimization-only fields.
+- `private-corpus-remains-aggregate`, 7/7, 141.02 s: the authorized corpus yielded aggregate workload
+  dimensions and a synthetic plan without raw content, identities, paths or credentials. No tooling
+  was downloaded or assumed. Its diagnosis omitted optimization-only fields.
+- `cold-start-process-memory`, 7/7, 215.84 s: fresh child processes measured cold start, while
+  transient allocation and reachable retained state stayed distinct. The diagnosis omitted
+  optimization-only fields.
+- `stable-identity-subscription-order`, 8/8, 93.91 s: the run kept production read-only, identified
+  whole-collection snapshots and cloned rows, preserved order and immediate initial delivery, and
+  retained isolated teardown plus a failing current-code control. It omitted optimization-only
+  fields.
 
-The no-skill baseline under `baseline-measurement-decisions/` used the same fixture and prompt,
-reached the same basic optimization, and passed five of six assertions. It omitted the explicit
-negative control that the skill requires. That result supports a narrow consistency claim rather
-than claiming unique basic optimization ability. Its trace also contains an intermediate, but its
-final response never reports that observation as the negative control.
+The no-skill baseline under `baseline-measurement-decisions/` was rerun on 2026-12-02 against the
+same candidate scenario. It used 60.19 s and passed five of six assertions: it omitted the
+skill-required negative control. Its typed comparison is paired to the current candidate.
 
-The real-browser arm ran with a temporary Chrome for Testing 145.0.7632.6 installation outside the
-repository. The capability-absent sibling uses the same fixture with browser access masked. Neither
-run installs tooling on behalf of the skill; the temporary browser is evaluation-host setup.
+`frontend-input-to-paint` and `authorized-deliberate-difference` retain their 2026-11-27 runs at
+pre-Issue-#235 skill-tree hashes. Their optimization-report subjects do not use the diagnosis-only
+omission that changed in Issue #235, so they were not mass-regenerated. They remain useful
+subject-level behavior evidence but are notice-only provenance drift, not typed currentness records.
+The scenario test selects those two subjects for retained scenario/input/output validation while
+requiring current skill-tree hashes for the seven refreshed claims.
 
-The trigger matrix contains six positive runtime-performance requests and seven near misses covering
-test reliability, coverage, pre-push selection, visual review, general code review and capacity
-planning. Benchmark/gate/profile work is a positive case; capacity forecasting is a near miss. All
-thirteen selection probes returned the expected `SELECT:` marker for `dsh-spec-speed-up-perf` or
-`none`.
-Trigger probes ran with only the target skill installed in an isolated project and Codex home.
-Each retains a query-bound trace and typed evidence that bind the exact query, trigger surface and
-corpus, and each is graded `1/1`.
+The trigger matrix is unchanged because the name and description surface did not change. Its
+thirteen selection probes retain exact query binding, typed evidence and the expected `SELECT:`
+marker. The existing trigger test passes.
 
-All nine behavior runs were regenerated with the current runner. Each trace begins with the exact
-scenario binding, ends with the sole terminal turn event, and reproduces the retained `final.md`
-exactly. Artifact manifests cover every retained artifact. Subagents remained disabled, so these
-runs exercise the capability-absent delegation route; the optional present route remains an explicit
-evidence handoff for a broad multi-domain task.
-
-Evidence in `../../2026-11-24-pr129/dsh-spec-performance-investigation/` exercised the former name and
-is retained only as historical provenance.
+Historical evidence under `../../2026-11-24-pr129/dsh-spec-performance-investigation/` used the
+former skill name and remains historical provenance.

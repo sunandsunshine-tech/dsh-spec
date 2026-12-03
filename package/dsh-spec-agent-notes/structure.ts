@@ -11,7 +11,7 @@
 import { lstatSync, readdirSync, statSync, type Dirent } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { ARCHIVE, CLASSES, FILENAME, isClassKind, isLifecycle, LIFECYCLES, ROOT_ALLOWLIST } from './constants.ts'
-import { companionSuffixOf, formatErrors } from './format.ts'
+import { companionSuffixOf, formatErrors, validDate } from './format.ts'
 import { display, isDirectory, safeReaddir, safeRealpath, type ProjectLayout, type Violation } from './guards.ts'
 import type { MemberMapping } from './cli/args.ts'
 
@@ -321,6 +321,12 @@ export function walkActiveTree(
           continue
         }
         const noteDate = `${match[1]}-${match[2]}-${match[3]}`
+        if (!validDate(noteDate)) {
+          errors.push(
+            `structure: ${display(projectRoot, join(classRoot, name))} — filename date must be a valid calendar date`,
+          )
+          continue
+        }
         errors.push(...formatErrors(projectRoot, join(classRoot, name), lifecycleName, noteDate, formatAdopted))
       }
     }

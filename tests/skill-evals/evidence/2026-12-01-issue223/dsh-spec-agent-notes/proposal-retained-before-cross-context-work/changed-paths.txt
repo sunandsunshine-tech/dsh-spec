@@ -1,2 +1,2 @@
-.agents/dsh-spec-agent-notes/proposed/process/2026-12-01-proposal-first-policy-for-substantial-decisions.md
+.agents/dsh-spec-agent-notes/proposed/process/2026-12-02-proposal-first-policy.md
 issue.md

@@ -1,4 +1,4 @@
-0b474b6c03d0adc5e01a25677a56b552a9e3ee00e01df82605860342fbda8aef  skills/dsh-spec-record-browser-gif/SKILL.md  mode=0644
+d1a0964f1d1abff51d2319ec4854e2b07f7d4c85e63145a04bdd6a127b4f3faa  skills/dsh-spec-record-browser-gif/SKILL.md  mode=0644
 4108277f777f8628461bc9f2350a146d27954836b33fd152ac5e5835b47134e5  skills/dsh-spec-record-browser-gif/THIRD_PARTY_NOTICES  mode=0644
-52dc024c796a3f3296f4d47ac9f3f4fc63e6f5f2fdacf666baf561fce460b7cc  skills/dsh-spec-record-browser-gif/references/publication.md  mode=0644
+e97f519cc6830ad254c0eb08248d6cc21b8baaf7c5968596060ee5fd2a10ce30  skills/dsh-spec-record-browser-gif/references/publication.md  mode=0644
 9696745c87a21ce9fa3cb9e93c61e3082d1cefd0981d7158cba10a800a3729eb  skills/dsh-spec-record-browser-gif/scripts/encode-browser-gif.mjs  mode=0755

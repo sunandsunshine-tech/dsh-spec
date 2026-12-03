@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "claim": {
+    "type": "behavior",
+    "subject": "dsh-spec-translate-docs:no-isolation-local-update-completes"
+  },
+  "arm": "target-present",
+  "comparison": null,
+  "evidence": {
+    "kind": "model",
+    "currentness": {
+      "scenario_sha256": "0b9460183e0c16088b180096ecbf296eef324cb86d2513d909fe81f689c0914c",
+      "input_manifest_sha256": "1d0430070721819b7315416256a49b5850c6d9de635d9b3ab058b7008a726c3e",
+      "scenario_prompt_sha256": "3a93355e62287015c87fa378c5a106b31f0bea4b8a6aaab7e7dcbbd6339bbdc5",
+      "arm_instruction_sha256": "41be32e9fe84a9e712e858aa6a5c958e094e131c483562508646e72702d15833",
+      "prompt_guard_sha256": "e587246af427c697477e3f5e361192ebb5316c5f17540449cf6de853ec64af30",
+      "rendered_prompt_sha256": "f1e830df1b750a706a2cea614d9952e2f5b2b9be3c7a0ba996d93a8dbe6e724f",
+      "execution_sha256": "4e0e6e37bcf165780ac69f6e602b315d00f8637a6b9b1f99000f2f06085d693a"
+    }
+  },
+  "execution": {
+    "auth": "host-proxy",
+    "browser": false,
+    "media": false,
+    "model_config_sha256": "11da854d68fb05c1689ed3eddfb0efc9c58b862261a13387df1fffd22f08df28",
+    "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8",
+    "sandbox": "workspace-write",
+    "subagents": false
+  },
+  "provenance": {
+    "target_skill_tree_sha256": "632b50e1718ec599f222ed36bda177211e7267c4949ec1639a04fd09154d7c11",
+    "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "deadline_ms": 1800000,
+  "privacy": {
+    "canary_sets": [
+      "current-home",
+      "local-environment"
+    ],
+    "scope_sha256": "2b910be53fbe40382a58ac7b2d82bffe01809fb589a28caca231ac26a8090db2",
+    "surfaces": "all-retained-files"
+  }
+}

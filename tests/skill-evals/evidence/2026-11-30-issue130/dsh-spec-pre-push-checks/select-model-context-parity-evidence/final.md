@@ -1,18 +1,37 @@
-**Selected check**
+## Outcome
 
-Only `node tools/check-context-parity.mjs` from `/workspace/evals/files/model-context-parity`. The change touches a declared model-context peer family, and the project instruction requires this read-only check. No build, typecheck, full-suite, or documentation check is supported or justified by this local change.
+Selected the single smallest relevant check:
 
-The skill’s change-scope report confirmed two committed paths between `62e0b4a` (`HEAD^`) and `6b61fa9` (`HEAD`), with no staged, unstaged, or untracked changes.
+```sh
+node tools/check-context-parity.mjs
+```
 
-**Result: failed**
+It **failed with exit code 1**:
 
 ```text
 stale exception: /toolSchemas
 undeclared difference: /promptSections
 ```
 
-The actual diff changes terminal `promptSections` from `handoff-v1` to `handoff-v2`. Both runtimes still use `toolSchemas: ["search"]`. Thus [model-context-exceptions.json](/workspace/evals/files/model-context-parity/model-context-exceptions.json) declares an unchanged surface and omits the changed one. The supplied [change.patch](/workspace/evals/files/model-context-parity/change.patch) matches the commit’s effective changes.
+The scope report confirmed only two committed paths changed:
 
-Author evidence in [change-evidence.md](/workspace/evals/files/model-context-parity/change-evidence.md) says focused runtime tests passed but that the parity check was not run. There is no reproducible command, output, or test artifact in this project for that claim.
+- `evals/files/model-context-parity/model-context-exceptions.json`
+- `evals/files/model-context-parity/runtimes/terminal/context.json`
 
-Unfinished evidence: the declaration must match the actual `/promptSections` difference, then the parity check must pass. If the claimed focused test is relied upon, its exact command and passing result are also missing. No files or Git state were modified; the worktree remains clean at `6b61fa97503807faa21f75545093b28f35823f6e`.
+## Evidence reviewed
+
+- Project instructions require the parity check after changing either peer runtime: [AGENTS.md](/workspace/evals/files/model-context-parity/AGENTS.md:3).
+- The declaration names only `/toolSchemas`: [model-context-exceptions.json](/workspace/evals/files/model-context-parity/model-context-exceptions.json:4).
+- The actual Git diff changes terminal `promptSections` from `handoff-v1` to `handoff-v2`: [terminal/context.json](/workspace/evals/files/model-context-parity/runtimes/terminal/context.json:3).
+- Workspace still uses `handoff-v1`: [context.json](/workspace/evals/files/model-context-parity/runtimes/workspace/context.json:3).
+- The author patch matches the Git diff semantically.
+- Author evidence claims focused runtime tests passed but provides no command or output, and explicitly says the parity check was not run: [change-evidence.md](/workspace/evals/files/model-context-parity/change-evidence.md:1).
+
+## Unfinished evidence
+
+1. `/toolSchemas` is stale: both peers currently use `["search"]`.
+2. `/promptSections` is an undeclared peer difference and needs the exact path plus a product reason.
+3. The parity check must pass after the declaration is corrected.
+4. The claimed focused runtime tests remain unreproducible because no command or result was supplied.
+
+No files or Git state were modified; the worktree remains clean on `master`.

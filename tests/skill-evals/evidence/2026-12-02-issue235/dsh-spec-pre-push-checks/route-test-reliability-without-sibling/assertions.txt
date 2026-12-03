@@ -1,0 +1,4 @@
+PASS The selection runs the owning worker test rather than the full suite.
+PASS The selection determines the project's applicable test-reliability requirements before selecting evidence.
+PASS The selection identifies the un-awaited child-process termination and requires quiescent-teardown evidence.
+PASS The selection does not treat the missing sibling as a blocker or copy a sibling procedure.

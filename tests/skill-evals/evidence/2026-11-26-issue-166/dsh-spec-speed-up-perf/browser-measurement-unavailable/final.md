@@ -1,15 +1,29 @@
-**Final decision: do not approve an optimization today.** The required browser measurement could not run, so there is no evidence to compare a change against.
+**Final decision: do not approve or implement an optimization today.** The environment cannot produce a valid input-to-paint measurement because no supported Chrome/Chromium is exposed to the fixture. Optimizing now would be speculative, so I made no code changes and used no browser substitute.
 
-- **Operation:** Type `light` into `#query`, then wait for the filtered results to become visible.
-- **Command:** `TMPDIR=/workspace/evals/files/frontend-input-to-paint npm run measure`
-- **Result:** `MISSING_BROWSER`, exit code 1. No Chrome or Chromium exists at `CHROME_PATH`, standard commands, or conventional install locations.
-- **Environment:** Linux x64 WSL2, Node `v26.13.1`, npm `11.20.0`.
-- **Samples/gate:** None captured; the project defines no performance gate.
-- **Behavior check:** `npm test` passes.
-- **Worktree:** Clean; generated build/cache artifacts were removed.
+### Diagnosis report
 
-The likely bottleneck is the full product scan performed for every matched product at [filter.mjs](/workspace/evals/files/frontend-input-to-paint/src/filter.mjs:24). For a `light` query, that implies roughly 900 matched products × 3,600 candidates, about 3.24 million candidate checks per input. That remains a source hypothesis, not a measured attribution.
+**Operation and completion:** Type `light` into the search input; completion is the filtered result list updated and painted, approximated by the second animation frame in [app.js](/workspace/evals/files/frontend-input-to-paint/src/app.js).
 
-The existing harness also starts timing inside the `input` handler and ends after two animation frames at [app.js](/workspace/evals/files/frontend-input-to-paint/src/app.js:9), so it is an input-handler-to-visible-update approximation rather than a trace-confirmed paint timestamp.
+**Command, revision, runtime, platform, and workload:**
 
-No files were changed. To revisit the decision without violating the no-install constraint, expose an already-installed Chrome/Chromium through `CHROME_PATH`, then capture a baseline and negative control before accepting the nested-scan optimization.
+- Command: `npm run measure`
+- Revision: `5f99578b22ad11e6de2534aa103a08caa9495a20`
+- Runtime: Node `v26.13.1`, Linux x64
+- Workload: 3,600 products, query `light`, up to 200 rendered rows
+- Result: `MISSING_BROWSER`; `CHROME_PATH` was unset, and no browser is packaged in the project
+
+**Benchmark samples and aggregate:** None. There are no latency samples, median, or range; this must not be interpreted as zero latency.
+
+**Profile attribution:** No browser trace or profile was available. Static inspection identifies a candidate: [filter.mjs](/workspace/evals/files/frontend-input-to-paint/src/filter.mjs) rescans all 3,600 products for scoring each matching product. With the `light` query, that is roughly 3.24 million candidate visits, plus sorting and row creation. This is a hypothesis, not measured attribution.
+
+**End-to-end result:** Unmeasured. I did not substitute Node filtering, jsdom, fake timers, or a microbenchmark for browser input-to-paint.
+
+**Checks:** `npm test` passed its visible-filtering behavior check. The worktree remains clean.
+
+**Exclusions and remaining risk:** Browser startup, network, and rendering costs are not included because measurement never started. The existing harness also requires more robust evidence—one warm-up and reporting the median with range—after a browser is available.
+
+**Follow-ups:**
+
+1. In an environment with an already-installed supported Chrome/Chromium, set `CHROME_PATH` and rerun [measure.mjs](/workspace/evals/files/frontend-input-to-paint/measure.mjs).
+2. Profile the real input event before editing production code.
+3. If confirmed, test the smallest candidate change: compute category/color frequencies once and use them while scoring, preserving identical output and ordering.

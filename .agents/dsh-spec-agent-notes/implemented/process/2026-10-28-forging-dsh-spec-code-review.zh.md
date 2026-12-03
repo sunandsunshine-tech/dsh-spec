@@ -12,7 +12,7 @@ Status: implemented
 
 包交付 `dsh-spec-code-review`，它面向软件工程改编自上游 `dsh-code-review` 技能。技能目录包含 `SKILL.md`、`references/model-context-parity.md` 与技能根的 `THIRD_PARTY_NOTICES`；技能镜像到 `.agents/skills/`，上游同名的安装副本已不存在。`AGENTS.md` 与根 `THIRD_PARTY_NOTICES.md` 点名该技能。
 
-`SKILL.md` 保留上游的小节名称与顺序——Sources of truth、Blocking requirements、Manual checks、Reporting findings——以及每一节承载的机制：确定评审基线与变更范围；在判断 diff 之前读管辖它的要求；执行阻断性要求；逐项走过评审专用检查；以统一格式报告发现。改编内容即处置表所记：采用项目的声明取代某个仓库的文档列表；范围要求以自然语言陈述，点名 `dsh-spec-pre-push-checks` 示例并以版本控制兜底；标题命名拟议变更；M0 保留必需的渲染证据，同时拒绝把可选报告或重复检查的缺失判为缺口；M9 应用采用项目的归属、状态大小、历史读取与迁移规则；M4a 对照 manifest 和调用点检查模块职责与运行时依赖边；model-context parity 默认把每个相关改动施加到声明过的全部同伴，除非以产品理由记录例外；核心评审职责保持无条件，机制型要求各自携带条件；包已交付的兄弟技能以括号示例出现；小节标题保持上游原词。description 已泛化并追加中文触发语言，frontmatter 的 `license` 字段指向技能根通知。交付技能附带一个 reference，不附带脚本或技能内测试；开发评估语料仍位于 `tests/skill-evals/`。alpha.2 相对上一版 rc.5 抽取基线增加编号规则 ID 引用、模块职责/依赖边评审、UI 证据边界与投影的来源类目；alpha.3 增加跨声明同伴表面的 model-context parity。既有的必需行为、生产方扩展点与配置优先级检查继续承载；投影类目被重绑定到采用项目的设计规则，而不是来源仓库未交付的兄弟技能。
+`SKILL.md` 保留上游的小节名称与机制，并加入本包要求的仓库级 `Defaults` 节：Defaults；Sources of truth；Blocking requirements；Manual checks；Reporting findings。各节确定评审基线与变更范围，在判断 diff 之前读管辖它的要求，陈述阻断结论，通过 Manual checks 提供证据，并以统一格式报告发现。Defaults 只在请求与既有项目指令都未选择默认时应用本包规则，绝不为了选择默认而修改或发明项目指令。Blocking requirements 是强制结论；Manual checks 是证据路径，按最高风险、契约／集成和按比例取证三层组织。每条兄弟技能引用都先陈述自足的最低判定，再把兄弟技能作为带可用性限定的可选示例，因此缺少本包兄弟技能不会移除评审职责。改编内容即处置表所记：采用项目的声明取代某个仓库的文档列表；范围要求以自然语言陈述，点名 `dsh-spec-pre-push-checks` 示例并以版本控制兜底；标题命名拟议变更；M0 保留必需的渲染证据，同时拒绝把可选报告或重复检查的缺失判为缺口；M9 应用采用项目的归属、状态大小、历史读取与迁移规则；M4a 对照 manifest 和调用点检查模块职责与运行时依赖边；model-context parity 默认把每个相关改动施加到声明过的全部同伴，除非持久产品理由记录例外；核心评审职责保持无条件，机制型要求各自携带条件；包已交付的兄弟技能以括号示例出现；小节标题保持上游原词。description 已双语化并泛化，frontmatter 的 `license` 字段指向技能根通知。交付技能附带一个 reference，不附带脚本或技能内测试；开发评估语料仍位于 `tests/skill-evals/`。alpha.2 增加编号规则 ID 引用、模块职责/依赖边评审、UI 证据边界与投影的来源类目；alpha.3 增加跨声明同伴表面的 model-context parity。既有的必需行为、生产方扩展点与配置优先级检查继续承载；投影类目被重绑定到采用项目的设计规则，而不是来源仓库未交付的兄弟技能。
 
 - 交付与语言：英文交付并附中文触发关键词；中文评审草稿（`SKILL.zh.md` 与其 `SKILL.i18n.yaml` 记录）在停止时产出并由 `publish` 移除，记录自身的中文对侧在落地时写入（R5、R6、R9）。
 - 不附带脚本或包源码；开发语料留在交付技能之外。被评审项目的范围工具或版本控制提供变更范围（R2、R4）。model-context reference 承载若不拆分就会让入口超出预算的条件细节。
@@ -23,7 +23,7 @@ Status: implemented
 
 ## 评审集成
 
-交付技能要求项目现有的稳定、机器可读失败身份穿过机器可消费边界后保持不变，同时保留原始 cause 或等价的结构化细节，并禁止依据 message 文本进行路由。它对累计可见变更应用项目的 UI 证据规则：缺少必需的检查会记为缺口，省略可选报告则不会；普通变更无需完整审计记录，只有新增交互或证据失效时才需复核；具名项目豁免或等价证据形式拥有权威。源码检查和通过的测试都不能确立视觉验收。对于保留或投影的状态，技能应用项目的归属、大小或保留期限、历史读取与迁移规则；项目未声明时记下缺口。项目声明多个 model-context 同伴时，技能默认要求每个相关改动触及每个同伴，有意差异必须有产品理由，并由项目自己的 parity check 提供当前证据。错误处理、UI、状态与 model-context 要求无需另一个技能即可完整成立，其具体机制只以带可用性限定的示例出现。PR119 保留非答案盲的历史模型证据；PR122 记录依赖边与编号规则场景；PR141 重跑 UI 场景并增加普通 UI 与投影对照项。`review-model-context-parity` 证明仅有实现归属的例外会被拒绝，`review-model-context-parity-product-difference` 证明具体产品驱动的例外在具备当前证据时会被接受；两次保留的模型运行均在 `tests/skill-evals/evidence/2026-11-30-issue130/` 下以 4/4 通过。
+交付技能要求项目现有的稳定、机器可读失败身份穿过机器可消费边界后保持不变，同时保留原始 cause 或等价的结构化细节，并禁止依据 message 文本进行路由。它对累计可见变更应用项目的 UI 证据规则：缺少必需的检查会记为缺口，省略可选报告则不会；普通变更无需完整审计记录，只有新增交互或证据失效时才需复核；具名项目豁免或等价证据形式拥有权威。源码检查和通过的测试都不能确立视觉验收。对于保留或投影的状态，技能应用项目的归属、大小或保留期限、历史读取与迁移规则；项目未声明时记下缺口。每个声明的 model-context 同伴族默认都应收到相关改动。参考文件区分持久产品约束与临时限制：产品约束必须点名受影响同伴、确切可见差异和用户行为，并在包、构建、发布细节变化后仍成立；包／构建所有权、实现便利、发布状态、feature flag、缺少工具或待迁移属于临时限制，除非项目明确接受具体发布风险，否则仍是 parity 缺口。当前证据来自项目自身的 parity check；差异消失后移除例外。错误处理、UI、状态与 model-context 要求无需另一个技能即可完整成立，其具体机制只以带可用性限定的示例出现。PR119 保留非答案盲的历史模型证据；PR122 记录依赖边与编号规则场景。PR141 的集成与无兄弟 UI 运行分别以 6/6 与 4/4 通过；身份／UI 边界 parity 及其产品差异对照各以 4/4 通过；Issue #235 的临时限制 parity 运行以 4/4 通过。这五次运行绑定交付的行为字节，覆盖实现归属例外被拒、持久产品例外被接受，以及 rollout／待迁移例外即使项目检查器通过仍被拒绝。
 
 ## 目标形态
 
@@ -32,8 +32,9 @@ Status: implemented
 - Frontmatter：`name: dsh-spec-code-review`；description 在评审对照项目声明标准的拟议变更时触发，并点名仅看代码无法覆盖的评审检查；追加中文触发语言；`license` 字段指向技能根通知。
 - `# Reviewing a proposed change`：指导式框架、已核实的 base/head、变更范围、优先级顺序，以及“先读要求再判 diff”那一段。
 - `## Sources of truth`：声明及其填充的类目——根与每个改动子树的常驻指令（standing instructions）；它引用的设计或架构规则，每个产物一个归属页面；文档与行文标准；它为改动领域点名的标准，例如行文、测试可靠性、错误处理、UI/UX，或状态持久化、投影与恢复；测试策略与质量门禁；决策记录；成对变更的语言与术语策略。核心评审职责无条件；机制型要求各自携带条件。
-- `## Blocking requirements`：六条编号要求，各自保留上游属性；机制型要求携带自己的条件，核心职责保持无条件。
-- `## Manual checks`：评审专用检查，包括 UI 证据边界以及保留或投影状态的规则，各自保留具体内容。
+- `## Defaults`：只陈述一次本包的使用点默认规则，不在各检查中重复。
+- `## Blocking requirements`：六条编号要求，各自保留上游属性；机制型要求携带自己的条件，核心职责保持无条件。它们构成强制结论。
+- `## Manual checks`：为这些结论提供证据的路径，按风险层级组织；检查包含每条可选兄弟技能的自足兜底，并保留 UI 证据、状态与 model-context 边界。
 - `## Reporting findings`：缺陷、位置、影响与证据；内联与变更级；阻断与建议；已由绿色门禁强制的问题排除；回复与接收评审的规则。
 - `references/model-context-parity.md`：声明的同伴族、默认同步、产品理由例外、当前 parity 证据与过期例外移除。
 
@@ -145,6 +146,8 @@ Status: implemented
 | R13 | alpha.2 相对上一版 rc.5 抽取基线的增量作为通用评审流程被采纳：项目规则带编号时，违规项按其 ID 引用；package 或模块职责变化对照运行时依赖边与反向边检查；即使没有依赖边变化，仅职责变化也进入同一检查。 | 这两项属性都不点名来源仓库的框架、声明机制或模块，却让项目自己的评审标准更直接可执行。 | 撤销编号规则句与模块职责人工检查。 |
 | R14 | alpha.2 新增的 `dsh-session-projection` 兄弟技能名称不搬用，但它的归属、状态大小、历史读取与迁移类目被重绑定到采用项目声明的状态规则。同理，普通 UI 证据边界仍留在通用技能中：必需的检查会阻断评审，可选报告与完整审计记录则不会，只有新增交互或证据失效时才需复核。 | 锻造技能的重绑定规则：消失的机制在项目自己的设计标准中有等价物，而点名一个永不交付的兄弟技能会制造不可用的依赖。通用评审不能搬用来源仓库固定的大小、版本或检查点默认值。 | 只有当包不再评审已持久化或投影的状态时，才移除来源类目与 M9 的项目规则从句；只有当包交付该兄弟技能时，才恢复其名称。 |
 | R15 | alpha.3 点名的 profile 对与例外文件变为项目中立的 model-context 同伴族。默认是同步；有意差异需要产品理由；项目自己的 parity check 提供当前证据；已解决的例外被移除。 | 这些事实无需来源仓库的表面名或存储路径即可成立；入口可以说明适用条件，reference 则在预算内承载条件流程。 | 只有当任何采用者的 model-context 表面都不再构成声明同伴时，才移除该规则。 |
+| R16 | `Defaults` 是正式小节。`Blocking requirements` 拥有强制结论，`Manual checks` 在最高风险、契约／集成、按比例取证三个风险层级下提供证据。任何适用检查失败仍按其结论阻断。每条兄弟技能引用都在自足的最低判定之后，才把兄弟技能列为可选指导。 | Issue 指出包级小节缺失以及两份清单关系含糊。分层保留注意力而不削弱任何适用检查；自足兜底保持每个技能可单独安装。 | 删除该节或分层，或在作出通用判定前把兄弟技能设为必需。 |
+| R17 | model-context parity 例外只有持久产品约束才成立。包／构建所有权、实现便利、发布状态、feature flag、缺少工具和待迁移都是临时限制；除非项目明确接受具体发布风险，否则它们仍是 parity 缺口。 | 同伴面默认应同步；当前限制不能证明持久差异，否则会把漂移伪装成产品理由。 | 以项目证据允许临时限制成为持久例外。 |
 
 ## 要求锚点
 
@@ -163,7 +166,8 @@ Status: implemented
 | 11 | 仓库套件、格式检查与 DCO 范围通过；共享文件变更即声明的那几处：`AGENTS.md`、根 `THIRD_PARTY_NOTICES.md` 与被取代副本。 | 机械 | `pnpm test`、`pnpm run format:check`、`node scripts/verify-dco.ts --base=refactor/dsh-skills --head=HEAD` 与 `git diff --name-only` 裁决该项 |
 | 12 | alpha.2 的每个来源单元各有一行处置与一个落点：编号规则 ID 引用承载于事实来源，模块职责与依赖边承载于 M4a，UI 证据边界承载于 M0，投影类目在 S12 与 M9 中重绑定。 | 判断 | 对照 2026-11-25 重读的 alpha.2 来源逐单元一个结论，包括评审技能点名的投影要求 |
 | 13 | 交付的 `SKILL.md` 中不残留 `dsh-session-projection` 兄弟技能名称，也不残留其他来源仓库路径、命令、框架名或仓库名；投影类目在没有这些名称的情况下存在。 | 机械 | `grep -nE 'dsh-session-projection\|dsh-code-review\|deepseek-harness\|defensive-patterns\|Cordis' skills/dsh-spec-code-review/SKILL.md` 加上对状态规则来源类目与 M9 的阅读裁决该项 |
-| 14 | alpha.3 的单侧 model-context 检查有一行处置与一个可发现落点；入口陈述默认规则并链接条件 reference，reference 承载产品理由、项目 parity 证据与过期例外处理。 | 判断 + 机械 | `review-model-context-parity` 与 `review-model-context-parity-product-difference` 的保留行为运行均以 4/4 通过；场景约定测试与 `node skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs skills/dsh-spec-code-review` 裁决其余结构事实 |
+| 14 | alpha.3 的单侧 model-context 检查有一行处置与一个可发现落点；入口陈述默认规则并链接条件 reference，reference 承载产品理由、项目 parity 证据与过期例外处理。 | 判断 + 机械 | `review-model-context-parity`、`review-model-context-parity-product-difference` 与 `review-model-context-parity-temporary-limit` 的当前行为运行均以 4/4 通过；场景约定测试与 `node skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs skills/dsh-spec-code-review` 裁决其余结构事实 |
+| 15 | 技能具有本包 `Defaults` 节；Blocking requirements 与 Manual checks 构成结论／证据系统；Manual checks 按风险分层；每条兄弟引用都有自足最低路径；parity 区分持久产品约束与临时限制。 | 判断 + 机械 | `verify-skill-spec.mjs`、`tests/skill-scenarios.test.ts` 的 model-context 与 defaults 检查，以及 `verify-sibling-references.ts` 判定结构与兜底文字；当前集成 6/6、无兄弟 4/4 与三次 4/4 parity 运行绑定交付行为 |
 
 ## 备选方案
 
@@ -201,5 +205,5 @@ Status: implemented
 - 除条件 reference 外，技能是纯散文：上游机制与其具体检查按处置表所记保留，其中基于声明的重绑定、自然语言范围要求、UI 证据边界、model-context parity 与条件非对称是刻意的适配。alpha.2 的编号规则、依赖边与投影类目继续被采纳；alpha.3 增加同伴 model-context 同步与例外证据。
 - 技能按上游 `dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`）维护：编号规则按 ID 引用，模块职责对照依赖与反向边检查，必需的 UI 证据仍会阻断评审，同时不会把可选报告纳入过度要求，投影遵循采用项目的规则，声明过的 model-context 同伴保持同步，除非产品理由记录当前例外。
 - 落地是一个提交，安装镜像在同一次提交中刷新。
-- **代价与限制。** 声明标准更少的项目得到核心职责与记下的缺口，而不是来源仓库策略；关联技能示例是指导而非依赖；改编文本按设计贴近来源，因此来源可追溯性取决于与来源的对照；中文对侧的保真是一项评审判断；没有状态持久化、投影或恢复规则的项目会得到记下的缺口，而不是来源仓库固定的大小、版本或检查点默认值。三次新的 model-context 行为运行增加 3 个类型化证据叶，使保留总数从 72 增至 75；它们检验本仓库当前模型上下文，不建立通用模型质量比率。
+- **代价与限制。** 声明标准更少的项目得到核心职责与记下的缺口，而不是来源仓库策略；关联技能示例是指导而非依赖；改编文本按设计贴近来源，因此来源可追溯性取决于与来源的对照；中文对侧的保真是一项评审判断；没有状态持久化、投影或恢复规则的项目会得到记下的缺口，而不是来源仓库固定的大小、版本或检查点默认值。五次当前行为运行覆盖集成兄弟配置、无兄弟兜底与三种 parity 结果；它们不建立通用模型质量比率。
 - **回退。** 回退落地提交；它之前的锻造分支与仓库历史保留被移除的安装副本与更早的候选。

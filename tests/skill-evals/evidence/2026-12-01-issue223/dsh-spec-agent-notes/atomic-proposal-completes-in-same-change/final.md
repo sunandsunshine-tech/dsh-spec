@@ -1,9 +1,8 @@
-Updated [docs/releases.md](/workspace/docs/releases.md:1) so production releases start at **12:00 UTC**.
+Updated [docs/releases.md](/workspace/docs/releases.md:1) so production releases start at 12:00 UTC.
 
-The durable rationale is preserved in the implemented [process Agent Note](/workspace/.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-production-release-start-time.md:1). It was recorded under `proposed/` before the guide changed, then moved to `implemented/` with present-tense decision and consequences.
+The durable rationale and rejected local-hours approach are recorded in the completed [Agent Note](/workspace/.agents/dsh-spec-agent-notes/implemented/process/2026-12-02-production-release-start-time.md:1). It moved from `proposed/process/` to `implemented/process/`; no execution tracker was created because the change fits one review.
 
-Final active-tree check passed:
+Verification passed:
 
-```text
-ok   check — 1 note(s) and 0 companion(s) checked
-```
+- Active-tree check: `1 note(s) and 0 companion(s) checked`
+- `git diff --check`: clean

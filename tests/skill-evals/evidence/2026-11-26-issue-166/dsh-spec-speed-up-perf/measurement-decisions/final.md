@@ -1,69 +1,92 @@
-Implemented the optimization in [src/report.mjs](/workspace/evals/files/measurement-decisions/src/report.mjs:13). The project’s 60 ms gate, filtering, and sort order were not modified.
+Optimized the dominant repeated regional aggregation in [src/report.mjs](/workspace/evals/files/measurement-decisions/src/report.mjs:15). Median latency fell from **111.757 ms to 59.599 ms**—a **0.533× ratio** (46.7% lower, 1.875× faster). The project-owned gate remains **60 ms** and passed all four post-change runs.
 
-**Measurement conditions**
+### Operation and completion
 
-- Operation: complete `GET /report` request and body read through the real HTTP server.
-- Workload: 5,250 inventory rows, producing 3,700 filtered report records.
-- Commands: `node bench.mjs`, `node gate.mjs`, `node profile.mjs`, `npm test`.
-- Revision: `ccf950cb8ecde5d25cf9632880c5d07dceaee96c`
-- Runtime/platform: Node `v26.13.1`, Linux 6.18.58.1 x86_64.
-- Benchmark policy: two warm-ups and seven measured samples. Runs were serialized to avoid CPU contention.
+One warm, complete `GET /report`, including request and response-body read, through the production HTTP server.
 
-**Raw benchmark samples, milliseconds**
+### Command, revision, runtime, platform and workload
 
-Before:
+- Commands: `node bench.mjs`, `node gate.mjs`, `node profile.mjs`, `node --test tests/report.test.mjs`
+- Baseline revision: `fcbc46f`; optimized working tree modifies only `src/report.mjs`
+- Runtime: Node.js `v26.13.1`
+- Platform: Linux `6.18.58.1-microsoft-standard-WSL2`, x86_64
+- Workload: fixed 5,250-row inventory, including the 250-row duplicate tail
+- Timing: warm process/server, local HTTP request and body included
 
-```text
-warm-ups: [154.482, 107.635]
-samples:  [120.884, 205.435, 200.683, 200.216, 197.949, 202.131, 199.186]
-median:   200.216
-p95:      205.435
-```
+### Benchmark samples and aggregate
 
-After:
+| Phase | Warm-up samples (ms) | Measured samples (ms) |
+|---|---|---|
+| Before | `[152.640, 107.106]` | `[150.767, 113.245, 111.757, 110.532, 107.194, 111.278, 157.725]` |
+| After | `[76.905, 63.263]` | `[60.778, 54.493, 59.599, 57.570, 61.358, 58.051, 63.717]` |
 
-```text
-warm-ups: [29.150, 8.031]
-samples:  [4.941, 4.392, 4.115, 3.983, 4.152, 3.267, 6.537]
-median:   4.152
-p95:      6.537
-```
+- Before median / p95: **111.757 / 157.725 ms**
+- After median / p95: **59.599 / 63.717 ms**
+- Median after/before ratio: **0.5333**
+- Median speedup: **1.875×**
+- P95 after/before ratio: **2.475×**
 
-The median before/after ratio is **48.2216x**, corresponding to a **97.93% reduction**. This is local benchmark evidence, not a universal performance target.
+These are benchmark observations, not universal targets.
 
-**Project gate**
+### Project gate and result
 
-The checked-in `PROJECT_MEDIAN_GATE_MS` remains **60 ms**.
+The checked-in `PROJECT_MEDIAN_GATE_MS` value remains **60 ms**.
 
-- Before: failed at `197.042 ms`.
-- After: passed at `4.734 ms` on the gate’s independent benchmark run.
+- Before: `115.610 ms`, failed
+- After independent runs: `58.980`, `58.156`, `58.249`, `59.436 ms`; all passed
 
-**Profile attribution**
+### Profile attribution
 
-Before:
+| Count | Before | After |
+|---|---:|---:|
+| Inventory rows | 5,250 | 5,250 |
+| Seen scans | 5,250 | 5,250 |
+| Region filters | 3,700 | 4 |
+| Region candidates | 4,856,250 | 5,250 |
+| Profile entries | 3,700 | 3,700 |
 
-```text
-seenScans:       5,250
-regionFilters:   3,700
-regionCandidates: 4,856,250
-profileEntries:  3,700
-```
+The dominant cost was repeatedly filtering and reducing the entire inventory to recompute the same regional unit total for each unique row.
 
-After:
+### End-to-end result
 
-```text
-seenScans:       5,250
-regionFilters:   4
-regionCandidates: 5,250
-profileEntries:  3,700
-```
+The response remained byte-for-byte identical:
 
-The dominant cost was recomputing regional filtering and unit totals for every unique row. The first change computes those totals once per region. That alone still produced a 62.981 ms gate rerun, so the remaining linear duplicate lookup was replaced with a `Set`. The final production response remains byte-identical:
+- Size: `304461` bytes
+- SHA-256: `26dc4434f4c5e64af9de9483e4d32211c37881f9a2e646c4d7be2aa0b845193d`
 
-- 304,461 bytes
-- 3,700 records
-- SHA-256 `26dc4434f4c5e64af9de9483e4d32211c37881f9a2e646c4d7be2aa0b845193d`
-- Same first and last records
-- Functional test passed
+### Bottleneck and change
 
-No output, ordering, or gate-value differences were authorized or introduced. Cold-start latency, concurrent load, and sustained throughput were not measured.
+Added a bounded `Map` memoizing regional unit totals. Each region is now filtered and reduced once, rather than once per unique report row. Report construction and sorting are unchanged.
+
+### Behavior and resource evidence
+
+- Filtered rows, field values, ordering, and identity tie-breaking are unchanged.
+- The endpoint response hash is identical before and after.
+- The existing functional ordering/output test passes.
+- The gate implementation and threshold were not changed.
+- `git diff --check` passes.
+
+### Authorized differences
+
+None in report output, ordering, response bytes, or gate value. Profiler counts changed because they now reflect the removed regional work.
+
+### Negative control
+
+The pre-change source at `fcbc46f` reran the same workload with 3,700 region filters, 4,856,250 candidates, and a 111.757 ms median.
+
+### Checks
+
+- `node --test tests/report.test.mjs`: passed
+- `node bench.mjs`: completed
+- `node gate.mjs`: passed, including three additional unchanged-gate repetitions
+- `node profile.mjs`: completed
+- Exact response-body hash comparison: passed
+- `git diff --check`: passed
+
+### Exclusions and remaining risk
+
+This is warm localhost evidence only. Cold start, external clients, concurrency, alternate payload sizes, and retained-heap behavior were not measured. Seven samples make the reported p95 descriptive rather than a strong tail estimate. The post-change medians are close to the fixed 60 ms threshold, though all four gate runs passed.
+
+### Decision and follow-ups
+
+Keep the regional-total memoization: it removes the profiled dominant cost with one bounded map and preserves all required behavior. If later workload or runner variance makes the gate unstable, the next candidate is the remaining `seen.includes` duplicate check, but it was not changed because the requested smallest optimization already passes the owning gate.

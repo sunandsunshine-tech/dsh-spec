@@ -8,7 +8,7 @@
 // Command-line parsing for the notes gate: the usage text, the option grammar and the checks
 // that keep each command's options to the set that command accepts.
 
-import { COMPANION, DATE } from '../constants.ts'
+import { COMPANION, DATE, MAX_PREFLIGHT_TIMEOUT_MS } from '../constants.ts'
 import { validDate } from '../format.ts'
 
 export type Command = 'init' | 'check' | 'archive'
@@ -30,6 +30,8 @@ export interface Options {
   expectPlan: string | undefined
   preflightCommand: string | undefined
   preflightArgs: string[]
+  preflightTimeoutMs: number | undefined
+  preflightMaxOutputBytes: number | undefined
   json: boolean
   help: boolean
 }
@@ -69,10 +71,15 @@ options:
   --expect-plan <id>   bind --write to the plan printed by --prepare (archive --write only)
   --preflight-command <path>
                        executable to run without a shell before sealing; required when a new unit
-                       contains a companion. Agent Notes sets no time or output limit; the command
-                       or calling workflow owns those budgets and cancellation (archive seal only)
+                       contains a companion (archive seal only)
   --preflight-arg <arg>
                        one argument for --preflight-command; repeatable and may begin with "-"
+  --preflight-timeout-ms <ms>
+                       maximum preflight run time (default: 60000; maximum: 2147483647;
+                       archive seal only)
+  --preflight-max-output-bytes <bytes>
+                       maximum stdout or stderr retained from preflight
+                       (default: 1048576; archive seal only)
   --json               print a JSON summary instead of lines
   --help, -h           print this help and exit 0
 
@@ -95,6 +102,8 @@ export function parseArgs(argv: readonly string[]): Options {
     expectPlan: undefined,
     preflightCommand: undefined,
     preflightArgs: [],
+    preflightTimeoutMs: undefined,
+    preflightMaxOutputBytes: undefined,
     json: false,
     help: false,
   }
@@ -212,6 +221,25 @@ export function parseArgs(argv: readonly string[]): Options {
       options.preflightCommand = preflightCommandValue
       continue
     }
+    const positiveInteger = (name: string, value: string): number => {
+      if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+        usageError(`${name} must be a positive integer, got ${JSON.stringify(value)}`)
+      }
+      return Number(value)
+    }
+    const preflightTimeoutValue = take('--preflight-timeout-ms')
+    if (preflightTimeoutValue !== undefined) {
+      options.preflightTimeoutMs = positiveInteger('--preflight-timeout-ms', preflightTimeoutValue)
+      if (options.preflightTimeoutMs > MAX_PREFLIGHT_TIMEOUT_MS) {
+        usageError(`--preflight-timeout-ms must not exceed ${MAX_PREFLIGHT_TIMEOUT_MS}`)
+      }
+      continue
+    }
+    const preflightOutputValue = take('--preflight-max-output-bytes')
+    if (preflightOutputValue !== undefined) {
+      options.preflightMaxOutputBytes = positiveInteger('--preflight-max-output-bytes', preflightOutputValue)
+      continue
+    }
     if (arg.startsWith('-')) usageError(`unknown option: ${arg}`)
     positionals.push(arg)
   }
@@ -227,6 +255,8 @@ export function parseArgs(argv: readonly string[]): Options {
       options.expectPlan !== undefined ||
       options.preflightCommand !== undefined ||
       options.preflightArgs.length > 0 ||
+      options.preflightTimeoutMs !== undefined ||
+      options.preflightMaxOutputBytes !== undefined ||
       options.baseRef !== undefined)
   ) {
     usageError('check takes --root, --companion, --format-adopted and --json; seal options belong to archive')
@@ -247,8 +277,21 @@ export function parseArgs(argv: readonly string[]): Options {
   ) {
     usageError('--preflight-command and --preflight-arg belong to archive --prepare or archive --write')
   }
+  if (
+    (options.preflightTimeoutMs !== undefined || options.preflightMaxOutputBytes !== undefined) &&
+    options.prepare === false &&
+    options.write === false
+  ) {
+    usageError('--preflight-timeout-ms and --preflight-max-output-bytes belong to archive --prepare or archive --write')
+  }
   if (options.preflightArgs.length > 0 && options.preflightCommand === undefined) {
     usageError('--preflight-arg requires --preflight-command')
+  }
+  if (
+    (options.preflightTimeoutMs !== undefined || options.preflightMaxOutputBytes !== undefined) &&
+    options.preflightCommand === undefined
+  ) {
+    usageError('--preflight-timeout-ms and --preflight-max-output-bytes require --preflight-command')
   }
   if (
     options.command === 'init' &&
@@ -257,6 +300,8 @@ export function parseArgs(argv: readonly string[]): Options {
       options.expectPlan !== undefined ||
       options.preflightCommand !== undefined ||
       options.preflightArgs.length > 0 ||
+      options.preflightTimeoutMs !== undefined ||
+      options.preflightMaxOutputBytes !== undefined ||
       options.baseRef !== undefined ||
       options.formatAdopted !== undefined ||
       options.companions.length > 0 ||

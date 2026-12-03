@@ -1,7 +1,8 @@
 # Issue #143 PR-description behavior and trigger evidence
 
-Model: host-configured `deepseek-flash`; Codex CLI `0.171.0-alpha.13`. Initial run date:
-2026-11-25. Review-fix reruns: 2026-11-26.
+Model: host-configured `deepseek-flash`; Codex CLI `0.171.0-alpha.13`. Run dates: 2026-11-25 for
+the initial evidence, 2026-11-26 for review fixes and 2026-12-02 for the Issue #235 skill and
+`none`-level currentness reruns.
 
 ## Behavior runs
 
@@ -31,9 +32,8 @@ and removes the stale no-comments statement.
 
 Each scenario directory records the complete installed skill hash, declared inputs, canonical
 scenario definition, capabilities, final response, normalized trace, changed-path inventory, patch,
-retained artifacts and reviewer-assigned assertions. The tracked-issue rerun also carries the
-typed `evidence.json` and `execution.json`; the earlier runs remain pre-metadata evidence under the
-compatibility rules.
+retained artifacts and reviewer-assigned assertions. The five current runs also carry typed
+`evidence.json` and `execution.json` files bound to the current skill tree.
 
 ## Trigger runs
 

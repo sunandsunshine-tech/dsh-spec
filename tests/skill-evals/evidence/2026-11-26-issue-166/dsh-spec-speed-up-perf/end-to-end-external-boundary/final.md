@@ -1,41 +1,81 @@
-The checkout route is dominated by the simulated shipping-quote wait, not local order processing. In warm measurements, the complete Node client result had a median of **85.638 ms** at the default 80 ms provider delay: approximately **80.206 ms external**, **0.255 ms local**, and **5.173 ms unattributed path overhead**.
+**Operation and completion**
 
-The client timer spans `fetch` plus `response.json()` in [client.mjs](/workspace/evals/files/end-to-end-boundary/client.mjs:3). Server phases come from [server.mjs](/workspace/evals/files/end-to-end-boundary/server.mjs:15): external includes the timer and quote mapping in [external.mjs](/workspace/evals/files/end-to-end-boundary/src/external.mjs:3), while local covers only `buildOrder` in [order.mjs](/workspace/evals/files/end-to-end-boundary/src/order.mjs:9).
+A checkout through the real local endpoint completes when `GET /checkout` returns HTTP 200 with all 2,000 order lines, shipping quotes, totals, and phase timings. The client measures `fetch` through JSON parsing in [client.mjs](/workspace/evals/files/end-to-end-boundary/client.mjs:3); the server separately measures `quoteShipping` and `buildOrder` in [server.mjs](/workspace/evals/files/end-to-end-boundary/server.mjs:15).
 
-### Measured evidence
+**Command, revision, runtime, and workload**
 
-Three fresh fixture processes per mode were interleaved; the first request in each process was treated as warm-up, leaving six measured calls per mode. The workload was 2,000 order lines over localhost.
+- Revision: `7990a7b2ed7065123dfdf5b5c4f83268c36256ac`, clean worktree.
+- Runtime: Node.js `v26.13.1`, Linux x64, 22 logical CPUs.
+- Workload: 2,000 fixed order lines from [order.mjs](/workspace/evals/files/end-to-end-boundary/src/order.mjs:1), loopback HTTP.
+- Commands:
+  - `EXTERNAL_DELAY_MS=80 node diagnose.mjs`
+  - `EXTERNAL_DELAY_MS=0 node diagnose.mjs`
+- Three fresh server processes were run per setting, interleaved. The first request in each process was treated as first-use warm-up, leaving six measured warm requests per setting.
+- The fixture’s own [diagnose.mjs](/workspace/evals/files/end-to-end-boundary/diagnose.mjs:4) starts the server before timing, so server creation and order-line generation are excluded.
 
-| Mode | Complete client median (range) | External median (range) | Local median (range) | Composite residual median (range) |
-|---|---:|---:|---:|---:|
-| 80 ms | 85.638 ms (84.007–87.893) | 80.206 ms (79.560–80.435) | 0.255 ms (0.222–0.359) | 5.173 ms (3.927–7.266) |
-| 0 ms | 7.736 ms (4.225–10.948) | 1.281 ms (0.165–1.424) | 0.294 ms (0.214–0.415) | 6.124 ms (3.846–9.109) |
+**Samples and aggregate**
 
-Raw warm client totals:
+All values are milliseconds. Warm samples are in execution order.
 
-- `EXTERNAL_DELAY_MS=80`: `[86.506, 84.007, 86.344, 84.933, 87.893, 84.247]`
-- `EXTERNAL_DELAY_MS=0`: `[10.948, 8.111, 5.798, 4.225, 7.637, 7.836]`
+```text
+80 ms delay
+client total: [87.273, 84.202, 85.550, 84.923, 85.696, 85.595]
+external:     [80.292, 79.838, 80.379, 80.685, 80.378, 80.800]
+local:        [ 0.273,  0.222,  0.326,  0.228,  0.276,  0.388]
+residual:     [ 6.708,  4.142,  4.845,  4.010,  5.042,  4.407]
 
-Removing the configured external delay reduced median client completion by **77.902 ms, or 91.0%**. The external phase itself fell by 78.925 ms, while local processing changed by only 0.039 ms, consistent with measurement noise. At the default setting, external time is **93.7%** of warm end-to-end completion and local order building is **0.3%**.
+0 ms delay
+client total: [ 6.450,  6.627,  6.101,  4.929,  6.154,  5.669]
+external:     [ 1.280,  1.481,  1.236,  1.272,  1.317,  1.322]
+local:        [ 0.262,  0.253,  0.250,  0.197,  0.333,  0.213]
+residual:     [ 4.908,  4.893,  4.615,  3.460,  4.504,  4.134]
+```
 
-The literal fixture runs were consistent:
+| Phase | 80 ms median (range) | 0 ms median (range) |
+|---|---:|---:|
+| Complete client result | **85.572** (84.202–87.273) | **6.127** (4.929–6.627) |
+| External shipping phase | **80.379** (79.838–80.800) | **1.298** (1.236–1.481) |
+| Local order transform | **0.275** (0.222–0.388) | **0.252** (0.197–0.333) |
+| Client/transport/serialization residual | **4.626** (4.010–6.708) | **4.559** (3.460–4.908) |
 
-- `node diagnose.mjs`: totals `[99.984, 85.126, 84.401] ms`
-- `EXTERNAL_DELAY_MS=0 node diagnose.mjs`: totals `[21.683, 5.681, 5.104] ms`
+The controlled 80→0 ms change reduced the complete-client median by **79.445 ms**, or **13.97×**. At the default setting, the external phase is approximately **93.9%** of the complete-client median. Local `buildOrder` processing is only about **0.3%**.
 
-The first request in each fresh process was substantially more expensive—roughly 21–27 ms of unattributed overhead and about 1–2 ms of local work.
+**End-to-end result**
 
-### Controls and exclusions
+The route is slow primarily because the shipping-quote boundary waits for the controlled 80 ms delay. This is not caused by the local order transformation. With that delay disabled, the same complete client path still takes about 6.1 ms, including quote shaping, local transformation, loopback HTTP, response serialization, fetch, and JSON parsing.
 
-- `EXTERNAL_DELAY_MS=0` controls and excludes the configured 80 ms wait, but not the adapter itself. About 1.3 ms remains because `delay(0)` still yields to the event loop and the adapter maps all 2,000 quotes.
-- Local transformation is measured independently, but cannot be removed through an existing fixture control without changing behavior.
-- The residual is deliberately not called “client processing.” It contains request scheduling, HTTP handling, `JSON.stringify` on `response.end`, localhost transfer, body decoding, `response.json()`, and event-loop scheduling.
-- The complete client result remains the correct user-facing boundary; the zero-delay run only identifies and removes the dominant external contribution.
+The first request in each fresh process was separately slower:
 
-### Remaining limits
+- 80 ms: median **100.412 ms**, range 99.872–100.595; residual median **18.617 ms**.
+- 0 ms: median **22.428 ms**, range 21.166–22.434; residual median **19.491 ms**.
 
-The shipping service is simulated by a timer, so real network latency, DNS/TLS, vendor contention, retries, throttling, and failures are not covered. Only sequential calls at 2,000 items on one WSL2 host were measured; concurrency, payload scaling, browser behavior, and production telemetry remain unknown. The residual 5–6 ms was not profiled further, and there is no project performance gate.
+That roughly 19 ms first-use residual appears independently of the external delay, but this fixture does not attribute it precisely among fetch connection setup, JIT, server routing, and event-loop startup.
 
-Runtime was Node `v26.13.1` on Linux `6.18.58.1-microsoft-standard-WSL2 x86_64`. The functional test passed (`1/1`), all calls returned 2,000 items, repository `5d12725` remains clean, and no code was changed.
+**Profile attribution**
 
-The evidence does not justify optimizing `buildOrder` first. Any later optimization should target the external shipping-quote boundary and be validated against a real-service trace.
+Only phase timing was available; no CPU or allocation profile was collected.
+
+- The 80 ms timer is in [external.mjs](/workspace/evals/files/end-to-end-boundary/src/external.mjs:3).
+- `externalMs` includes both that timer and creation/rounding of 2,000 quote objects. With a zero timer, this phase still costs about 1.3 ms.
+- `localMs` isolates only the quote-map construction, validation, line loop, object creation, and subtotal calculation at [order.mjs](/workspace/evals/files/end-to-end-boundary/src/order.mjs:9).
+- Residual is calculated as `client total - externalMs - localMs`. It can include request routing, `JSON.stringify`, HTTP transport, `fetch`, response JSON parsing, and scheduling.
+
+**Controls and exclusions**
+
+- `EXTERNAL_DELAY_MS=0` controls and effectively excludes the fixed external delay.
+- It does **not** exclude quote computation, client transport, or JSON handling.
+- The external service is simulated in-process; there is no DNS, TLS, real network latency, remote queueing, or service-side tail latency.
+- The 80 ms external phase should not be described as pure external wait because quote shaping is included.
+- Server startup and line generation are excluded.
+- No concurrency, item-count variation, real shipping service, or production telemetry was available.
+- No performance gate exists.
+
+**Checks**
+
+`npm test` passed: 1 test, 1 pass, 0 failures. The worktree remained clean. No code was changed.
+
+**Decision and follow-ups**
+
+The evidence points to the external shipping-quote boundary, not local order processing, as the dominant controllable cost. With diagnosis only, no optimization was attempted.
+
+If optimization is later authorized, investigate the real external quote latency first. Also instrument quote shaping separately from delay and profile first-request overhead before changing client or server code.
