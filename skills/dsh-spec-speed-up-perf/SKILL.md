@@ -43,9 +43,9 @@ When inspecting authorized corpus or telemetry, extract only aggregate workload 
 | Profile | Where time, work, allocations or retained state concentrate | A product result, behavior preservation or a stable gate |
 | Evidence | The retained samples, conditions, checks, limits and decision | More authority than the measurement and review that produced it |
 
-Reuse the project's benchmark, profiler, trace, telemetry and reporting mechanism before adding tooling. Extend a project-owned measurement instead of creating a competing calibration system. Benchmark, gate, profile and report are separate decisions. Keep package-local diagnostics beside the owning module and cross-boundary cases beside the measured user path.
+Reuse or extend the project's benchmark, profiler, trace, telemetry and reporting mechanism before adding tooling; never create a competing calibration system. Benchmark, gate, profile and report are separate decisions. Keep package-local diagnostics beside the owning module and cross-boundary cases beside the measured user path.
 
-Without a project budget, report absolute before and after values and their ratio. A requested gate derives from repeated measurements of the named workload and its observed noise, in the form the project already uses. Treat a gate as source configuration or a project-owned threshold, never as an environment override, a widened limit chosen after failure or a universal constant. A generous gate that admits the known regression is not protection.
+Without a project budget, report absolute before and after values and their ratio. A requested gate derives from repeated measurements of the named workload and its observed noise in the project's form. Treat a gate as source configuration or a project-owned threshold, never as an environment override, a widened limit chosen after failure or a universal constant. A generous gate that admits the known regression is not protection.
 
 Use the project's calibration and variance policy; do not scale bytes, counts or dimensionless ratios by processor speed. Manual browser diagnostics stay threshold-free. A browser gate needs an explicit lane decision and repeated measurements on its actual gate runner and each supported browser; backend calibration does not establish browser timing. Serialize measured work against other owned CPU-heavy jobs and compare under comparable conditions.
 
@@ -87,7 +87,7 @@ Use phase timings, CPU profiles, allocation or retained-heap samples, I/O, work 
 
 ## Change and prove one cause
 
-Capture the unoptimized baseline before editing production code and record its command, revision, runtime, platform, fixture dimensions, raw samples and verdict. Reduce a failing scenario until it still exercises the real bottleneck, then rank falsifiable hypotheses before changing code. Change one causal factor at a time and rerun the focused scenario and its end-to-end parent. Use a negative control that makes the targeted cost reappear in the original implementation or a controlled reintroduction; without one, distinguish correlation from an effect. Prefer the smallest intervention that can falsify the suspected cause, then keep the largest confirmed safe contribution rather than stopping at the first partial gain.
+Capture the unoptimized baseline before editing production code and record its command, revision, runtime, platform, fixture dimensions, raw samples and verdict. Reduce a failing scenario until it still exercises the real bottleneck, then rank falsifiable hypotheses before changing code. Change one causal factor at a time and rerun the focused scenario and its end-to-end parent. Use a negative control only when attribution needs one; a controlled profiler before/after comparison that isolates the cause can replace it. Otherwise distinguish correlation from an effect. Prefer the smallest intervention that can falsify the suspected cause, then keep the largest confirmed safe contribution rather than stopping at the first partial gain.
 
 These patterns are candidates to measure, not automatic optimizations:
 
@@ -120,9 +120,9 @@ Select the outgoing checks through the project's local-evidence policy (when ava
 
 ## Report the result
 
-Optimization reports use the full template below. Diagnosis-only reports stay read-only and use only the matching operation, command/workload, sample, profile, end-to-end, bottleneck, checks, exclusions/risk and follow-up fields. Do not print change, project gate, changed behavior/resource, authorized differences or an unused negative control; omit non-applicable fields rather than writing a placeholder.
+Optimization reports use the field guide below, not a fixed 13-line template. Diagnosis-only reports stay read-only and cover only the matching operation, command/workload, sample, profile, end-to-end, bottleneck, checks, exclusions/risk and follow-up fields. Do not print change, project gate, changed behavior/resource, authorized differences or an unused negative control; omit non-applicable fields.
 
-Report:
+Fields to cover (a guide, not a required output layout):
 
 ```text
 Operation and completion:

@@ -35,7 +35,7 @@
     "subagents": false
   },
   "provenance": {
-    "target_skill_tree_sha256": "d852491cc4b1c89103ccd1500c225b64340abb0ac5345a65cf90781bbecb24a5",
+    "target_skill_tree_sha256": "b9299f6e82c786b170d2eaf009fb45575d37a23f70e06552e887851a42d27593",
     "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "deadline_ms": 1800000,

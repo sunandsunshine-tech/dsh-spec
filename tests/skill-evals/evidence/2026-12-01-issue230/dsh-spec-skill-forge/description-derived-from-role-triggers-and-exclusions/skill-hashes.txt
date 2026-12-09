@@ -1,4 +1,4 @@
-c78ab6f739be4950327e28c05296fc8375087349e6278898cc406c9b70e095ed  skills/dsh-spec-skill-forge/SKILL.md  mode=0644
+b2eefc161e86c65bc0b00d5322ca0f5d8d2b8c284426ccbb98e50bca4e270c46  skills/dsh-spec-skill-forge/SKILL.md  mode=0644
 91579dd79f1c2803845f94eb8940fff863bfe0c801234eb8ab5153f934f017ba  skills/dsh-spec-skill-forge/THIRD_PARTY_NOTICES  mode=0644
 e869dcdd3f53bd660835ac4e703892db54e41dc075205ef88b33b8a01ec74a37  skills/dsh-spec-skill-forge/references/offline-skill-authoring.md  mode=0644
 4344e9eda91a86206ce03b50dd9b3bcf9dd5383fc24ff84dcd5d64b6cb5999f3  skills/dsh-spec-skill-forge/scripts/forge.mjs  mode=0755

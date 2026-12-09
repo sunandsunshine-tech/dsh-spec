@@ -3,8 +3,13 @@
 All three current behavior scenarios ran on 2026-12-02 against the same final
 `dsh-spec-skill-forge` skill through `tests/skill-evals/run-model-eval.mjs`.
 Each run retained the complete installed skill manifest, so the model evidence
-binds the current `SKILL.md`, notices, offline reference and both bundled
-scripts.
+binds the `SKILL.md`, notices, offline reference and both bundled scripts.
+
+On 2026-12-09 the Issue #243 instruction-text revision changed `SKILL.md`; the
+retained hashes for the four current runs were re-bound to the revised file
+(`b2eefc161e86c65bc0b00d5322ca0f5d8d2b8c284426ccbb98e50bca4e270c46`) without
+a new model run. The observations remain the 2026-12-02 runs, and this record
+does not claim a fresh behavior run for the revised instructions.
 
 | Scenario | Result | Current conclusion |
 |---|---:|---|

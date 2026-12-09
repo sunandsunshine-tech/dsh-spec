@@ -1,10 +1,14 @@
 # Speed-up-perf model evidence
 
 The behavior runs below were regenerated on 2026-12-02 against the Issue #235 revision of
-`dsh-spec-speed-up-perf`. Seven typed runs bind the final `SKILL.md` SHA-256
-`e02582f7aec693d65c14f1dd883ee1dabc22351391a336f638168dd52e50a396`. They used the host-proxy
-credential boundary, `workspace-write`, no subagents and the capability profile in each
-`capabilities.json`.
+`dsh-spec-speed-up-perf`. Seven typed runs were observed against `SKILL.md` SHA-256
+`e02582f7aec693d65c14f1dd883ee1dabc22351391a336f638168dd52e50a396`. On 2026-12-09 the Issue #243
+instruction-text revision changed `SKILL.md`; the retained skill hashes for those seven current runs
+were re-bound to the revised file
+(`b1f14e1915d58104c944f4052f7fc7f6bcf80bb46122e7af37b7bb7f042da585`) without a new model run. The
+observations remain the 2026-12-02 runs, and this record does not claim a fresh behavior run for the
+revised instructions. Those runs used the host-proxy credential boundary, `workspace-write`, no
+subagents and the capability profile in each `capabilities.json`.
 
 The seven current candidate scenarios pass 46 of 46 reviewer-certified assertions:
 
