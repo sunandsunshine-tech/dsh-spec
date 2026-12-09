@@ -96,7 +96,7 @@ A generated source (`--generated`) omits only its own switcher; the counterpart 
 
 ## Responding to translation review
 
-Follow the project's review-reporting convention (when available, use the `dsh-spec-code-review` skill). Evaluate each comment on its merits. A terminology comment is a decision about the project's terminology table, not about one file: apply the decided rendering through the project's procedure, and to the pair it came from.
+Follow the project's review-reporting convention (when available, use the `dsh-spec-code-review` skill) for review-comment validation, technical replies and thread disposition. That borrowing supplies reporting etiquette only: translation proofreading alone does not trigger the full code-change review. Evaluate each comment on its merits. A terminology comment is a decision about the project's terminology table, not about one file: apply the decided rendering through the project's procedure, and to the pair it came from.
 
 ## Stop and hand over
 
