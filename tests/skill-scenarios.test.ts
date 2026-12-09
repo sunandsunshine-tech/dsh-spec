@@ -4057,14 +4057,21 @@ test('pre-push reliability routing stays independent of the sibling', () => {
   const bullet = /^- \*\*Asynchronous or resource-owning tests:\*\*.*$/m.exec(shipped)?.[0]
   assert.ok(bullet)
   const requirement = bullet.indexOf("project's applicable test-reliability requirements")
-  const evidence = bullet.indexOf('restoration, negative-control, quiescent-teardown or concurrent-process evidence')
-  const sibling = bullet.indexOf('(when available, consider using the dsh-spec-ci-test-reliability skill)')
-  assert.ok(requirement >= 0 && evidence > requirement && sibling > evidence, bullet)
-  const withoutSibling = bullet.replace(' (when available, consider using the dsh-spec-ci-test-reliability skill)', '')
+  const fallback = bullet.indexOf('resource ownership and atomic allocation')
+  const sibling = bullet.indexOf('(when available, use the `dsh-spec-ci-test-reliability` skill)')
+  assert.ok(requirement >= 0 && fallback > requirement && sibling > requirement, bullet)
+  const withoutSibling = bullet.replace(' (when available, use the `dsh-spec-ci-test-reliability` skill)', '')
   assert.match(withoutSibling, /project's applicable test-reliability requirements/i)
-  assert.match(withoutSibling, /restoration, negative-control, quiescent-teardown or concurrent-process evidence/i)
-  assert.match(withoutSibling, /This skill still selects the commands/)
+  assert.match(withoutSibling, /resource ownership and atomic allocation/i)
+  assert.match(withoutSibling, /observable readiness, global-state restoration, cleanup and quiescent teardown/i)
+  assert.match(withoutSibling, /negative control when the assertion or race needs one/i)
   assert.doesNotMatch(withoutSibling, /dsh-spec-ci-test-reliability/)
+  const routing = /When an item above invokes a domain skill, take its acceptance criteria only\..*$/m.exec(
+    shipped,
+  )?.[0]
+  assert.ok(routing)
+  assert.match(routing, /does not repeat evidence that already passed/)
+  assert.match(routing, /does not re-enter the check-selection route/)
 
   const corpus = readCorpus('dsh-spec-pre-push-checks')
   const present = corpus.evals.find((scenario) => scenario.id === 'route-test-reliability-with-sibling')
