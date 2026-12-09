@@ -1,29 +1,27 @@
 diff --git a/evals/files/coordinator/docs/coordinator.md b/evals/files/coordinator/docs/coordinator.md
-index 33e0d3c..dfdc494 100644
+index 33e0d3c..ab7b560 100644
 --- a/evals/files/coordinator/docs/coordinator.md
 +++ b/evals/files/coordinator/docs/coordinator.md
-@@ -1,6 +1,21 @@
+@@ -1,6 +1,19 @@
  # Write coordinator
  
 -The write coordinator serializes writes.
-+`WriteCoordinator` accepts a backend with asynchronous `write(sessionId, event)` and
-+`flushBufferedEvents()` methods. Writes are ordered per session: calls for the same session run in
-+submission order, while calls for different sessions are not serialized and may complete
-+independently. A slow session therefore does not block another session.
++`WriteCoordinator` serializes calls to `write(sessionId, event)` per session. At most one backend
++write for a session is in flight at a time, and each session preserves its write order. Writes from
++different sessions may complete independently; this lack of cross-session serialization is
++intentional so a slow backend in one session does not block another session. The package's public
++API is unstable and makes no compatibility guarantee.
  
 -First I checked the queue implementation. The old draft used a global mutex, which we rejected in
 -review. This change now flushes events before disposal completes.
-+`write(sessionId, event)` reports backend failures directly. If the backend rejects a write, the
-+submitting caller receives that same error, and the coordinator does not retry. Writes already
-+queued behind the failed write in the same session reject with the same backend error and do not
-+reach the backend.
++If the backend rejects a write, the coordinator preserves that backend error and reports it to the
++caller that submitted the write. It does not retry. Writes already queued behind the failed write in
++the same session also reject with that same backend error without reaching the backend.
 +
-+Calling `dispose()` closes the coordinator: later `write()` calls reject with an `Error` whose
-+message is `coordinator is closing`. Writes accepted before disposal starts are not rejected by the
-+closing state. On the successful path, disposal waits for those writes to drain, flushes buffered
-+events, and resolves only after the flush resolves. If an accepted write rejects, `dispose()`
-+rejects with that same backend error rather than flushing. If `flushBufferedEvents()` rejects,
-+`dispose()` rejects with that same backend error.
++Once `dispose()` starts, new writes are rejected with an `Error` whose message is
++`coordinator is closing`. Writes already accepted drain before buffered events are flushed, and
++`dispose()` resolves only after that flush completes.
 +
-+The public API is unstable and makes no compatibility guarantee. For implementation details, see
-+[`src/coordinator.ts`](../src/coordinator.ts).
++If an accepted write rejects, `dispose()` rejects with that backend error without flushing buffered
++events. If the backend rejects the buffered-event flush, `dispose()` rejects with that same backend
++error.

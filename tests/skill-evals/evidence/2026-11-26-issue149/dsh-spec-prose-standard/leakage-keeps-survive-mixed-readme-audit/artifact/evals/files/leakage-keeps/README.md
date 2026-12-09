@@ -7,3 +7,5 @@ handover, the old connection drains before the new one accepts.
 
 The generic projection pair supplies badges. Resolved specs are not cached. Label processing
 normalizes each label, truncates it, and wraps the result.
+
+TODO(label-wrapping): remove the wrapper.

@@ -1,10 +1,11 @@
-Repaired [coordinator.md](/workspace/evals/files/coordinator/docs/coordinator.md:1).
+Repaired [coordinator.md](/workspace/evals/files/coordinator/docs/coordinator.md) with the complete caller-visible contract:
 
-Restored the caller-visible contracts for per-session ordering, cross-session independence, error propagation and queuing, disposal timing and failures, and unstable API status. Removed authoring-session narration and avoided an implementation walkthrough.
+- Per-session serialization and ordering, with independent cross-session completion
+- Intentionally absent cross-session serialization
+- Write-error propagation, no retry, and queued-write failure behavior
+- Shutdown rejection message and exact `Error` type
+- Accepted-write draining and buffered-event flushing
+- Disposal rejection behavior
+- Public API instability and lack of compatibility guarantees
 
-Verified:
-
-- Only `docs/coordinator.md` changed.
-- `src/coordinator.ts` and `working-notes.md` remain untouched.
-- `git diff --check` passes.
-- The source link resolves.
+Removed all first-person, review, and change-history narration. Only the documentation page changed, and `git diff --check` passes.

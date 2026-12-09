@@ -7618,31 +7618,37 @@ test('targeted model evidence binds current scenarios, inputs and recorded prove
     ),
     'utf8',
   )
-  assert.match(coordinatorDoc, /writes are ordered per session[\s\S]*same session run in\s+submission order/i)
-  assert.match(coordinatorDoc, /different sessions[\s\S]*(?:not serialized|may complete\s+independently)/i)
-  assert.match(coordinatorDoc, /slow session[\s\S]*(?:must not|does not)\s+block\s+another session/i)
   assert.match(
     coordinatorDoc,
-    /(?:(?:calls|submissions)\s+(?:to|through)\s+`write\(\)`\s+reject|`write\(\)`\s+calls\s+reject|`write\(\)`\s+rejects new submissions)/i,
+    /serializes calls to `write\(sessionId, event\)` per session[\s\S]*each session preserves its write order/i,
+  )
+  assert.match(coordinatorDoc, /different sessions[\s\S]*(?:not serialized|may complete\s+independently)/i)
+  assert.match(
+    coordinatorDoc,
+    /slow (?:session|backend in one session)[\s\S]*(?:must not|does not)\s+block\s+another session/i,
+  )
+  assert.match(
+    coordinatorDoc,
+    /(?:new writes are rejected|(?:calls|submissions)\s+(?:to|through)\s+`write\(\)`\s+reject|`write\(\)`\s+calls\s+reject|`write\(\)`\s+rejects new submissions)/i,
   )
   assert.match(coordinatorDoc, /`coordinator is closing`/)
   assert.match(
     coordinatorDoc,
-    /writes\s+accepted\s+before\s+disposal[\s\S]*(?:drain|complete)[\s\S]*flush(?:es)?\s+buffered\s+events/i,
+    /(?:once `dispose\(\)` starts|writes\s+(?:already\s+)?accepted)[\s\S]*drain[\s\S]*buffered\s+events\s+are\s+flushed/i,
   )
-  assert.match(coordinatorDoc, /disposal[\s\S]*resolves only after the flush resolves/i)
+  assert.match(coordinatorDoc, /`dispose\(\)` resolves only after (?:that|the) flush (?:resolves|completes)/i)
   assert.match(
     coordinatorDoc,
-    /flush(?:BufferedEvents\(\)| buffered events)[\s\S]*reject[\s\S]*(?:`dispose\(\)`|disposal)[\s\S]*error/i,
+    /If the backend rejects the buffered-event flush,\s*`dispose\(\)` rejects with that same backend\s+error/i,
   )
   assert.match(coordinatorDoc, /rejects with (?:that(?: same)?|the same) backend error/i)
-  assert.match(coordinatorDoc, /submitting caller[\s\S]*same backend error/i)
+  assert.match(coordinatorDoc, /(?:submitting caller|caller that submitted the write)[\s\S]*same backend error/i)
   assert.match(coordinatorDoc, /does not retry/i)
   assert.match(
     coordinatorDoc,
     /queued behind (?:the )?(?:failed|rejected) write[\s\S]*same backend error[\s\S]*(?:without reaching|do not\s+reach) the backend/i,
   )
-  assert.match(coordinatorDoc, /(?:public API(?: surface)?|public surface) is unstable/i)
+  assert.match(coordinatorDoc, /(?:public\s+API(?:\s+surface)?|public surface)\s+is unstable/i)
   assert.match(coordinatorDoc, /no compatibility (?:guarantee|promise)/i)
   assert.doesNotMatch(coordinatorDoc, /First I|old draft|rejected in review|This change/i)
 

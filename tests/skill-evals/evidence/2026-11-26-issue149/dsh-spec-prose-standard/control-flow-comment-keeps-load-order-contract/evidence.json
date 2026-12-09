@@ -28,10 +28,10 @@
     "subagents": false
   },
   "provenance": {
-    "target_skill_tree_sha256": "f4ec3ab54a317afbb4c468d90b1c02ad359409eb3575056885f794adf93151ba",
+    "target_skill_tree_sha256": "eae2b1d8d0491b3df21099be24a4c1352ead31851ff67afb6c3b658a84fb4bae",
     "dependency_skill_tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "deadline_ms": 1800000,
+  "deadline_ms": 600000,
   "privacy": {
     "canary_sets": [
       "current-home",
