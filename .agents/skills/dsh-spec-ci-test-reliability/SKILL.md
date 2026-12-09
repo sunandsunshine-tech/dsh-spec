@@ -18,7 +18,7 @@ Apply this skill's use-site default only when neither the request nor existing p
 
 Read the project's standing instructions and the documents they name for test tiers, architecture, lifecycle, and CI. Read the active test-runner configuration and CI workflow when worker counts, jobs, runners, environment variables, or teardown affect the case.
 
-Separate test design from command selection: after the design is sound, use the project's check-selection practice (when available, use the `dsh-spec-pre-push-checks` skill).
+Separate test design from command selection: after the design is sound, use the project's check-selection practice (when available, use the `dsh-spec-pre-push-checks` skill). When invoked by that practice, this skill supplies the reliability design and evidence criteria only; the caller keeps command selection.
 
 ## Model the execution topology
 
