@@ -1,2 +1,2 @@
-e02582f7aec693d65c14f1dd883ee1dabc22351391a336f638168dd52e50a396  skills/dsh-spec-speed-up-perf/SKILL.md  mode=0644
+b1f14e1915d58104c944f4052f7fc7f6bcf80bb46122e7af37b7bb7f042da585  skills/dsh-spec-speed-up-perf/SKILL.md  mode=0644
 ce22c87a47dec9b855e6b7c664461a4a227b5dca624ac1ff7502b1de80eec0e2  skills/dsh-spec-speed-up-perf/THIRD_PARTY_NOTICES  mode=0644
