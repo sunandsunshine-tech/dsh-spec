@@ -1,1 +1,1 @@
-time_seconds: 63.83
+time_seconds: 45.84

@@ -12,6 +12,8 @@ Write enough to preserve the contract, then remove reasoning transcripts, repeti
 
 This skill owns editorial judgement, required prose coverage, and the leakage audit. The project's standing instructions (for example a root `AGENTS.md` or the file it cites) own documentation placement, word budgets, bilingual pairs and their translation authority, and the project's gates; follow them where named. This skill is guidance, not a script or a checklist.
 
+Model-facing prompt and context structure — what a model sees, how instructions are ordered and discovered, and how tool definitions are shaped — belongs to the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill). This skill edits durable words for human readers; it enters prompt work only to remove chain-of-thought leakage or to review product-visible copy, and does not apply human-facing style defaults such as sentence case to model instructions.
+
 `Contract`, `boundary`, `shape`, `surface`, `seam`, `gate`, and `vocabulary` are terms to check before use, not banned words. First ask whether the exact rule, API, field set, type, validation, timing point, component split, or failure states the fact better. Keep a term when it names the exact technical subject, including caller/callee contracts and security or process boundaries.
 
 ## Defaults
@@ -20,7 +22,7 @@ Apply this skill's use-site default only when neither the request nor existing p
 
 ## Inputs and exclusions
 
-- Require an explicit `scope` — paths, globs, or named surfaces. If missing, report the required input and stop; never infer a project-wide scope or begin an interview.
+- Resolve the target surface from an explicit `scope` — paths, globs, or named surfaces — when one is given; otherwise identify it from the current request, the change diff, or the file being edited. Do not widen a local request into a project-wide rewrite. Stop and confirm the target only when it is genuinely ambiguous and a wrong reading could rewrite files outside the intended surface.
 - Accept `mode: automatic | interactive`; default to `automatic`. Enter interactive only when the task explicitly requests questions or calibration. Mode controls questions, not write authority: review and audit report findings without editing; an explicitly requested write, fix, or trim applies clear changes.
 - Exclude third-party trees the project does not author — for example `vendor/`, a dependency cache, or a vendored checkout — and never follow a symlink into one. Put exclusions after inclusions in the project's own search and VCS syntax, so a later include cannot re-admit them. If only excluded files are in scope, report that none remain.
 - Also exclude the project's frozen text — an archived decision-record tree, a frozen history area, or whatever the project declares frozen. Inspect an exact frozen target only for a historical inbound citation; never modernize its prose or links.
@@ -83,14 +85,16 @@ Unaided passes fail in both directions by deleting durable references and keepin
 
 ## Workflow
 
+Two depths share this workflow. Routine writing or local polish works on the named passage: apply the complete-proposition and surface-coverage rules, then check that passage for leakage. A corpus-level leakage audit adds probe calibration, a full scan of the requested corpus, re-scan after fixes, and the exclusion check; do not mount it for a local edit.
+
 1. Confirm the scope, mode, current change or branch state, and the applicable project standing instructions. Do not inspect unrelated branches or files.
 2. Read the project's standing instructions, when it has them, and the owning code or document before judging. For calibration or unfamiliar cases, read [the examples](references/examples.md).
-3. Inspect the requested scope, not only the largest files: use searches and word counts to find candidates, then judge semantically. Read the densest text in scope without a pattern; a search-led audit misses cases.
+3. Inspect the requested scope, not only the largest files: use searches and word counts to find candidates, then judge semantically. For a corpus-level audit, read the densest text in scope without a pattern; a search-led audit misses cases.
 4. Classify each candidate as keep, add, trim, restore, restructure, or defer. Apply clear changes only when the task authorizes edits; do not manufacture edits to satisfy a deletion target.
-5. Audit leakage read-only first: apply the one test to every suspect passage. When using a search tool, read [the recall batteries](references/recall-batteries.md), calibrate each probe against a known positive and a near-miss negative, and judge every hit semantically; the probes are discovery aids, not the definition.
+5. Audit leakage read-only first: apply the one test to every suspect passage. For a corpus-level audit, read [the recall batteries](references/recall-batteries.md), calibrate each probe against a known positive and a near-miss negative, and judge every hit semantically; the probes are discovery aids, not the definition.
 6. Fix the owner first: a generated artifact through its source or generator; a shared verbatim excerpt at its source, then byte-for-byte into every side, re-recording the pair; a visible string under the prompts-and-visible-strings coverage rule.
 7. Re-check analogous passages after learning a rule: the same defect usually has siblings.
-8. Run the narrow checks for the touched surfaces — the project's documentation, link, pairing, and behavior gates, and its diff check (for example `git diff --check`). After leakage fixes, re-run the probes expecting only sanctioned keeps, this skill's quoted calibration cases, and the owning decision record's quoted evidence, and confirm every remaining citation resolves at the current state. Verify the final diff contains no third-party path with the project's diff listing (for example `git diff --name-only`), and report any accidental match rather than claiming a clean exclusion history.
+8. Run the narrow checks for the touched surfaces — the project's documentation, link, pairing, and behavior gates, and its diff check (for example `git diff --check`). For a corpus-level audit, after leakage fixes, re-run the probes expecting only sanctioned keeps, this skill's quoted calibration cases, and the owning decision record's quoted evidence, and confirm every remaining citation resolves at the current state. Verify the final diff contains no third-party path with the project's diff listing (for example `git diff --name-only`), and report any accidental match rather than claiming a clean exclusion history.
 9. Report the inspected scope, clear changes, deliberate keeps, deferred cases, leakage classes found and fixed, and the checks actually run.
 
 ## Borderline decisions
