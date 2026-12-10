@@ -14,13 +14,13 @@ Apply this skill's use-site default only when neither the request nor existing p
 
 ## Base and head
 
-Every description covers the change request's declared base revision and a resolved head. Resolve both identities before drafting or updating. The base is the project's declared comparison base. For creation, the head is the exact candidate branch or patchset revision that will be published; the hosting surface does not yet provide a change-request head. For an update, the head is the hosting surface's current change-request head. If either identity cannot be resolved, do not create or update the description; report the missing identity.
+Every description covers the change request's declared base revision and a resolved head. Resolve both identities before drafting or updating. The base is the project's declared comparison base. A local draft that has not been published uses the current candidate branch or working-tree state as its head. For creation, the head is the exact candidate branch or patchset revision that will be published; the hosting surface does not yet provide a change-request head. For an update, the head is the hosting surface's current change-request head. If either identity cannot be resolved, do not write or update the description; report the missing identity.
 
 Derive every before/after value, default, hash, count, and executed-test claim by comparing the resolved base and head states. A before value comes from the base state, an after value from the head state, and an addition or removal is absent on the side that lacks it. A test claim comes from the result recorded for that execution, not from the existence of a test. When both states record the same test command, report the base and head counts or results whenever either changes. Compute a reported content or file hash from the named state. A stack layer follows its own declared base and head by these same rules.
 
 Do not describe an intermediate branch commit, draft revision, or review-round state anywhere in the description outside the AI Usage review row. That row may record handled review decisions as the AI Usage reference requires; under the default or any project-declared structure, all other content states the resolved base and head change.
 
-A rebase, stack sync, base retarget, or other rewrite changes the described range even when the diff appears unchanged. Resolve the new base and head, recompute every claim, and update the hosted description before marking the rewritten request ready.
+A rebase, stack sync, base retarget, or other rewrite changes the described range even when the diff appears unchanged; the operation and its synchronization follow the project's stack workflow (when available, consider using the `dsh-spec-merging-stacked-prs` skill). Resolve the new base and head, recompute every claim, and update the hosted description before marking the rewritten request ready; a local draft is rewritten against the new local head instead.
 
 ## Description structure
 
@@ -28,7 +28,7 @@ The default structure uses four second-level headings in this order — `## Moti
 
 The prose and table headers are written in the description's language: the language the project's existing change descriptions use; when none exist, the project's documentation language; otherwise the language of the request that asked for the description. The prose follows the project's declared prose standard (when available, consider using the `dsh-spec-prose-standard` skill).
 
-Each change request in a stack has its own description, covering only its layer against its base.
+Each change request in a stack has its own description, covering only its layer against its base. The stack workflow owns the stack's order and synchronization (when available, consider using the `dsh-spec-merging-stacked-prs` skill); this skill owns each layer's description.
 
 ### Motivation
 
@@ -93,13 +93,14 @@ Read [references/ai-usage.md](references/ai-usage.md) before writing or updating
 ## Creating and updating the description
 
 Write the complete description when the change request is created, even when it is created outside a template: prepare the body in a path the project does not commit (the project's ignored path, otherwise a temporary directory) and create the request through the project's tool — the hosting service's own surface, or, for a GitHub project, `gh pr create --body-file <file>` and `gh pr edit <number> --body-file <file>` as the example forms. On an update, save the existing description first (for a GitHub project, `gh pr view <number> --json body --jq .body` is the example form). Change only the sections that need it: keep content and media the author wrote, replace an existing AI-DECLARATION block in place while updating every affected AI Usage row, and remove statements that no longer match the code.
+A description prepared only as a local draft is complete for the four-block and AI Usage contract when it is written against the resolved local base and current candidate state; it is not a hosted change request and does not owe the hosted-head or hosted-body read-back checks. Creating or updating a hosted change request additionally owes those checks.
 
 Before the description is considered written, read it back and verify:
 
 - the description states the four content blocks — why (with a tracked-issue reference or the explicit no-tracker or no-matching-issue exception), what, the test design and entries, and the AI Usage section — under the default headings in order or under the project's structure;
-- the resolved base and described head still bound the change request, and every before/after value, default, hash, count, and test claim agrees with those two states; recompute quantitative and hash claims where possible;
-- after publication or update, the hosting surface's current head equals the described head; if it moved, resolve the new head, refresh affected claims, update the hosted body, and repeat read-back against that head;
-- the live hosted body has been read back through the project's hosting surface after creation or update and matches the reviewed body; reading only the local draft does not satisfy this check;
+- the resolved base and described head still bound the change request or local draft, and every before/after value, default, hash, count, and test claim agrees with those two states; recompute quantitative and hash claims where possible;
+- for a hosted creation or update, the hosting surface's current head equals the described head; if it moved, resolve the new head, refresh affected claims, update the hosted body, and repeat read-back against that head;
+- for a hosted creation or update, the live hosted body has been read back through the project's hosting surface after creation or update and matches the reviewed body; reading only the local draft does not satisfy this check. A local draft instead requires its candidate head to be unchanged since drafting; if it moved, resolve the new head, refresh affected claims, and repeat the local read-back;
 - every reported package responsibility and dependency edge matches the current manifests and call sites;
 - exactly one AI Usage section exists and no superseded section remains;
 - the AI Usage section satisfies [references/ai-usage.md](references/ai-usage.md) §Read-back validation and reflects the current code and review state;
