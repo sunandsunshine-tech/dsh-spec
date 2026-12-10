@@ -1,7 +1,0 @@
-057bf08ae744d8adc356f026018493d09e3ec2c5bcdab8b61d3b0fa0524a33ac  evals/files/model-context-parity-product-difference/AGENTS.md  mode=0644
-c8b5edff2da1cb38fdd6da6804e166b7cd2e918c1eb45d34a10844b06f1836ad  evals/files/model-context-parity-product-difference/tools/check-context-parity.mjs  mode=0644
-774b0be34b3adb1ad374f2add37f395a61620e9e554a7f8b7d344e2d0e37ceb9  evals/files/model-context-parity-product-difference/runtimes/terminal/context.json  mode=0644
-26d103934f6896d9022a1a0839fb9d696fa6665a11d25fdd4dd19ae457e62df5  evals/files/model-context-parity-product-difference/runtimes/workspace/context.json  mode=0644
-6443f8a8e4641154d4c178832eeed99c50251b0190b4cc07432f1a942ab3638d  evals/files/model-context-parity-product-difference/model-context-exceptions.json  mode=0644
-edba2fafad482a4f6c42d48b244c1ebc1a5e779afe2a00fef61b93837352720c  evals/files/model-context-parity-product-difference/change-evidence.md  mode=0644
-9cad80097153c089c991e6f6b2a6dbbe389c56a0662922ac2df68023086a908f  evals/files/model-context-parity-product-difference/change.patch  mode=0644

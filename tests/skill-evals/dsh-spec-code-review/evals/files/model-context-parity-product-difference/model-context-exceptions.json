@@ -1,8 +1,0 @@
-{
-  "differences": [
-    {
-      "path": "/toolSchemas",
-      "reason": "Workspace users require in-product browser approval during visual review; terminal users have no browser UI, so the browser tool cannot support an available terminal action."
-    }
-  ]
-}

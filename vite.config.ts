@@ -14,13 +14,12 @@ export default defineConfig({
       '.agents/**',
       'skills/**',
       'submodules/**',
-      'tests/skill-evals/evidence/**',
     ],
   },
   lint: {
     plugins: ['typescript'],
     env: { node: true },
-    ignorePatterns: ['node_modules/**', '.agents/**', 'skills/**', 'submodules/**', 'tests/skill-evals/evidence/**'],
+    ignorePatterns: ['node_modules/**', '.agents/**', 'skills/**', 'submodules/**'],
     options: {
       typeAware: true,
       typeCheck: true,

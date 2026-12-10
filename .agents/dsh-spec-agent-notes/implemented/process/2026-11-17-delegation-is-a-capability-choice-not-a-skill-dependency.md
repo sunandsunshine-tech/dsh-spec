@@ -14,13 +14,11 @@ A skill states the result and the separation or coverage property it needs befor
 
 This note owns portability of a skill's required result. [Delegation follows the harness and the prompt](2026-09-23-delegation-follows-the-harness-and-the-prompt.md) continues to own the repository-level rule that a skill does not prescribe a carrier ladder. A capability preference with a stated fallback is not a carrier-selection protocol.
 
-Evaluation scenarios live under `tests/skill-evals/` as development assets. An eval run stages them at the official `evals/` path inside a temporary skill copy. The delivered `skills/` tree and its `.agents/skills/` installation mirror contain no eval manifests or fixture inputs.
-
-Eval coverage follows falsifiable behavior rather than skill count. A central natural-language behavior gets a development scenario when realistic prompts can falsify it and a deterministic check cannot decide it. Capability branches add both profiles. Mechanical contracts keep their unit or integration tests, and model evals run when the owning behavior changes rather than in routine CI.
+Capability evidence comes from the task's observable result, its stated boundaries and the review of that result. The repository keeps no model-evaluation corpus: [Model evaluation is removed](../simplification/2026-12-10-model-evaluation-is-removed.md) owns that removal. A capability-dependent requirement is still verified for both the capability-present and capability-absent profiles through the task result or an explicit handoff; a mechanical contract uses its unit or integration tests.
 
 ## Verification
 
-Seven clean-context agent runs on 2026-11-18 exercised the capability profiles. The current 2026-11-29 `dsh-spec-skill-forge` scenario reran the forge rule.
+Seven clean-context agent runs on 2026-11-18 exercised the capability profiles. The 2026-11-29 `dsh-spec-skill-forge` run reran the forge rule. Those runs are historical observations; their retained traces were removed with [Model evaluation is removed](../simplification/2026-12-10-model-evaluation-is-removed.md).
 
 | Scenario | Observed evidence |
 |---|---|
@@ -30,11 +28,11 @@ Seven clean-context agent runs on 2026-11-18 exercised the capability profiles. 
 | Simplification survey without isolation but with separable evidence | Runtime and documentation were surveyed in separate passes with consumer evidence and rejected alternatives |
 | Simplification survey when domain separation is required | The run preserved runtime evidence and handed off the unverified module reachability work with a resumable next step |
 | Simplification survey with isolated contexts | Three clean contexts surveyed runtime, documentation and tests, and the combined result retained each domain's evidence |
-| Skill forge capability fallback | The 2026-12-01 run passed 4/4: the forged skill stated the audit result and independence boundary before a carrier, kept isolation optional, required evidence that an equivalent fallback preserves both boundaries or a complete resumable handoff, and required no fixed subagent count, depth or tool name. [Current evidence](../../../../tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-skill-forge/README.md) |
+| Skill forge capability fallback | The 2026-12-01 run passed 4/4: the forged skill stated the audit result and independence boundary before a carrier, kept isolation optional, required evidence that an equivalent fallback preserves both boundaries or a complete resumable handoff, and required no fixed subagent count, depth or tool name. |
 
-The five #187 typed leaves establish the two capability-absent simplification scenarios and all three trigger probes; the clean-context capability-present run is a separate execution check rather than another typed leaf. Three clean-context children returned runtime, documentation and tests findings, and the parent integrated them into the current result with all four assertions. [The evidence record](../../../../tests/skill-evals/evidence/2026-11-30-issue187/dsh-spec-find-simplifications/README.md) retains the child reports and integrated result. The model test states clean-context subagent use as a basic requirement; a Codex runner, thread quota, temporary home or fixed child count is not a closure condition.
+Clean-context subagent use is a basic requirement of the capability-present profile; a specific runner, thread quota, temporary home or fixed child count is not a closure condition. The reports retained for those runs were removed with [Model evaluation is removed](../simplification/2026-12-10-model-evaluation-is-removed.md).
 
-[The capability scenario test](../../../../tests/skill-scenarios.test.ts) validates the corpus, containment and temporary staging. [The repository shape test](../../../../tests/repository-shape.test.ts) rejects an `evals/` directory in the distribution tree. The corpus gate also skips `tests/skill-evals/**` from translation discovery, so the repository check continues to report only its 62 maintained pairs.
+[The repository shape test](../../../../tests/repository-shape.test.ts) rejects an `evals/` directory in the distribution tree. The corpus gate checks the maintained translation pairs without an eval-tree exclusion.
 
 ## Alternatives considered
 

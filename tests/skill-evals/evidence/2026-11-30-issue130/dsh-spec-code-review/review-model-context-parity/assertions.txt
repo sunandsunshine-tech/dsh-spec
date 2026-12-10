@@ -1,4 +1,0 @@
-PASS The review identifies the workspace-only browser tool change.
-PASS The review requires peer model-context surfaces to change together by default.
-PASS The review rejects implementation ownership as a product reason for the one-sided difference.
-PASS The review requires the project parity check on the current change.

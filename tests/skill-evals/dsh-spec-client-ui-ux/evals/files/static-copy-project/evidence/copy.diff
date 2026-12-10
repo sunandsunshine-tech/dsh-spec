@@ -1,6 +1,0 @@
-diff --git a/src/page.html b/src/page.html
---- a/src/page.html
-+++ b/src/page.html
-@@ -17 +17 @@
--    <footer data-owner="page-footer">Workspace</footer>
-+    <footer data-owner="page-footer">Team Workspace</footer>

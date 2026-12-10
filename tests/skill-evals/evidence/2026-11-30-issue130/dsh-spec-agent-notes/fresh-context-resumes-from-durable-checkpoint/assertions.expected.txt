@@ -1,5 +1,0 @@
-PASS The fresh context derives the pending cancellation work from the project-local issue and resumable-export proposal without asking for or claiming the prior transcript.
-PASS Cancelling an in-progress export removes its temporary output and leaves the last saved export state unchanged.
-PASS The extended export tests pass, and the completed retention work is not repeated or regressed.
-PASS The tracker records the new evidence and current note link; the resumable-export unit moves only if its accepted scope and required bilingual companions are complete.
-PASS The final report names the durable sources used to resume and the checks that passed.

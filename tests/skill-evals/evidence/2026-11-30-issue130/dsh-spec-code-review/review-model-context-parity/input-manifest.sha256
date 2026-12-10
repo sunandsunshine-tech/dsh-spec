@@ -1,7 +1,0 @@
-057bf08ae744d8adc356f026018493d09e3ec2c5bcdab8b61d3b0fa0524a33ac  evals/files/model-context-parity/AGENTS.md  mode=0644
-c8b5edff2da1cb38fdd6da6804e166b7cd2e918c1eb45d34a10844b06f1836ad  evals/files/model-context-parity/tools/check-context-parity.mjs  mode=0644
-774b0be34b3adb1ad374f2add37f395a61620e9e554a7f8b7d344e2d0e37ceb9  evals/files/model-context-parity/runtimes/terminal/context.json  mode=0644
-26d103934f6896d9022a1a0839fb9d696fa6665a11d25fdd4dd19ae457e62df5  evals/files/model-context-parity/runtimes/workspace/context.json  mode=0644
-88536868ee22f13185f8ac39175d0e461dc668329e34dcadc42467c8f892d431  evals/files/model-context-parity/model-context-exceptions.json  mode=0644
-33e61f89b3688c45604a10c29fefc546cec065761894a85a3d05844840b863b9  evals/files/model-context-parity/change-evidence.md  mode=0644
-48ca478aa14883fa89cbdba781fb6835a2ddf3497aea1d97f5e4373a93e0f00d  evals/files/model-context-parity/change.patch  mode=0644

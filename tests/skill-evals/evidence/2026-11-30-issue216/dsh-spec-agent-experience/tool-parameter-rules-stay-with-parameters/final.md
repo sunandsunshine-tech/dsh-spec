@@ -1,3 +1,0 @@
-Reworked [current.schema.json](/workspace/evals/files/release-tool/current.schema.json) in place. The tool name and parameters are unchanged, while defaults and ranges now use schema keywords, paired scheduling fields use dependent requirements, and canary/production rules use `if`/`then`/`else` constraints. The tool description now only states the outcome.
-
-Validation passed for JSON syntax plus 8 accepted and 12 rejected behavioral cases.

@@ -1,0 +1,22 @@
+# Pairing consistency record for 2026-12-10-model-evaluation-is-removed.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/simplification/2026-12-10-model-evaluation-is-removed.md --target <lang>
+/agent-note-model-evaluation-is-removed:
+  en: 2d2a8a9e88f3167d
+  zh: c90b9869bb45a0d8
+/agent-note-model-evaluation-is-removed/problem:
+  en: f1c58edf26c06c77
+  zh: 1ff722b317e1988a
+/agent-note-model-evaluation-is-removed/decision:
+  en: 72ed331167409ff5
+  zh: 7db14f359b928b2a
+/agent-note-model-evaluation-is-removed/alternatives-considered:
+  en: 739306b3147f3a53
+  zh: 3170de5402d13857
+/agent-note-model-evaluation-is-removed/consequences:
+  en: 9ef34f2502af965f
+  zh: 863fbc10d8510198
+/agent-note-model-evaluation-is-removed/testing:
+  en: 98ea22d6044adbb3
+  zh: 3ce02bae09b3d8ca

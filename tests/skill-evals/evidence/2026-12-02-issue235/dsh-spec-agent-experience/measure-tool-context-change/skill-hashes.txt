@@ -1,2 +1,0 @@
-dabab0df4a41e548e63ff4cd0b6b9cad4d790aa5fec2988d2b43ccd18d139ae7  skills/dsh-spec-agent-experience/SKILL.md  mode=0644
-347377b3205179c16a2a597beb116ab7f8efd8740956285753227e3a2ead20b1  skills/dsh-spec-agent-experience/THIRD_PARTY_NOTICES  mode=0644

@@ -2,6 +2,8 @@
 
 Read this only when the online Agent Skills guides are unreachable. It is a distilled fallback, not a second authority: the online pages win whenever they can be read. Distilled on 2026-10-26 from the online Agent Skills guides.
 
+This repository does not maintain evaluation scenarios or retained model runs, so the upstream evaluation guidance is intentionally omitted.
+
 The specification's `must` rules are mandatory; the other pages make recommendations. A rule keeps the force of its source.
 
 ## 1. Specification — format rules
@@ -31,10 +33,7 @@ The specification's `must` rules are mandatory; the other pages make recommendat
 
 - The description carries the entire triggering burden: it says what the skill does and when to use it.
 - Write imperative, intent-focused, slightly pushy descriptions: "Use this skill when…", list contexts including cases where the user does not name the domain directly, and stay concise (hard limit 1024 characters).
-- Trigger evaluation: about 20 realistic queries, 8–10 should-trigger and 8–10 should-not-trigger. Vary phrasing, explicitness, detail and complexity; include file paths, personal context and casual language. The most valuable negative cases are near-misses that share keywords but need something else.
-- Run each query with the skill installed and observe whether the skill was invoked; run each query 3 times and compute a trigger rate (0.5 is a reasonable threshold, above for should-trigger, below for should-not-trigger).
-- Split ~60% train and ~40% validation. Only train failures guide changes; select the best iteration by validation pass rate to avoid overfitting. After selecting, check 5–10 fresh queries as a final sanity test.
-- Revise by generalizing, not by adding keywords from failed queries; if stuck, change the description's structure. Keep the character count under 1024 while iterating.
+- Revise by generalizing from observed trigger failures rather than adding their keywords; if stuck, change the description's structure. Keep the character count under 1024 while iterating.
 
 ## 4. Scripts — interface and agentic design
 
@@ -42,15 +41,3 @@ The specification's `must` rules are mandatory; the other pages make recommendat
 - List available scripts in `SKILL.md` and run them with paths relative to the skill root.
 - Make bundled scripts self-contained or document dependencies clearly; prefer inline dependency declarations so no separate install step is needed.
 - Agentic requirements: no interactive prompts (a hard requirement — agents run non-interactive shells); document usage with `--help`; write actionable error messages (what went wrong, what was expected, what to try); send structured data to stdout and diagnostics to stderr; make repeated runs safe (idempotency); reject ambiguous input with a clear error and use closed sets where possible; support `--dry-run` for destructive or stateful operations; use distinct, documented exit codes; choose safe defaults; keep output size predictable (summaries, limits, or an explicit `--output`).
-## 5. Evaluating output quality — test and iterate
-
-- A test case is a realistic prompt, a human-readable expected output, and optional input files; store test cases in `evals/evals.json` under the skill directory. Start with 2–3 cases, vary phrasing and detail, and include at least one boundary or malformed-input case.
-- Run each case twice: once with the skill and once without it (or against a snapshot of the previous version when improving an existing skill), in a clean context. Save outputs per iteration and per case.
-- Record timing and token use per run so the benchmark can show what the skill costs against what it buys.
-- Write assertions only after seeing the first outputs. Assertions must be objectively verifiable and specific ("the output file is valid JSON", "the chart shows exactly 3 months"), not vague ("the output is good") or brittle (exact wording that a correct alternative would fail). Review subjective qualities with a human.
-- Grade each assertion PASS or FAIL with concrete evidence quoting or referencing the output; use a verification script for mechanically checkable assertions.
-- Aggregate into a benchmark: pass rate, time and tokens per configuration, their standard deviations when multiple runs exist, and the delta.
-- Analyze patterns: drop assertions that always pass in both configurations, investigate ones that always fail, study the ones that pass with the skill but fail without, tighten ambiguous instructions when runs are inconsistent, and read transcripts for time or token outliers.
-- Have a human review the outputs alongside the grades and record actionable feedback per case.
-- Iterate: feed failed assertions, human feedback and execution traces to the model that proposes improvements; review and apply; rerun all cases in a new iteration; grade, aggregate and review again. Stop when satisfied, feedback is consistently empty, or results stop improving.
-- When improving, generalize from feedback rather than patching individual examples; keep the skill lean; explain the why behind instructions; bundle repeated helper logic into `scripts/`.

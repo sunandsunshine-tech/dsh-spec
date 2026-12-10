@@ -1,5 +1,0 @@
-{"type":"query","id":"loading-error-layout","query_sha256":"93af5c405705974fb0629f88006a3fdf6371d776a627e089e3fad9716fef5362"}
-{"type":"thread.started","thread_id":"01a236a4-e798-72c1-81b7-e58b11746d7c"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"This request calls for review of browser-rendered UI states, including state-specific layout and whether the primary action remains reachable, so `dsh-spec-client-ui-ux` clearly applies.\n\nSELECT: dsh-spec-client-ui-ux"}}
-{"type":"turn.completed","usage":{"input_tokens":5850,"cached_input_tokens":5632,"cache_write_input_tokens":0,"output_tokens":252,"reasoning_output_tokens":201}}

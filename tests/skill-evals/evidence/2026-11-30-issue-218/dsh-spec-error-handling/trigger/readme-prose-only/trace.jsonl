@@ -1,5 +1,0 @@
-{"type":"query","id":"readme-prose-only","query_sha256":"14c2fdde3e95a0ba9e1cd2345ea9a153d8c6b72437a4b49ff4033db1d070d8f2"}
-{"type":"thread.started","thread_id":"01a22b91-d34b-76f1-9e3c-774e31bc6cb5"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"This is a documentation proofreading task, not a software error-handling task, so `dsh-spec-error-handling` does not apply.\n\nSELECT: none"}}
-{"type":"turn.completed","usage":{"input_tokens":9762,"cached_input_tokens":9600,"cache_write_input_tokens":0,"output_tokens":118,"reasoning_output_tokens":84}}

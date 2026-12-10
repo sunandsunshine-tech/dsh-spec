@@ -1,3 +1,0 @@
-ec39fd8f9ff5622eb2d2b536363d1e07b299214ec8f054dd0ed3c20d541cbf68  skills/dsh-spec-pre-push-checks/SKILL.md  mode=0644
-5fa53ba351e33f654c92a7193c1559a2942119303edfe12e62bad30a40a6fe2e  skills/dsh-spec-pre-push-checks/THIRD_PARTY_NOTICES  mode=0644
-800a7d206f9a6c995bc3b2306859e427c8fb7322c1c69acd01d0d204dc7e06b8  skills/dsh-spec-pre-push-checks/scripts/change-scope.mjs  mode=0644
