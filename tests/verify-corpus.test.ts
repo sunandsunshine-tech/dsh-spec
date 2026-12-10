@@ -56,7 +56,7 @@ if (process.argv[2] === 'archive') {
     'skills/dsh-spec-translate-docs/scripts/translate-pair.mjs',
     options.hangTranslationList
       ? "if (process.argv[2] === 'list') setInterval(() => {}, 1000)\n"
-      : "const required = ['tests/skill-evals/**', 'tests/skill-evals/**/.*/**', '.agents/dsh-spec-agent-notes/archived/**', 'submodules/**', 'submodules/**/.*/**']\n" +
+      : "const required = ['.agents/dsh-spec-agent-notes/archived/**', 'submodules/**', 'submodules/**/.*/**']\n" +
           'if (!required.every((flag) => process.argv.includes(flag))) process.exit(4)\n' +
           "if (process.argv[2] === 'list') console.log('ok sample.zh.md')\n",
   )

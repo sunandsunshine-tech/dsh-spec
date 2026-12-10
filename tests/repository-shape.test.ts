@@ -257,14 +257,6 @@ test('every package script is one command', () => {
   }
 })
 
-test('the functional suite does not discover development eval fixtures', () => {
-  const evalRoot = join(REPO_ROOT, 'tests', 'skill-evals')
-  const testFiles = readdirSync(evalRoot, { recursive: true })
-    .filter((path): path is string => typeof path === 'string' && path.endsWith('.test.ts'))
-    .sort()
-  assert.deepEqual(testFiles, [], 'development eval inputs match the functional suite glob')
-})
-
 test('every landed skill has an identical installed copy', () => {
   const skills = readdirSync(join(REPO_ROOT, 'skills'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
@@ -490,7 +482,6 @@ test('speed-up-perf has one current owner and no legacy alias', () => {
   const current = 'dsh-spec-speed-up-perf'
   assert.equal(existsSync(join(REPO_ROOT, 'skills', former)), false)
   assert.equal(existsSync(join(REPO_ROOT, '.agents', 'skills', former)), false)
-  assert.equal(existsSync(join(REPO_ROOT, 'tests', 'skill-evals', former)), false)
   assert.equal(
     existsSync(
       join(

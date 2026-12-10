@@ -1,2 +1,0 @@
-evals/files/forge-language-triggers/.agents/dsh-spec-skill-forge/task-sync/SKILL.md
-evals/files/forge-language-triggers/.agents/dsh-spec-skill-forge/task-sync/SKILL.zh.md

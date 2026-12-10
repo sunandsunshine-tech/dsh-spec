@@ -21,9 +21,8 @@ Status: implemented
 - 锻造技能不写 `.i18n.yaml`，不保存源哈希，也没有 `pair --check`。配对是否最新由项目自己的配对门禁决定；锻造技能不导入该门禁，审查草稿只把翻译技能作为可用性限定的示例点名。
 - `publish` 前，采用者从工作草稿源中移除只属于审查草稿的内容；`publish` 原样 stage 这些源文件。
 - 跨技能指引：锻造技能只把可选的笔记、翻译、行文和提示词技能作为可用性限定的示例点名；Agent Skills best practices 高于行文与提示词要求。
-- **提示词边界。** 锻造技能拥有整个 Agent Skill 的创建、改写或迁移，包括其角色、description、结构、触发、资源、生命周期与评估。在现有 Agent Skill 中，当其角色与结构保持不变时，只修改提示词或指令文本使用项目的提示词要求；即使同仓技能不可用，这项要求仍完整成立。目录 description 与正文开头陈述同一边界。
+- **提示词边界。** 锻造技能拥有整个 Agent Skill 的创建、改写或迁移，包括其角色、description、结构、触发、资源与生命周期。在现有 Agent Skill 中，当其角色与结构保持不变时，只修改提示词或指令文本使用项目的提示词要求；即使同仓技能不可用，这项要求仍完整成立。目录 description 与正文开头陈述同一边界。
 - **默认完成。** 声明了默认值的锻造技能，在当前请求和现有项目指令都未规定该选择时应用默认值。缺少项目指令是有效状态，因此技能既不要求用户选择默认值，也不只为选择默认值而新增或修改指令文件。[默认值记录](2026-11-17-skill-defaults-complete-without-project-instructions.zh.md) 拥有这项验收。
-- **Eval 覆盖。** 若真实提示能够证伪一项核心自然语言行为，且确定性检查无法裁决，就增加开发侧 eval。能力分支覆盖两个 profile。Eval 资产暂存在交付技能之外，模型 eval 在行为变化时运行，不进入例行 CI。
 - **锚点分类。** Verification 验证锚点表是 Mechanical、Judged 与 Unverified 的唯一所有者。命令可以精确裁决的要求成为 Mechanical 锚点；判断留作文本，并点名权威机关并记录一个结论；两者都无法裁决时，记录该项未验证。
 - 交付语言为英文。一份 description 有一个主语言和零个或多个显式声明的附加触发语言；发布的 description 以交付语言为主语言，审查草稿以其自身源语言为主语言。只有对侧语言不同于主语言时才添加，不得从审查推断语言，第三语种只有在采用方明确声明时才加入。两侧保持相同的显式附加语言顺序，且不重复主语言。本记录的交付语言与审查语言分别是英文和中文，因此中文只作为附加触发语言出现一次。
 
@@ -82,6 +81,6 @@ Description 语言是选择投影，不是从审查继承的属性。发布文�
 - Description 与审查草稿的语言分别从各自的主语言推导；只有显式附加触发语言会跨到对侧，保持顺序且不重复主语言。
 - Verification 验证锚点表独占 Mechanical、Judged 与 Unverified 分类；独立的 Script conversion 章节不再维护该分类的第二份副本。
 - 带默认值的锻造技能必须能在没有项目指令时完成；[默认值记录](2026-11-17-skill-defaults-complete-without-project-instructions.zh.md) 部分约束本记录。
-- 四个当前 target-present 行为场景共通过 19/19 项断言。新增 `primary-explicit-additional-trigger-languages` 场景在 `tests/skill-evals/evidence/2026-12-02/dsh-spec-skill-forge/` 下通过 6/6；`tests/skill-evals/evidence/2026-12-01-issue230/dsh-spec-skill-forge/` 下三个运行分别通过 5/5、4/4 与 4/4。每次运行都绑定其当前场景、输入与安装技能。
-- 整个技能的创建与改写选中锻造技能，而已定的提示词与指令文本使用提示词归属技能。锻造技能触发矩阵 14/14 通过，两条共享重叠请求在 `dsh-spec-agent-experience` 矩阵中有相反的预期结果。
+- 曾用于锁定锻造场景的模型运行证据已随[模型评测已移除](../simplification/2026-12-10-model-evaluation-is-removed.zh.md)删除；锻造技能当前的检查是规范门禁、配对报告与评审。
+- 整个技能的创建与改写选中锻造技能，而已定的提示词与指令文本使用提示词归属技能。description 的选择边界由评审对照来源判断。
 - 代价和开放风险：锻造技能无法发现过期翻译；手工源清理未验证；候选启发式会报告假阳性。[publisher 恢复决定](2026-11-30-forge-publish-survives-process-termination.zh.md) 部分取代本记录先前的 publish 改动机制，并拥有事务的恢复边界与确认状态。

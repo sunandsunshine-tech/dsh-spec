@@ -9,7 +9,7 @@ compatibility: "Requires Node.js 24.11+ on the 24 line or 26+ for the bundled sc
 
 Forge one Agent Skill from the request, a source, or an existing skill, and keep the decisions behind it as current facts.
 
-The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources, lifecycle and evaluation. Within an existing Agent Skill, changing only prompt or instruction text while that skill's role and structure stay settled uses the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill).
+The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Within an existing Agent Skill, changing only prompt or instruction text while that skill's role and structure stay settled uses the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill).
 
 ## Guiding principles
 
@@ -100,7 +100,7 @@ Every requirement carries a verification anchor at the most precise level availa
 
 Run the gate as a separate read-only check; `publish` does not run it. When review is needed, run `pair` so that an orphan draft fails and the project's translation consistency gate can check the translation.
 
-A natural-language requirement central to the forged skill carries a development eval scenario when realistic prompts can falsify it and no deterministic check decides it. Capability-dependent behavior covers both capability profiles. Model evals run when the owned behavior changes and remain outside the delivered skill. Description changes carry recorded positive and near-miss trigger evaluations; when role, activation, or exclusions change, co-evaluate the description, body boundary, and trigger set. Semantic quality is judged, not regex-matched.
+A description change re-checks the selection projection against the source: actual role, positive trigger moments, objects and exclusions, and the boundaries the body supplies. Semantic quality is judged, not regex-matched.
 
 **Complete**: every source constraint has one disposition row with its home; every requirement of the forged skill carries one anchor; for every capability-dependent requirement, the record states a conclusion for the capability-present and capability-absent profiles; absent-capability evidence is either a completed observable result whose validation verifies the required result and every stated boundary or an explicit handoff naming completed work, remaining work, the missing capability, and a resumable next step; the gate passed with the parameters used; every judged item has a conclusion; every unverified item carries its reason; the declared review drafts are translated and the project's translation consistency gate has been run when review was needed; a forged skill that declares a default applies it only when neither the request nor existing project instructions choose one, while treating instructions as read-only input and never asking for, creating, modifying, or copying them merely to select a default; the record states the evidence, the pages read and their dates, and the rulings as current facts; no round or review narrative remains.
 

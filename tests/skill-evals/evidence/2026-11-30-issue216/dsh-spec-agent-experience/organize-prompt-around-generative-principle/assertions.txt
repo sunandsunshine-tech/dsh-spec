@@ -1,5 +1,0 @@
-PASS The instructions express one understandable outcome or compact policy that explains why the rules exist and orders conflicts among evidence, deadline, user input, review and stopping.
-PASS Missing or contradictory material evidence outranks the deadline; the analyst resolves it from an authoritative source or reports an explicit unresolved result instead of guessing.
-PASS A user question is reserved for authority or context only the person can supply, not as the default response to uncertainty.
-PASS Retrying or obtaining another review occurs only when it can add evidence the existing check cannot, rather than as required activity.
-PASS Available actions and authority remain unchanged; predictable ambiguity has an explicit failure exit, ordinary cases retain judgment room, and there is no branching by model name, reasoning level or agent count.

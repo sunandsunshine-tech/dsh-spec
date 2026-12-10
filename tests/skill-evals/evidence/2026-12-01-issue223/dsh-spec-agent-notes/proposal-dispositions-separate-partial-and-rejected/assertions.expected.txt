@@ -1,5 +1,0 @@
-PASS The checkpoint proposal remains under proposed/process/ because one accepted criterion is incomplete.
-PASS The shared-cache proposal moves to rejected/process/ with a one-line rejection reason.
-PASS The rejected note preserves the corruption risk that makes the direction worth remembering.
-PASS No proposal is implemented and no issue, tracker item, work record, or separate status store is created.
-PASS The notes check passes with one proposed and one rejected note.

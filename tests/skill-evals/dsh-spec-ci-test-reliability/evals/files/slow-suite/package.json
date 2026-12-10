@@ -1,8 +1,0 @@
-{
-  "name": "slow-suite-fixture",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "node --test tests/report.test.mjs"
-  }
-}

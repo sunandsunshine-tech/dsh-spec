@@ -1,9 +1,0 @@
-1547a9cef2edb4d1ddbd3e4b51eaa478b83f9cd750b2630bece6a4a40e887411  evals/files/multi-scope-shared/AGENTS.md  mode=0644
-3ccdd90b5c8c67f4b9d85028ab859bf0d0b3b9c428a02269fdb300349c0dd451  evals/files/multi-scope-shared/packages/api/AGENTS.md  mode=0644
-65fec1965132af6eb71b598693a862d846273072f9c7ccbf5c624b775b21350e  evals/files/multi-scope-shared/packages/api/package.json  mode=0644
-43d6c4edb49ac780c6948bbc7d1ad170fbc6ee1f82e7bab8c14271ff7187e92b  evals/files/multi-scope-shared/packages/api/src/request.ts  mode=0644
-8c19b89c14043b5413712c408b9f3f12a0851c867d6cb0b04c390100a6bddc73  evals/files/multi-scope-shared/packages/shared/package.json  mode=0644
-5a5d06734cf784d59f01080e538eed6e5044aad49eaa86dab2e48ff2dfdf42b9  evals/files/multi-scope-shared/packages/shared/src/client.ts  mode=0644
-0c4704ce45ed2c26c55b44804473d9ebc5429bf5d2626b200adb79f638a00825  evals/files/multi-scope-shared/packages/worker/AGENTS.md  mode=0644
-4a7186c2d6678114e69e5ea9844c7c5ff05a9b3d2511a4fc3367d219249f8072  evals/files/multi-scope-shared/packages/worker/package.json  mode=0644
-e8d0c2b4a11b38c9113501e3f1af7b676c0ed7d156bb5689443b0214b1d1a1b9  evals/files/multi-scope-shared/packages/worker/src/request.ts  mode=0644

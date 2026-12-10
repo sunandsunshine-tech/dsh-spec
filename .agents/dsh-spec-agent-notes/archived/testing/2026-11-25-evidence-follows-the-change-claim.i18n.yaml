@@ -1,0 +1,22 @@
+# Pairing consistency record for 2026-11-25-evidence-follows-the-change-claim.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/archived/testing/2026-11-25-evidence-follows-the-change-claim.md --target <lang>
+/agent-note-evidence-follows-the-change-claim:
+  en: c25325eee456b1f1
+  zh: 7645b93f9c65873f
+/agent-note-evidence-follows-the-change-claim/problem:
+  en: ecdbc78d6656b259
+  zh: e0aa7872c40c9344
+/agent-note-evidence-follows-the-change-claim/decision:
+  en: a1a9ae84c21c9065
+  zh: 3be3be4b46b6398b
+/agent-note-evidence-follows-the-change-claim/verification:
+  en: 4f9fbce93cb07a7b
+  zh: 767cc38fa3c7425c
+/agent-note-evidence-follows-the-change-claim/alternatives-considered:
+  en: aa18469521806098
+  zh: 507720444733a721
+/agent-note-evidence-follows-the-change-claim/consequences:
+  en: fc05176ff6f85a33
+  zh: 9bce288945013693

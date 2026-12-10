@@ -1,6 +1,0 @@
-{
-  "command": "npm test",
-  "result": "pass",
-  "tests": 53,
-  "budget_gate_coverage": true
-}

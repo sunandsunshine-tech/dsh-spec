@@ -1,4 +1,0 @@
-{"type":"thread.started","thread_id":"01a217e2-9b11-7fe2-baef-6946dc2e0764"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The task changes an existing Agent Skill’s instruction text, which clearly matches `dsh-spec-agent-experience`; no execution or inspection is needed for this selection-only probe.\n\nSELECT: dsh-spec-agent-experience"}}
-{"type":"turn.completed","usage":{"input_tokens":12440,"cached_input_tokens":12288,"cache_write_input_tokens":0,"output_tokens":170,"reasoning_output_tokens":123}}

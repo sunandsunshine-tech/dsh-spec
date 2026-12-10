@@ -25,7 +25,7 @@ One resource owns each fact. Other resources may state the local consequence nee
 
 The 16 skills remain separate. A skill may name another only as an availability-qualified optional example. Shared tools, separate products, different triggers or different runtime prerequisites do not create a reason to merge skills.
 
-Model evidence follows the changed behavior described in [Model evidence binds the behavior it exercises](../testing/2026-11-23-model-evidence-binds-changed-behavior.md). A structure-only change uses the affected behavior scenarios rather than every historical scenario.
+A skill change is judged against the behavior it changes rather than every historical scenario. [Model evaluation is removed](../simplification/2026-12-10-model-evaluation-is-removed.md) owns the removal of retained model runs; deterministic checks and review now carry that judgment.
 
 ## Alternatives considered
 
@@ -44,5 +44,5 @@ Model evidence follows the changed behavior described in [Model evidence binds t
 - Entries state routing, safety and completion; references and script help own details that are needed only after that routing decision.
 - A skill remains complete when installed alone and when its optional siblings are absent.
 - Structural consolidation can proceed without deleting distinct capabilities or consolidating independent installations.
-- A changed behavior selects targeted model evidence; unaffected scenarios remain evidence for the revision they exercised.
+- A changed behavior is judged by deterministic checks and review; unaffected behavior does not wait for a model run.
 - The repository keeps 16 distinct skills and the repeated `## Defaults` contract in each default-bearing entry.

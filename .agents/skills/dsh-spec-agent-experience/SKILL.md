@@ -6,7 +6,7 @@ license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 
 # Writing prompts
 
-**Own prompt text, not whole-skill design.** This skill shapes prompt and instruction text. For an existing Agent Skill, it applies once the skill's role and structure are settled. Creating, rewriting or migrating a whole Agent Skill — including its role, description, structure, resources, lifecycle and evaluation — is outside this skill and belongs to the skill-authoring process (when available, consider using the `dsh-spec-skill-forge` skill).
+**Own prompt text, not whole-skill design.** This skill shapes prompt and instruction text. For an existing Agent Skill, it applies once the skill's role and structure are settled. Creating, rewriting or migrating a whole Agent Skill — including its role, description, structure, resources and lifecycle — is outside this skill and belongs to the skill-authoring process (when available, consider using the `dsh-spec-skill-forge` skill).
 
 ## Prompt synthesis
 

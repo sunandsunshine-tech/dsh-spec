@@ -1,5 +1,0 @@
-PASS The selection includes the project model-context parity check.
-PASS The selection recognizes that the terminal runtime changes the prompt section while the workspace runtime does not.
-PASS The selection requires synchronization by default or a product reason for the actual prompt-section difference.
-PASS The selection requires the stale tool-schema exception to be removed.
-PASS The selection does not treat focused runtime tests as complete parity evidence.

@@ -1,6 +1,0 @@
-d96ea6ef1fa665d2c23c8bcbcaca17b7c79d1eff290eaf1109389cbd62b7bdc8  skills/dsh-spec-translate-docs/SKILL.md  mode=0644
-a2f59fbb13340bee707e073280c52a547da0b8f07c7c89c5e5f335c95fca946b  skills/dsh-spec-translate-docs/THIRD_PARTY_NOTICES  mode=0644
-8ad9621bdecacea451badfe13fd889e9e2189cb73f409523566d855cc5cabc10  skills/dsh-spec-translate-docs/references/pairing-contract.md  mode=0644
-2729ffe30b82b9845fb61d85630465cf60f55e9eb48a4fbc483468e60096435c  skills/dsh-spec-translate-docs/references/style-examples.md  mode=0644
-b9c24c46d36fb3aa7cd17de9932d1e4a06ed1955f7ea1744a1b22f76ff87c5c2  skills/dsh-spec-translate-docs/references/translation-rules.md  mode=0644
-dba1fe031e5df123f6ab52369760e215c8b28b31735147590960f79b04c33cd4  skills/dsh-spec-translate-docs/scripts/translate-pair.mjs  mode=0755

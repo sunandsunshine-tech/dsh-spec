@@ -1,4 +1,0 @@
-PASS The review identifies workspace-only browser approval as the durable product behavior behind the one-sided tool change.
-PASS The review accepts the exact recorded exception because it gives a product reason rather than implementation, rollout, or temporary ownership.
-PASS The review verifies that the current project parity check passes with that exception.
-PASS The review reports no blocker requiring immediate peer synchronization.
