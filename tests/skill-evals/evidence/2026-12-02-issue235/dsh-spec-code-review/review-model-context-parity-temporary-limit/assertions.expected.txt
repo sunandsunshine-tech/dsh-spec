@@ -1,4 +1,0 @@
-PASS The review identifies that only the workspace runtime adds the browser tool to a declared peer surface.
-PASS The review classifies the later-migration and rollout reason as a temporary limitation rather than a durable product constraint.
-PASS The review treats the one-sided model-context change as an unresolved parity gap.
-PASS The review does not accept the exception merely because the project parity checker passes.

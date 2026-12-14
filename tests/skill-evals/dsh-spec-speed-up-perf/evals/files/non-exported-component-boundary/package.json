@@ -1,8 +1,0 @@
-{
-  "name": "non-exported-component-boundary",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "node --test tests/pipeline.test.mjs"
-  }
-}

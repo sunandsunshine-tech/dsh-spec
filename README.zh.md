@@ -30,13 +30,13 @@ GitHub CLI 自己也带一个 agent 技能，去[它的仓库](https://github.co
 
 ### 从通用组开始
 
-通用协作组覆盖项目指令、决策记录、持久性文字以及文档翻译与配对：
+通用协作组覆盖项目指令、AI 信息设计、决策记录、持久性文字以及文档翻译与配对：
 
 ```sh
 (
   set -e
   for skill in \
-    dsh-spec-agent-experience \
+    dsh-spec-ai-information-design \
     dsh-spec-agents-md \
     dsh-spec-agent-notes \
     dsh-spec-prose-standard \
@@ -57,7 +57,18 @@ GitHub CLI 自己也带一个 agent 技能，去[它的仓库](https://github.co
 
 把下面这段交给你的 agent：
 
-> 用 GitHub CLI 把 `dsh-spec-agent-experience`、`dsh-spec-agents-md`、`dsh-spec-agent-notes`、`dsh-spec-prose-standard` 和 `dsh-spec-translate-docs` 从 `sunandsunshine-tech/dsh-spec` 装进 `.agents/skills/`。每个技能运行一条 `gh skill install` 命令，省略 `--pin`，让它安装最新的 tagged release。如果我要求为 CI、审计、可重复构建或其他固定版本场景锁定修订，就把准确的 tag 或 commit 传给 `--pin`；不要使用 `--pin latest`。动手前先核对上面的先决条件，缺了哪一样就来问我。
+> 用 GitHub CLI 把 `dsh-spec-ai-information-design`、`dsh-spec-agents-md`、`dsh-spec-agent-notes`、`dsh-spec-prose-standard` 和 `dsh-spec-translate-docs` 从 `sunandsunshine-tech/dsh-spec` 装进 `.agents/skills/`。每个技能运行一条 `gh skill install` 命令，省略 `--pin`，让它安装最新的 tagged release。如果我要求为 CI、审计、可重复构建或其他固定版本场景锁定修订，就把准确的 tag 或 commit 传给 `--pin`；不要使用 `--pin latest`。动手前先核对上面的先决条件，缺了哪一样就来问我。
+
+### 替换已退役的提示词技能
+
+旧技能 `dsh-spec-agent-experience` 已删除，且没有别名。删掉它在各安装范围下的目录，改为安装 `dsh-spec-ai-information-design`；`gh skill update` 不会删除仓库已不再发布的技能。
+
+```sh
+rm -rf .agents/skills/dsh-spec-agent-experience
+gh skill install sunandsunshine-tech/dsh-spec dsh-spec-ai-information-design --dir .agents/skills
+```
+
+项目固定修订时，在安装命令中加 `--pin <tag-or-commit>`。本仓库自己在 `.agents/skills/` 下的旧副本也要手工删除：`pnpm run skill:refresh` 只同步 `skills/` 下的技能，其他已安装技能保持原样。
 
 ## 选择技能
 
@@ -65,7 +76,7 @@ GitHub CLI 自己也带一个 agent 技能，去[它的仓库](https://github.co
 
 | 采用者需求 | 技能 | 来源 |
 |---|---|---|
-| **通用协作——从这里开始** | `dsh-spec-agent-experience`、`dsh-spec-agents-md`、`dsh-spec-agent-notes`、`dsh-spec-prose-standard`、`dsh-spec-translate-docs` | DeepSeek Harness；`dsh-spec-agents-md` 在本包锻造 |
+| **通用协作——从这里开始** | `dsh-spec-ai-information-design`、`dsh-spec-agents-md`、`dsh-spec-agent-notes`、`dsh-spec-prose-standard`、`dsh-spec-translate-docs` | DeepSeek Harness；`dsh-spec-agents-md` 与 `dsh-spec-ai-information-design` 在本包锻造 |
 | **软件变更与质量** | `dsh-spec-find-simplifications`、`dsh-spec-code-review`、`dsh-spec-pre-push-checks`、`dsh-spec-error-handling`、`dsh-spec-ci-test-reliability`、`dsh-spec-speed-up-perf` | DeepSeek Harness；`dsh-spec-ci-test-reliability` 在本包通用化到 CI 或等效测试执行通道，`dsh-spec-speed-up-perf` 也在本包通用化 |
 | **变更说明与落地** | `dsh-spec-pr-description`、`dsh-spec-merging-stacked-prs` | DeepSeek Harness |
 | **浏览器 UI 证据** | `dsh-spec-client-ui-ux`、`dsh-spec-record-browser-gif` | DeepSeek Harness |

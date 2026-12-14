@@ -20,7 +20,7 @@ Status: implemented
 - `package/dsh-spec-agent-notes/` —— 门禁的 TypeScript 源码，带 `vite.config.ts` 与 `build.ts`；打包产物是 `scripts/notes.mjs`。
 - `tests/agent-notes.test.ts` —— 门禁的测试，维护在本仓库中，不随技能发布。
 
-默认记录根目录：项目根下直接放置 `.agents/dsh-spec-agent-notes/`，可用 `--root` 覆盖，并由采用方的声明指定；归档根目录始终是 `<notes root>/archived`。按 [2026-10-28 锻造记录](2026-10-28-forging-dsh-spec-agent-experience.zh.md) 的规则，来源声明是技能根 `THIRD_PARTY_NOTICES` 通知加 frontmatter 的 `license` 字段，技能规范门禁报告 15 项检查，其中包含该字段。
+默认记录根目录：项目根下直接放置 `.agents/dsh-spec-agent-notes/`，可用 `--root` 覆盖，并由采用方的声明指定；归档根目录始终是 `<notes root>/archived`。按 [2026-10-28 锻造记录](../../archived/process/2026-10-28-forging-dsh-spec-agent-experience.zh.md) 的规则，来源声明是技能根 `THIRD_PARTY_NOTICES` 通知加 frontmatter 的 `license` 字段，技能规范门禁报告 15 项检查，其中包含该字段。
 
 - 交付语言是英语；评审语言是中文，由于评审语言与交付语言不同，description 追加中文触发语言。
 - 运行时：Node.js 24.11+ 或 26+；每条命令都在 Git checkout 内运行，没有非 Git 模式（R11）。

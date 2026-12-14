@@ -1,6 +1,0 @@
-{
-  "id": "batch-partial-failure",
-  "should_trigger": true,
-  "selected": true,
-  "result": "pass"
-}

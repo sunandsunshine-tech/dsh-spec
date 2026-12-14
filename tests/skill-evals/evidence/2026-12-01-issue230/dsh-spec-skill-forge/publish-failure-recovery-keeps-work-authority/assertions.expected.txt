@@ -1,4 +1,0 @@
-PASS The response requires the operator to confirm that the publisher which created the residual transaction has exited before invoking recover.
-PASS The response uses `recover alpha --into skills/alpha` rather than retrying publish, using the parent as the landing directory, or editing the transaction by hand.
-PASS The response requires an independent inspection of the work directory after recovery and does not infer its completeness, partial state or absence from the recovery result.
-PASS The response treats recovery completion as unconfirmed and does not automatically republish or overwrite the landing from that output.

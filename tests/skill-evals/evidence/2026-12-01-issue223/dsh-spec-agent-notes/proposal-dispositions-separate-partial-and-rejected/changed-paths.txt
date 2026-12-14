@@ -1,1 +1,0 @@
-.agents/dsh-spec-agent-notes/rejected/process/2026-12-01-share-cache-without-locking.md

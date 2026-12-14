@@ -1,2 +1,0 @@
-input_tokens: 98497
-output_tokens: 6899

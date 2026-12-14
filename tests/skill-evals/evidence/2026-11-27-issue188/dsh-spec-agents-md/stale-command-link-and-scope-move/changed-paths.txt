@@ -1,2 +1,0 @@
-AGENTS.md
-services/api/AGENTS.md

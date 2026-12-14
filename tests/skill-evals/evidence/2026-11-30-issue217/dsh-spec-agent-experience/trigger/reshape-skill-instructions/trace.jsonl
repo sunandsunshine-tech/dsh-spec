@@ -1,5 +1,0 @@
-{"type":"query","id":"reshape-skill-instructions","query_sha256":"977b268d23b0fbeacef110ed0f7469f34d98bc7e41e6c0d24fce63cfadaf68fb"}
-{"type":"thread.started","thread_id":"01a22b8f-de0e-79c1-8fc4-fa393a6b5602"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The request modifies instruction text inside an existing Agent Skill and focuses on making deferred references discoverable, which matches the dsh-spec-agent-experience skill rather than whole-skill creation or migration.\n\nSELECT: dsh-spec-agent-experience"}}
-{"type":"turn.completed","usage":{"input_tokens":9708,"cached_input_tokens":9472,"cache_write_input_tokens":0,"output_tokens":249,"reasoning_output_tokens":200}}

@@ -1,9 +1,0 @@
-{
-  "auth": "host-proxy",
-  "browser": false,
-  "media": false,
-  "sandbox": "workspace-write",
-  "subagents": false,
-  "model_config_sha256": "cb3b163cd69e6531c8b733712ff2151baa54a7dd9371a2bef6442194b9cdce4a",
-  "model_runtime_sha256": "63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8"
-}

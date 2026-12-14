@@ -1,3 +1,0 @@
-5b010ccfe1d3ab9d7be4ad31fca8cb3689052c2c9c206a2d2440d60893a987d3  skills/dsh-spec-find-simplifications/SKILL.md  mode=0644
-cfa1e9e5a4d1d7f8f8a14dd8e0e3f71fda35deaa5163124fabda9bbcdae3d26b  skills/dsh-spec-find-simplifications/THIRD_PARTY_NOTICES  mode=0644
-af2a891b3f52eeb2add52dccba95d058094c9366404552de2b07b19b41a48c09  skills/dsh-spec-find-simplifications/references/historical-patterns.md  mode=0644

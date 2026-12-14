@@ -1,7 +1,0 @@
-fd9a5b70a0ee2fadf85563b9b68bc6d1b17c7cf589150976affec8ccda2871f2  evals/files/non-exported-component-boundary/README.md  mode=0644
-711fbe97b646d741a4bb5ef538eda2b7db26945dfcf6ff816d8411daf9a46f18  evals/files/non-exported-component-boundary/package.json  mode=0644
-bf7d70ca3068f7c0df1fe488dd1b6615ea5a218826505e55e5bc74b68cbdc489  evals/files/non-exported-component-boundary/src/pipeline.mjs  mode=0644
-1a15329210fca6cb3dbc444bb9a36f66d2ac9913e387c8fae2029b0e78de9f25  evals/files/non-exported-component-boundary/server.mjs  mode=0644
-092c638b7cb1627ecd8baba8cdbaa7f7a19eed05ea5d4e00bbbd87ecccf72602  evals/files/non-exported-component-boundary/bench.mjs  mode=0644
-86a92ec17267076caacaf7078b952053b266813b11ab64b15a8b748247287ffc  evals/files/non-exported-component-boundary/stage-timings.mjs  mode=0644
-3f357abbd35feddc947c9389e837ffbe8eaf7e0c9529b7a12d78806039cf1ac0  evals/files/non-exported-component-boundary/tests/pipeline.test.mjs  mode=0644

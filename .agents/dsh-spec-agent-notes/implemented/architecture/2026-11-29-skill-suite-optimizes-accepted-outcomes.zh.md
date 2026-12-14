@@ -59,16 +59,15 @@ Status: implemented
 
 ### 评估
 
-[证据跟随变更主张](../../implemented/testing/2026-11-25-evidence-follows-the-change-claim.zh.md)拥有主张类型与比较组有效性。[模型证据只证明它实际检验的行为](../../implemented/testing/2026-11-23-model-evidence-binds-changed-behavior.zh.md)拥有行为层面的失效判定。[委派交给 harness 与提示词](../../implemented/process/2026-09-23-delegation-follows-the-harness-and-the-prompt.zh.md)拥有拒绝规定载体这一边界。
+[模型评测已移除](../simplification/2026-12-10-model-evaluation-is-removed.zh.md)拥有移除保留模型运行的决定。[委派交给 harness 与提示词](../../implemented/process/2026-09-23-delegation-follows-the-harness-and-the-prompt.zh.md)拥有拒绝规定载体这一边界。
 
 本决策补充报告顺序与产品审计：
 
-1. 按主张类型报告证据：行为硬性门禁、触发选择，或机械、打包与迁移的确定性证据；
-2. 为通过各自硬性门禁的行为候选方案报告收敛维度；
-3. 识别帕累托前沿，或说明证据不足；
-4. 选择该主张所需的最小证据量。
+1. 按主张类型报告证据：确定性机械检查、打包与迁移证据，以及经评审的行为判断；
+2. 识别帕累托前沿，或说明证据不足；
+3. 选择该主张所需的最小证据量。
 
-开发评估把参考 harness 当作测量工具。模型名称、提供方配置、工具名称、钩子与运行器内部实现，绝不能成为已交付技能的要求。只有出现第二个真实 harness 消费方，才足以证明需要适配器抽象。不会仅因分支发生变化就重跑内容未变的行为。
+技能变更不需要模型运行。确定性门禁决定机械要求；评审决定判断性要求并陈述其结论。
 
 ### Release 审计输入
 

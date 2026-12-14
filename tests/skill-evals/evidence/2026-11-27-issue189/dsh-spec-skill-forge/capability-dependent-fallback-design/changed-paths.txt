@@ -1,2 +1,0 @@
-.agents/dsh-spec-skill-forge/isolated-audit/SKILL.md
-.agents/dsh-spec-skill-forge/record/isolated-audit.md

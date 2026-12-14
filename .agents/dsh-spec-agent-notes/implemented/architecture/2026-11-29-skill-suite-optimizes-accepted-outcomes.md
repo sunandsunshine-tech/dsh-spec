@@ -59,16 +59,15 @@ A candidate is preferable when it is no worse on any compared dimension and bett
 
 ### Evaluation
 
-[Evidence follows the change claim](../../implemented/testing/2026-11-25-evidence-follows-the-change-claim.md) owns claim types and comparison-arm validity. [Model evidence binds the behavior it exercises](../../implemented/testing/2026-11-23-model-evidence-binds-changed-behavior.md) owns behavior-level invalidation. [Delegation follows the harness and the prompt](../../implemented/process/2026-09-23-delegation-follows-the-harness-and-the-prompt.md) owns the refusal to prescribe a carrier.
+[Model evaluation is removed](../simplification/2026-12-10-model-evaluation-is-removed.md) owns the removal of retained model runs. [Delegation follows the harness and the prompt](../../implemented/process/2026-09-23-delegation-follows-the-harness-and-the-prompt.md) owns the refusal to prescribe a carrier.
 
 This decision adds the reporting order and product audit:
 
-1. report evidence by claim type: behavior hard gates, trigger selection or deterministic mechanical, packaging and migration evidence;
-2. report convergence dimensions for behavior candidates that pass their hard gates;
-3. identify the Pareto frontier or state that evidence is insufficient;
-4. select the smallest evidence needed for the claim.
+1. report evidence by claim type: deterministic mechanical checks, packaging and migration evidence, and reviewed behavior judgments;
+2. identify the Pareto frontier or state that evidence is insufficient;
+3. select the smallest evidence needed for the claim.
 
-Development evaluation uses a reference harness as an instrument. Model names, provider configuration, tool names, hooks and runner internals never become delivered-skill requirements. Only a second real harness consumer justifies an adapter abstraction. Content-unchanged behavior is not rerun merely because a branch moved.
+A skill change does not require a model run. Deterministic gates decide mechanical requirements; review decides judged requirements and states its conclusion.
 
 ### Release audit inputs
 

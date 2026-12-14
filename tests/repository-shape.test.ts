@@ -60,7 +60,7 @@ const RELATED_DOCS = [
   '.agents/dsh-spec-agent-notes/implemented/process/2026-11-20-skill-selection-has-one-detailed-home.md',
   '.agents/dsh-spec-agent-notes/implemented/process/2026-11-20-skill-selection-has-one-detailed-home.zh.md',
 ]
-const REQUIRED_UNIVERSAL_SKILLS = ['dsh-spec-agent-experience', 'dsh-spec-translate-docs']
+const REQUIRED_UNIVERSAL_SKILLS = ['dsh-spec-ai-information-design', 'dsh-spec-translate-docs']
 
 function appendLinks(children: Token[] | null | undefined, links: string[]): void {
   for (const child of children ?? []) {
@@ -257,14 +257,6 @@ test('every package script is one command', () => {
   }
 })
 
-test('the functional suite does not discover development eval fixtures', () => {
-  const evalRoot = join(REPO_ROOT, 'tests', 'skill-evals')
-  const testFiles = readdirSync(evalRoot, { recursive: true })
-    .filter((path): path is string => typeof path === 'string' && path.endsWith('.test.ts'))
-    .sort()
-  assert.deepEqual(testFiles, [], 'development eval inputs match the functional suite glob')
-})
-
 test('every landed skill has an identical installed copy', () => {
   const skills = readdirSync(join(REPO_ROOT, 'skills'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
@@ -283,17 +275,6 @@ test('every landed skill has an identical installed copy', () => {
       assert.equal(right.get(path), hash, `${name}/${path}`)
     }
   }
-})
-
-test('agent-experience provenance names the revision and source path it actually adapted', () => {
-  const notice = repoFile('skills/dsh-spec-agent-experience/THIRD_PARTY_NOTICES')
-  assert.match(
-    notice,
-    /^- Historical adapted revision: `dsh-v[^`]+` \(`[0-9a-f]{40}`\)\.$/m,
-    'agent-experience does not declare its historical adapted revision',
-  )
-  const sourcePath = 'packages/preset/agent-preset/skills/agent-experience/SKILL.md'
-  assert.ok(notice.includes(`\`${sourcePath}\``), 'agent-experience does not name its adapted source path')
 })
 
 test('adopter documentation has one complete, bilingual skill-selection map', () => {
@@ -490,7 +471,6 @@ test('speed-up-perf has one current owner and no legacy alias', () => {
   const current = 'dsh-spec-speed-up-perf'
   assert.equal(existsSync(join(REPO_ROOT, 'skills', former)), false)
   assert.equal(existsSync(join(REPO_ROOT, '.agents', 'skills', former)), false)
-  assert.equal(existsSync(join(REPO_ROOT, 'tests', 'skill-evals', former)), false)
   assert.equal(
     existsSync(
       join(
@@ -521,4 +501,13 @@ test('speed-up-perf has one current owner and no legacy alias', () => {
       '.agents/dsh-spec-agent-notes/implemented/feature/2026-11-25-reforge-performance-as-dsh-speed-up-perf.md',
     ).includes(`| Name | \`${current}\` |`),
   )
+})
+
+test('replacing agent-experience leaves no copy of it under the shipped or installed skills', () => {
+  const retired = 'dsh-spec-agent-experience'
+  const current = 'dsh-spec-ai-information-design'
+  for (const root of ['skills', '.agents/skills']) {
+    assert.equal(existsSync(join(REPO_ROOT, root, retired)), false, `${root}/${retired} is still present`)
+    assert.equal(existsSync(join(REPO_ROOT, root, current, 'SKILL.md')), true, `${root}/${current}/SKILL.md is missing`)
+  }
 })

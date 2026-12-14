@@ -15,12 +15,6 @@ The requirement must remain complete without the name; the name is not a link, p
 
 Default selection follows the loaded forge skill; this repository adds no override.
 
-## Capability-dependent requirements
-
-Capability profiles and model-evidence obligations follow the loaded forge skill. This repository owns only where development evaluation assets live:
-
-Evaluation scenarios are development assets. When `skills/` is the distribution tree or is mirrored into an installed skill tree, keep eval manifests and fixture inputs outside it. For an eval run, stage them at the official `evals/` path inside a temporary skill copy. A delivered skill carries only resources its users need at runtime.
-
 ## Model-facing description budget
 
 Descriptions stay within 500 characters, enforced by the corpus gate (`--description-max 500`). DSH's model-facing catalog truncates beyond 500 UTF-16 code units; BMP-only text keeps the character count equal to that unit budget, so descriptions use BMP characters only.

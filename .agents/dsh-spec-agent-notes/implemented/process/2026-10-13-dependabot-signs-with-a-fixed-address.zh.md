@@ -22,9 +22,9 @@ trailer 检查与机器人检查位于同一道提交准入门禁中：人类提
 
 只有当作者地址匹配 `^\d+\+dependabot\[bot\]@users\.noreply\.github\.com$`，且签署恰好是 `dependabot[bot] <support@github.com>` 时，才接受 Dependabot 的固定 trailer。其余每条签署仍保留精确的作者或 committer 比较，因此指向第三方的签署仍会失败。
 
-仅凭显示名无法取得这项豁免。显示名若指向列入白名单的机器人，确实会触发核验：GitHub 必须把该提交的 committer 解析为该机器人，而不是解析为人工账号。因此，使用人类地址的人即使写入 `git -c user.name="dependabot[bot]"`，也会失败。
+仅凭显示名无法取得这项豁免。显示名若指向列入白名单的机器人，确实会触发核验：GitHub 必须把该提交的作者或 committer 解析为该机器人，而不是解析为人工账号。因此，使用人类地址的人即使写入 `git -c user.name="dependabot[bot]"`，也会失败。
 
-对于每条写明列入白名单机器人的提交，门禁要求三项 GitHub 侧事实：`committer.type === 'Bot'`、预期的机器人登录名，以及 `commit.verification.verified`。GitHub 的[提交 API](https://docs.github.com/en/rest/commits/commits#get-a-commit)会分别给出作者与 committer 的账号归属，而[签名核验](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)会把已验证签名绑定到 committer 邮箱。因此，仅凭作者归属加一个 `verified` 布尔值，并不能证明该机器人签署了提交。
+对于每条写明列入白名单机器人的提交，门禁要求一份经 GitHub 核验的签名，以及该机器人的一项 GitHub 账号归属：作为 committer，或者，对于 GitHub 通过它自己的 web-flow 账号创建的提交，作为作者。[这第二种归属](2026-12-14-dependabot-commits-through-github-web-flow.zh.md)扩展了本记录。GitHub 的[提交 API](https://docs.github.com/en/rest/commits/commits#get-a-commit)会分别给出作者与 committer 的账号归属，而[签名核验](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)会把已验证签名绑定到 committer 邮箱；单凭任何一种归属，都不是本门禁接受的声称。
 
 这保住了什么：贡献者的检出仅凭 `git log` 就能判定只含人类提交的区间，并且不会要求任何提交提供签名——DCO 本不需要签名，要求签名会把本仓库的偏好强加给每位贡献者。代价是什么：门禁不再在所有情况下都只是一次纯 `git log` 读取。区间中若有机器人提交，就需要已认证的 `gh`；贡献者在本地创作了这样一条提交，却在离线环境运行门禁，得到的是拦下而非通过，这正是诚实的答案，因为只有 GitHub 能把该提交与伪造区分开。
 

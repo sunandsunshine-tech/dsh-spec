@@ -1,0 +1,34 @@
+# Pairing consistency record for 2026-10-28-forging-dsh-spec-agent-experience.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/archived/process/2026-10-28-forging-dsh-spec-agent-experience.md --target <lang>
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing:
+  en: 0f03f49f117379f1
+  zh: d5956fcd72c74270
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/problem:
+  en: 831484d1a21e6fd3
+  zh: 392dda9a6316fbd1
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/decision:
+  en: 6c3df443de259c29
+  zh: 3316f781fdae37ae
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/decision/intent:
+  en: fb9f49b58a6ff920
+  zh: a8838c7cdfe666ce
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/decision/source-constraints:
+  en: 1bc525282f0bcf19
+  zh: fbe038afe1afb6b7
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/decision/design:
+  en: 5c32c967c1633f6b
+  zh: 20f30316ead6075b
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/decision/source-constraints-and-dispositions:
+  en: 78665d31fafd6a92
+  zh: 9120858654562462
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/decision/rulings:
+  en: e7000d4c05f06cc0
+  zh: 44dd1672da9de03b
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/alternatives-considered:
+  en: de39c6664826168c
+  zh: a0e11273a4fe7d86
+/agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/consequences:
+  en: 92ae21382cc2881a
+  zh: 7b66280dc001554d

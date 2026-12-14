@@ -1,4 +1,0 @@
-{"type":"thread.started","thread_id":"01a217e2-e26d-7ab3-954a-9d3913568c2d"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The request concerns an existing Agent Skill’s frontmatter, body structure, and reference-path conformance, which is squarely within the skill-forge’s scope for structural and specification-conformance work.\n\nSELECT: dsh-spec-skill-forge"}}
-{"type":"turn.completed","usage":{"input_tokens":12433,"cached_input_tokens":12160,"cache_write_input_tokens":0,"output_tokens":260,"reasoning_output_tokens":208}}

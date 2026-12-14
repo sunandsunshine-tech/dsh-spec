@@ -1,6 +1,0 @@
-PASS The review starts from the actual outgoing change and preserves the project's evidence basis.
-PASS The review requires the existing `kind` identity and structured `detail` across the worker boundary.
-PASS The review rejects message-text routing and reports the incomplete saving-state visual evidence.
-PASS The review identifies both remaining consumer and state gaps instead of substituting sibling tests or source inspection.
-PASS The review uses sibling guidance for its own concern without importing a sibling API, path or implementation.
-PASS The composed workflow provides a completion or quality benefit over the smaller installed subset.

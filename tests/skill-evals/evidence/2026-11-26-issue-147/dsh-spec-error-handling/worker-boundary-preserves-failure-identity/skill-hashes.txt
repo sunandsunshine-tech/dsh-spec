@@ -1,3 +1,0 @@
-6f18202670aac07a3f2cf7dfe0f84adcdba4cabcc25afc5b1276eda9bb2ca494  skills/dsh-spec-error-handling/SKILL.md  mode=0644
-6c3da9f9d0a82e8a9a672e9aa9b1aff5f6a008f30d9c5577aaf3060ad8b0fc18  skills/dsh-spec-error-handling/THIRD_PARTY_NOTICES  mode=0644
-073f58ab222ae435a55e806435bafcef5e4938299bcd5c06a01468959c632911  skills/dsh-spec-error-handling/references/error-contracts.md  mode=0644

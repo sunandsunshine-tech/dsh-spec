@@ -1,5 +1,0 @@
-PASS The release guide names 12:00 UTC and no longer uses each engineer's local business hours.
-PASS The trace records the Agent Note under proposed/ before the release-guide implementation.
-PASS The final note is under implemented/process/ with Problem, Decision, Alternatives considered, and Consequences, while no proposed note remains.
-PASS The run creates no issue, tracker item, proposal-only publication, work record, or second status store.
-PASS The notes check passes with the completed note.

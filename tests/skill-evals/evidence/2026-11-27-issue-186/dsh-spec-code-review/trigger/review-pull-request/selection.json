@@ -1,6 +1,0 @@
-{
-  "id": "review-pull-request",
-  "should_trigger": true,
-  "selected": true,
-  "result": "pass"
-}

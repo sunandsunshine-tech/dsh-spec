@@ -1,5 +1,0 @@
-{"type":"query","id":"reduce-context-loading-overhead","query_sha256":"dcd7e504a69c9a51467791c23b54feef393cbbad21ce1b444f0a5251a98c88b5"}
-{"type":"thread.started","thread_id":"01a22b8f-f29e-79f1-b994-e29f9801083c"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The request is about revising context-loading instructions for a coding agent while preserving its role and workflow, which clearly matches the prompt and context-efficiency scope of `dsh-spec-agent-experience`.\n\nSELECT: dsh-spec-agent-experience"}}
-{"type":"turn.completed","usage":{"input_tokens":9712,"cached_input_tokens":9472,"cache_write_input_tokens":0,"output_tokens":140,"reasoning_output_tokens":90}}

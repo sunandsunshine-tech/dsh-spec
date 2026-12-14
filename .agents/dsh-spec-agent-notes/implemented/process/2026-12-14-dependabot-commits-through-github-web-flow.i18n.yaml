@@ -1,0 +1,22 @@
+# Pairing consistency record for 2026-12-14-dependabot-commits-through-github-web-flow.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-12-14-dependabot-commits-through-github-web-flow.md --target <lang>
+/agent-note-dependabot-commits-through-github-s-web-flow-account:
+  en: 7bc3fe5cb464eddd
+  zh: d9ee15895e7112f4
+/agent-note-dependabot-commits-through-github-s-web-flow-account/problem:
+  en: eac8d414e27d3562
+  zh: e83f965af08db2df
+/agent-note-dependabot-commits-through-github-s-web-flow-account/decision:
+  en: ad6ef56aedb87db2
+  zh: d4a0871786d8093c
+/agent-note-dependabot-commits-through-github-s-web-flow-account/alternatives-considered:
+  en: 135ba260089a377f
+  zh: b73d7458d61e64b3
+/agent-note-dependabot-commits-through-github-s-web-flow-account/consequences:
+  en: 394d47a553669983
+  zh: 4cfe2f674fbb9aea
+/agent-note-dependabot-commits-through-github-s-web-flow-account/consequences/testing:
+  en: 9e76efbf2a013191
+  zh: c39756e9104c41a7

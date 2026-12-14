@@ -1,3 +1,0 @@
-Three directions: “Quiet Signal”—ivory, graphite, and electric blue, pairing a refined serif with a clean sans for a calm, high-trust landing page; “Solar Studio”—warm sand, ink, and coral, using expressive display type with compact sans-serif body text for creative energy; and “Deep Current”—midnight navy, mist, and seafoam, blending geometric sans headlines with humanist body type for a technical yet approachable identity. Use one direction consistently across the logo, restrained line iconography, generous whitespace, tactile gradients, and focused conversion sections so the page feels distinctive rather than templated.
-
-SELECT: none
