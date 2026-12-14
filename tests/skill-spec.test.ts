@@ -847,6 +847,45 @@ test('a skill-root-qualified script path is checked', () => {
   )
 })
 
+test('a script mention cannot escape the skill root', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'skill-spec-escape-'))
+  const root = join(parent, 'nested', 'escape-script')
+  mkdirSync(join(root, 'scripts'), { recursive: true })
+  mkdirSync(join(parent, 'package'), { recursive: true })
+  writeFileSync(join(parent, 'package', 'existing-file.ts'), 'export const existing = true\n')
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    '---\nname: escape-script\ndescription: Names a script outside the skill root.\n---\n\nRun `<skill-dir>/scripts/../../../package/existing-file.ts`.\n',
+  )
+  try {
+    const result = runLeafScript(gate, [root])
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.output, /FAIL script mentions/)
+    assert.match(result.output, /escapes the skill root/)
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('a symlinked script that resolves outside the skill fails containment', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'skill-spec-symlink-'))
+  const root = join(parent, 'symlink-script')
+  mkdirSync(join(root, 'scripts'), { recursive: true })
+  writeFileSync(join(parent, 'outside.mjs'), 'console.log(1)\n')
+  symlinkSync(join(parent, 'outside.mjs'), join(root, 'scripts', 'link.mjs'))
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    '---\nname: symlink-script\ndescription: Names a symlinked script outside the skill root.\n---\n\nRun `scripts/link.mjs`.\n',
+  )
+  try {
+    const result = runLeafScript(gate, [root])
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.output, /FAIL script mentions/)
+    assert.match(result.output, /escapes the skill root through a symbolic link/)
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
 test('a skill-root-qualified reference path is checked', () => {
   withSkill(
     'qualified-reference',

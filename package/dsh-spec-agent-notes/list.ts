@@ -56,7 +56,7 @@ export function listActiveTree(
   if (errors.length > 0) return { command: 'list', errors, paths }
   const pathProblem = (target: string): string | undefined => {
     const real = safeRealpath(target)
-    if (real === undefined) return undefined
+    if (real === undefined) return 'unreadable entry (dangling symlink or special file)'
     if (!layout.isInsideProject(real)) return 'resolves outside the project checkout'
     if (layout.isInsideGitDirectory(real)) return "resolves inside the project's Git directory"
     return undefined
@@ -86,13 +86,27 @@ export function listActiveTree(
         if (name === '.gitkeep') continue
         if (companionSuffixOf(name, companions) !== undefined) continue
         if (!name.endsWith('.md')) continue
+        const entryPath = join(classRoot, name)
         let stat
         try {
-          stat = statSync(join(classRoot, name))
+          stat = statSync(entryPath)
         } catch {
+          errors.push(
+            'list: ' + display(projectRoot, entryPath) + ' — unreadable entry (dangling symlink or special file)',
+          )
           continue
         }
-        if (!stat.isFile()) continue
+        if (!stat.isFile()) {
+          errors.push(
+            'list: ' + display(projectRoot, entryPath) + ' — unreadable entry (dangling symlink or special file)',
+          )
+          continue
+        }
+        const entryProblem = pathProblem(entryPath)
+        if (entryProblem !== undefined) {
+          errors.push('list: ' + display(projectRoot, entryPath) + ' — ' + entryProblem)
+          continue
+        }
         const match = FILENAME.exec(name)
         if (match === null) continue
         if (!validDate(match[1] + '-' + match[2] + '-' + match[3])) continue

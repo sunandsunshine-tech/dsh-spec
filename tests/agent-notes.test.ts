@@ -1311,6 +1311,69 @@ test('check reports a broken declared companion', (t) => {
   assert.match(result.stdout, /unreadable entry/)
 })
 
+test('list and check agree on external, Git and dangling note symlinks', (t) => {
+  const project = makeProject(t)
+  const outside = makeWorkspace()
+  t.after(() => outside.dispose())
+  project.write(`${ROOT}/implemented/feature/2026-10-02-valid.md`, IMPLEMENTED)
+  project.mkdir(`${ROOT}/implemented/bug-fix`)
+  project.mkdir(`${ROOT}/implemented/process`)
+  outside.write('external.md', IMPLEMENTED)
+  symlinkSync(
+    join(outside.root, 'external.md'),
+    join(project.root, ROOT, 'implemented', 'feature', '2026-10-03-external.md'),
+  )
+  project.write('.git/git-target.md', IMPLEMENTED)
+  symlinkSync(
+    join(project.root, '.git', 'git-target.md'),
+    join(project.root, ROOT, 'implemented', 'bug-fix', '2026-10-04-git.md'),
+  )
+  symlinkSync(
+    join(project.root, 'missing.md'),
+    join(project.root, ROOT, 'implemented', 'process', '2026-10-05-dangling.md'),
+  )
+  const check = run(project, ['check'])
+  assert.equal(check.status, 1, check.stdout + check.stderr)
+  assert.match(check.stdout, /2026-10-03-external\.md — resolves outside the project checkout/)
+  assert.match(check.stdout, /2026-10-04-git\.md — resolves inside the project's Git directory/)
+  assert.match(check.stdout, /2026-10-05-dangling\.md — unreadable entry/)
+  const listed = run(project, ['list', '--json'])
+  assert.equal(listed.status, 1, listed.stdout + listed.stderr)
+  const summary = JSON.parse(listed.stdout) as {
+    ok: boolean
+    paths: string[]
+    violations: string[]
+  }
+  assert.equal(summary.ok, false)
+  assert.ok(
+    summary.violations.some(
+      (violation) => violation.includes('2026-10-03-external.md') && violation.includes('outside the project checkout'),
+    ),
+  )
+  assert.ok(
+    summary.violations.some(
+      (violation) =>
+        violation.includes('2026-10-04-git.md') && violation.includes("inside the project's Git directory"),
+    ),
+  )
+  assert.ok(summary.violations.some((violation) => violation.includes('2026-10-05-dangling.md')))
+  assert.ok(!summary.paths.includes('implemented/feature/2026-10-03-external.md'))
+  assert.ok(!summary.paths.includes('implemented/bug-fix/2026-10-04-git.md'))
+  assert.ok(!summary.paths.includes('implemented/process/2026-10-05-dangling.md'))
+  assert.ok(summary.paths.includes('implemented/feature/2026-10-02-valid.md'))
+})
+
+test('list follows a valid in-project symlinked note', (t) => {
+  const project = makeProject(t)
+  project.write('real-note.md', PROPOSED)
+  project.mkdir(`${ROOT}/proposed/process`)
+  symlinkSync(join(project.root, 'real-note.md'), join(project.root, ROOT, 'proposed', 'process', '2026-10-03-link.md'))
+  const listed = run(project, ['list', '--json'])
+  assert.equal(listed.status, 0, listed.stdout + listed.stderr)
+  const summary = JSON.parse(listed.stdout) as { ok: boolean; paths: string[] }
+  assert.equal(summary.ok, true)
+  assert.deepEqual(summary.paths, ['proposed/process/2026-10-03-link.md'])
+})
 test('archive matches the longest declared companion suffix regardless of order', (t) => {
   const project = makeProject(t)
   initTree(project)

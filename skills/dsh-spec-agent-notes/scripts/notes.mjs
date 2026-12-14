@@ -1312,7 +1312,7 @@ function listActiveTree(layout, root, companions, lifecycleFilters, classFilters
 	};
 	const pathProblem = (target) => {
 		const real = safeRealpath(target);
-		if (real === void 0) return void 0;
+		if (real === void 0) return "unreadable entry (dangling symlink or special file)";
 		if (!layout.isInsideProject(real)) return "resolves outside the project checkout";
 		if (layout.isInsideGitDirectory(real)) return "resolves inside the project's Git directory";
 	};
@@ -1339,13 +1339,23 @@ function listActiveTree(layout, root, companions, lifecycleFilters, classFilters
 				if (name === ".gitkeep") continue;
 				if (companionSuffixOf(name, companions) !== void 0) continue;
 				if (!name.endsWith(".md")) continue;
+				const entryPath = join(classRoot, name);
 				let stat;
 				try {
-					stat = statSync(join(classRoot, name));
+					stat = statSync(entryPath);
 				} catch {
+					errors.push("list: " + display(projectRoot, entryPath) + " — unreadable entry (dangling symlink or special file)");
 					continue;
 				}
-				if (!stat.isFile()) continue;
+				if (!stat.isFile()) {
+					errors.push("list: " + display(projectRoot, entryPath) + " — unreadable entry (dangling symlink or special file)");
+					continue;
+				}
+				const entryProblem = pathProblem(entryPath);
+				if (entryProblem !== void 0) {
+					errors.push("list: " + display(projectRoot, entryPath) + " — " + entryProblem);
+					continue;
+				}
 				const match = FILENAME.exec(name);
 				if (match === null) continue;
 				if (!validDate(match[1] + "-" + match[2] + "-" + match[3])) continue;

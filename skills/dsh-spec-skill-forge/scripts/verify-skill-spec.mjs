@@ -19943,8 +19943,17 @@ function checkSkill(root, limits) {
 		}
 		const normalizePath = (value) => value.replace(/^\.\//, "").replace(/\\/g, "/");
 		const scriptMentions = [...new Set([...bodyText.matchAll(SCRIPT)].map((match) => normalizePath(match[1])))];
-		const missingScripts = scriptMentions.filter((path) => !existsSync(join(root, path)));
-		record("script mentions", missingScripts.length === 0, missingScripts.length ? `missing: ${missingScripts.join(", ")}` : scriptMentions.length ? scriptMentions.join(", ") : "none mentioned");
+		const realRoot = realpathSync(root);
+		const scriptRoots = allowedMentionRoots(root, ["scripts", "script"]);
+		const missingScripts = [];
+		const invalidScripts = [];
+		for (const path of scriptMentions) {
+			const inspection = inspectMention(root, realRoot, scriptRoots, path, "scripts/ or script/");
+			if (inspection.missing) missingScripts.push(path);
+			else if (inspection.problem !== void 0) invalidScripts.push(path + " — " + inspection.problem);
+		}
+		const scriptProblems = [...missingScripts.length ? ["missing: " + missingScripts.join(", ")] : [], ...invalidScripts.length ? ["invalid: " + invalidScripts.join(", ")] : []];
+		record("script mentions", scriptProblems.length === 0, scriptProblems.length ? scriptProblems.join("; ") : scriptMentions.length ? scriptMentions.join(", ") : "none mentioned");
 		const shippedScripts = scriptFiles(root);
 		const namedScripts = new Set(scriptMentions);
 		const unmentionedScripts = shippedScripts.filter((path) => !namedScripts.has(path) && !bodyText.includes(path));
@@ -19966,7 +19975,6 @@ function checkSkill(root, limits) {
 		const escaped = [];
 		const absolute = [];
 		const deep = [];
-		const realRoot = realpathSync(root);
 		for (const file of files) {
 			const markdownText = file === skillFile ? bodyText : bodyOf(readFileSync(file, "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"));
 			for (const rawTarget of linksFromMarkdown(markdownText)) {
@@ -20006,9 +20014,21 @@ function checkSkill(root, limits) {
 		const unnamed = referenceFiles.map((file) => relative(root, file).replace(/\\/g, "/")).filter((path) => !normalizedText.includes(path));
 		record("reference mentions", unnamed.length === 0, referenceFiles.length === 0 ? "none shipped" : unnamed.length ? `not named in SKILL.md: ${unnamed.join(", ")}` : `${referenceFiles.length} reference(s) named`);
 		const referenced = [...new Set([...bodyText.matchAll(REFERENCE)].map((match) => normalizePath(match[1]).split(/[?#]/, 1)[0]))];
-		const missingReferences = referenced.filter((path) => !existsSync(join(root, path)));
+		const referenceRoots = allowedMentionRoots(root, ["references"]);
+		const missingReferences = [];
+		const invalidReferences = [];
+		for (const path of referenced) {
+			const inspection = inspectMention(root, realRoot, referenceRoots, path, "references/");
+			if (inspection.missing) missingReferences.push(path);
+			else if (inspection.problem !== void 0) invalidReferences.push(path + " — " + inspection.problem);
+		}
 		const deepReferences = referenced.filter((path) => pathComponents(path).length > 2);
-		record("reference targets", missingReferences.length === 0 && deepReferences.length === 0, missingReferences.length ? `missing: ${missingReferences.join(", ")}` : deepReferences.length ? `deeper than one level: ${deepReferences.join(", ")}` : referenced.length ? `${referenced.length} path(s) named` : "none named");
+		const referenceProblems = [
+			...missingReferences.length ? ["missing: " + missingReferences.join(", ")] : [],
+			...invalidReferences.length ? ["invalid: " + invalidReferences.join(", ")] : [],
+			...deepReferences.length ? ["deeper than one level: " + deepReferences.join(", ")] : []
+		];
+		record("reference targets", referenceProblems.length === 0, referenceProblems.length ? referenceProblems.join("; ") : referenced.length ? `${referenced.length} path(s) named` : "none named");
 		const characters = Array.from(bodyText);
 		const cjk = /[\u1100-\u11ff\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u3100-\u31ff\u3400-\u4dbf\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]|[\u{20000}-\u{2fa1f}]/u;
 		let cjkCount = 0;
@@ -20133,6 +20153,47 @@ function markdownFiles(dir) {
 function isInside(parent, child) {
 	const path = relative(parent, child);
 	return path === "" || !path.startsWith("..") && !path.startsWith(sep) && !isAbsolute(path);
+}
+/** The skill-root-relative allowed directories, with their resolved real paths when they exist. */
+function allowedMentionRoots(root, names) {
+	return names.map((name) => {
+		const lexical = join(root, name);
+		let real;
+		try {
+			real = realpathSync(lexical);
+		} catch {
+			real = void 0;
+		}
+		return {
+			lexical,
+			real
+		};
+	});
+}
+/**
+* Inspect one skill-root-relative mention: it must stay inside the skill root and one allowed
+* directory, and an existing target must resolve to a regular file inside both boundaries.
+* The real-path checks reject a symlink that escapes the root or the allowed directory.
+*/
+function inspectMention(root, realRoot, allowedRoots, relativePath, allowedLabel) {
+	const lexical = resolve(root, relativePath);
+	if (!isInside(root, lexical)) return { problem: "escapes the skill root" };
+	if (!allowedRoots.some((allowed) => isInside(allowed.lexical, lexical))) return { problem: "is outside " + allowedLabel };
+	if (!existsSync(lexical)) return { missing: true };
+	let realTarget;
+	try {
+		realTarget = realpathSync(lexical);
+	} catch {
+		return { problem: "is unreadable" };
+	}
+	if (!isInside(realRoot, realTarget)) return { problem: "escapes the skill root through a symbolic link" };
+	if (!allowedRoots.some((allowed) => allowed.real !== void 0 && isInside(allowed.real, realTarget))) return { problem: "resolves outside " + allowedLabel + " through a symbolic link" };
+	try {
+		if (!statSync(realTarget).isFile()) return { problem: "is not a regular file" };
+	} catch {
+		return { problem: "is unreadable" };
+	}
+	return {};
 }
 function pathComponents(path) {
 	return path === "" ? [] : path.split(/[\\/]/);

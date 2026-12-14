@@ -338,12 +338,24 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
     const scriptMentions = [
       ...new Set([...bodyText.matchAll(SCRIPT)].map((match) => normalizePath(match[1] as string))),
     ]
-    const missingScripts = scriptMentions.filter((path) => !existsSync(join(root, path)))
+    const realRoot = realpathSync(root)
+    const scriptRoots = allowedMentionRoots(root, ['scripts', 'script'])
+    const missingScripts: string[] = []
+    const invalidScripts: string[] = []
+    for (const path of scriptMentions) {
+      const inspection = inspectMention(root, realRoot, scriptRoots, path, 'scripts/ or script/')
+      if (inspection.missing) missingScripts.push(path)
+      else if (inspection.problem !== undefined) invalidScripts.push(path + ' — ' + inspection.problem)
+    }
+    const scriptProblems = [
+      ...(missingScripts.length ? ['missing: ' + missingScripts.join(', ')] : []),
+      ...(invalidScripts.length ? ['invalid: ' + invalidScripts.join(', ')] : []),
+    ]
     record(
       'script mentions',
-      missingScripts.length === 0,
-      missingScripts.length
-        ? `missing: ${missingScripts.join(', ')}`
+      scriptProblems.length === 0,
+      scriptProblems.length
+        ? scriptProblems.join('; ')
         : scriptMentions.length
           ? scriptMentions.join(', ')
           : 'none mentioned',
@@ -386,7 +398,6 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
     const escaped: string[] = []
     const absolute: string[] = []
     const deep: string[] = []
-    const realRoot = realpathSync(root)
     for (const file of files) {
       const markdownText =
         file === skillFile
@@ -465,18 +476,28 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
         ),
       ),
     ]
-    const missingReferences = referenced.filter((path) => !existsSync(join(root, path)))
+    const referenceRoots = allowedMentionRoots(root, ['references'])
+    const missingReferences: string[] = []
+    const invalidReferences: string[] = []
+    for (const path of referenced) {
+      const inspection = inspectMention(root, realRoot, referenceRoots, path, 'references/')
+      if (inspection.missing) missingReferences.push(path)
+      else if (inspection.problem !== undefined) invalidReferences.push(path + ' — ' + inspection.problem)
+    }
     const deepReferences = referenced.filter((path) => pathComponents(path).length > 2)
+    const referenceProblems = [
+      ...(missingReferences.length ? ['missing: ' + missingReferences.join(', ')] : []),
+      ...(invalidReferences.length ? ['invalid: ' + invalidReferences.join(', ')] : []),
+      ...(deepReferences.length ? ['deeper than one level: ' + deepReferences.join(', ')] : []),
+    ]
     record(
       'reference targets',
-      missingReferences.length === 0 && deepReferences.length === 0,
-      missingReferences.length
-        ? `missing: ${missingReferences.join(', ')}`
-        : deepReferences.length
-          ? `deeper than one level: ${deepReferences.join(', ')}`
-          : referenced.length
-            ? `${referenced.length} path(s) named`
-            : 'none named',
+      referenceProblems.length === 0,
+      referenceProblems.length
+        ? referenceProblems.join('; ')
+        : referenced.length
+          ? `${referenced.length} path(s) named`
+          : 'none named',
     )
 
     const characters = Array.from(bodyText)
@@ -617,6 +638,66 @@ function markdownFiles(dir: string): string[] {
 function isInside(parent: string, child: string): boolean {
   const path = relative(parent, child)
   return path === '' || (!path.startsWith('..') && !path.startsWith(sep) && !isAbsolute(path))
+}
+
+interface AllowedMentionRoot {
+  lexical: string
+  real: string | undefined
+}
+
+interface MentionInspection {
+  missing?: boolean
+  problem?: string
+}
+
+/** The skill-root-relative allowed directories, with their resolved real paths when they exist. */
+function allowedMentionRoots(root: string, names: readonly string[]): AllowedMentionRoot[] {
+  return names.map((name) => {
+    const lexical = join(root, name)
+    let real: string | undefined
+    try {
+      real = realpathSync(lexical)
+    } catch {
+      real = undefined
+    }
+    return { lexical, real }
+  })
+}
+
+/**
+ * Inspect one skill-root-relative mention: it must stay inside the skill root and one allowed
+ * directory, and an existing target must resolve to a regular file inside both boundaries.
+ * The real-path checks reject a symlink that escapes the root or the allowed directory.
+ */
+function inspectMention(
+  root: string,
+  realRoot: string,
+  allowedRoots: readonly AllowedMentionRoot[],
+  relativePath: string,
+  allowedLabel: string,
+): MentionInspection {
+  const lexical = resolve(root, relativePath)
+  if (!isInside(root, lexical)) return { problem: 'escapes the skill root' }
+  if (!allowedRoots.some((allowed) => isInside(allowed.lexical, lexical))) {
+    return { problem: 'is outside ' + allowedLabel }
+  }
+  if (!existsSync(lexical)) return { missing: true }
+  let realTarget: string
+  try {
+    realTarget = realpathSync(lexical)
+  } catch {
+    return { problem: 'is unreadable' }
+  }
+  if (!isInside(realRoot, realTarget)) return { problem: 'escapes the skill root through a symbolic link' }
+  if (!allowedRoots.some((allowed) => allowed.real !== undefined && isInside(allowed.real, realTarget))) {
+    return { problem: 'resolves outside ' + allowedLabel + ' through a symbolic link' }
+  }
+  try {
+    if (!statSync(realTarget).isFile()) return { problem: 'is not a regular file' }
+  } catch {
+    return { problem: 'is unreadable' }
+  }
+  return {}
 }
 
 function pathComponents(path: string): string[] {
