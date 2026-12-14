@@ -71,7 +71,7 @@ Keep these minimum writing principles inline even without another skill:
 - state the current rule, not its history, and remove hedges, planning residue and rationale available at an owning link;
 - put each fact in one home and make a deferred resource discoverable only when the task needs it.
 
-The wording follows the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill); the way instructions are shaped and discovered follows the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill).
+The wording follows the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill); the way instructions are shaped and discovered follows the project's AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill).
 
 ## Keeping it current
 

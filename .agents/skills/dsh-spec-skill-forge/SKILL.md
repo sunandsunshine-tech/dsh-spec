@@ -9,11 +9,11 @@ compatibility: "Requires Node.js 24.11+ on the 24 line or 26+ for the bundled sc
 
 Forge one Agent Skill from the request, a source, or an existing skill, and keep the decisions behind it as current facts.
 
-The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Within an existing Agent Skill, changing only prompt or instruction text while that skill's role and structure stay settled uses the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill).
+The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Within an existing Agent Skill, changing only prompt or instruction text while that skill's role and structure stay settled uses the project's AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill).
 
 ## Guiding principles
 
-**Context, not control.** A forged skill shapes the agent's context, not its path. Apply the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill) when deciding what context it carries; reserve control for authorization, irreversible actions, safety and required validation.
+**Context, not control.** A forged skill shapes the agent's context, not its path. Apply the project's AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill) when deciding what context it carries; reserve control for authorization, irreversible actions, safety and required validation.
 
 **Anchors make context judgeable.** Express that context in the form the task demands — a natural-language contract, a strong type, a checked script, a worked example. Positive and negative boundaries and verification conditions state what must stay true, what must not happen and how completion is decided; they are not a workflow. The anchoring need not be mechanically complete. For an ambiguous area that could affect safety, correctness or produce substantial irreversible consequences, state a safety fallback and its trigger. For an open area, state the allowed range and the boundaries it must not cross. The design is effective when its context and anchors constrain the goal while leaving the route open.
 
@@ -39,7 +39,7 @@ Each command's `--help` lists its options; the gate reports one line per check.
 
 Read [the Agent Skills index](https://agentskills.io/llms.txt) and the best-practices page it links before writing the forged skill; read the other pages it links on demand; write the forged skill to their requirements. The linked set is whatever the index links when it is read; do not keep a fixed list. Record each page read and the date it was read; when a page cannot be read, read [the offline fallback](references/offline-skill-authoring.md) in its place and record which page was unreadable. The fallback is a distilled snapshot, not a second authority; the online originals win whenever they can be read.
 
-The Agent Skills best practices outrank this skill's guiding principles and the package's prose and prompt guidance. For the forged skill's prose, apply the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill); for its instruction and context structure, apply the project's prompt requirements (when available, consider using the `dsh-spec-agent-experience` skill). When they conflict, the Agent Skills best practices decide; otherwise the more specific owner decides: the project prompt requirements own prompt and context structure, and this skill owns the forging process and artifact decisions.
+The Agent Skills best practices outrank this skill's guiding principles and the package's prose and AI information design guidance. For the forged skill's prose, apply the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill); for its instruction and context structure, apply the project's AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill). When they conflict, the Agent Skills best practices decide; otherwise the more specific owner decides: the project AI information design requirements own prompt and context structure, and this skill owns the forging process and artifact decisions.
 
 ### Stop
 

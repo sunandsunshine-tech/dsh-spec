@@ -20,7 +20,7 @@ The skill `dsh-spec-agent-notes` is forged from the upstream notes contract and 
 - `package/dsh-spec-agent-notes/` — the TypeScript source of the gate with its `vite.config.ts` and `build.ts`; the bundled output is `scripts/notes.mjs`.
 - `tests/agent-notes.test.ts` — the gate's tests, maintained in this repository and not shipped with the skill.
 
-Default notes root: `.agents/dsh-spec-agent-notes/` directly under the project root, overridable with `--root` and named by an adopter's declaration; the archive root is always `<notes root>/archived`. Per [the 2026-10-28 forging record](2026-10-28-forging-dsh-spec-agent-experience.md), the provenance declaration is the skill-root `THIRD_PARTY_NOTICES` notice plus the frontmatter `license` field, and the skill-spec gate reports 15 checks including that field.
+Default notes root: `.agents/dsh-spec-agent-notes/` directly under the project root, overridable with `--root` and named by an adopter's declaration; the archive root is always `<notes root>/archived`. Per [the 2026-10-28 forging record](../../archived/process/2026-10-28-forging-dsh-spec-agent-experience.md), the provenance declaration is the skill-root `THIRD_PARTY_NOTICES` notice plus the frontmatter `license` field, and the skill-spec gate reports 15 checks including that field.
 
 - Delivery language is English; the review language is Chinese, and additional Chinese trigger language is appended to the description because the review language differs from delivery.
 - Runtime: Node.js 24.11+ or 26+; every command runs inside a Git checkout and there is no non-Git mode (R11).

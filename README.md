@@ -30,13 +30,13 @@ The commands below use `--dir .agents/skills` for the shared tree. For a host wi
 
 ### Start with the universal group
 
-The universal collaboration group covers project instructions, decision records, durable prose and document translation and pairing:
+The universal collaboration group covers project instructions, AI information design, decision records, durable prose and document translation and pairing:
 
 ```sh
 (
   set -e
   for skill in \
-    dsh-spec-agent-experience \
+    dsh-spec-ai-information-design \
     dsh-spec-agents-md \
     dsh-spec-agent-notes \
     dsh-spec-prose-standard \
@@ -57,7 +57,18 @@ Add individual skills from the other groups when their work enters the project. 
 
 Give your agent these instructions:
 
-> Install `dsh-spec-agent-experience`, `dsh-spec-agents-md`, `dsh-spec-agent-notes`, `dsh-spec-prose-standard` and `dsh-spec-translate-docs` from `sunandsunshine-tech/dsh-spec` with the GitHub CLI into `.agents/skills/`. Run one `gh skill install` command per skill and leave out `--pin`, so each installs the latest tagged release. If I ask for a fixed revision for CI, audit, reproducible builds or another fixed-version requirement, pass that exact tag or commit with `--pin`; never use `--pin latest`. Check the prerequisites above first, and ask me if any of them is missing.
+> Install `dsh-spec-ai-information-design`, `dsh-spec-agents-md`, `dsh-spec-agent-notes`, `dsh-spec-prose-standard` and `dsh-spec-translate-docs` from `sunandsunshine-tech/dsh-spec` with the GitHub CLI into `.agents/skills/`. Run one `gh skill install` command per skill and leave out `--pin`, so each installs the latest tagged release. If I ask for a fixed revision for CI, audit, reproducible builds or another fixed-version requirement, pass that exact tag or commit with `--pin`; never use `--pin latest`. Check the prerequisites above first, and ask me if any of them is missing.
+
+### Replace the retired prompt-writing skill
+
+The `dsh-spec-agent-experience` skill is removed and has no alias. Delete its installed directory at each scope where it was installed, then install `dsh-spec-ai-information-design`; `gh skill update` does not remove a skill that the repository no longer publishes.
+
+```sh
+rm -rf .agents/skills/dsh-spec-agent-experience
+gh skill install sunandsunshine-tech/dsh-spec dsh-spec-ai-information-design --dir .agents/skills
+```
+
+Add `--pin <tag-or-commit>` to the install command when the project pins revisions. Also delete this repository's own installed copy under `.agents/skills/`; `pnpm run skill:refresh` synchronizes the skills under `skills/` and leaves other installed skills in place.
 
 ## Choose skills
 
@@ -65,7 +76,7 @@ Each skill is self-contained and installed on its own. Recommended companions ar
 
 | Adopter need | Skills | Provenance |
 |---|---|---|
-| **Universal collaboration — start here** | `dsh-spec-agent-experience`, `dsh-spec-agents-md`, `dsh-spec-agent-notes`, `dsh-spec-prose-standard`, `dsh-spec-translate-docs` | DeepSeek Harness; `dsh-spec-agents-md` is forged here |
+| **Universal collaboration — start here** | `dsh-spec-ai-information-design`, `dsh-spec-agents-md`, `dsh-spec-agent-notes`, `dsh-spec-prose-standard`, `dsh-spec-translate-docs` | DeepSeek Harness; `dsh-spec-agents-md` and `dsh-spec-ai-information-design` are forged here |
 | **Software change and quality** | `dsh-spec-find-simplifications`, `dsh-spec-code-review`, `dsh-spec-pre-push-checks`, `dsh-spec-error-handling`, `dsh-spec-ci-test-reliability`, `dsh-spec-speed-up-perf` | DeepSeek Harness; `dsh-spec-ci-test-reliability` is generalized for CI or an equivalent test lane, and `dsh-spec-speed-up-perf` is generalized here |
 | **Change descriptions and landing** | `dsh-spec-pr-description`, `dsh-spec-merging-stacked-prs` | DeepSeek Harness |
 | **Browser UI evidence** | `dsh-spec-client-ui-ux`, `dsh-spec-record-browser-gif` | DeepSeek Harness |

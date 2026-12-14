@@ -1,0 +1,46 @@
+# Pairing consistency record for 2026-12-14-ai-information-design-replaces-agent-experience.md (references/pairing-contract.md): per heading
+# source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
+# After editing either side, bring the other along and re-record with:
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/feature/2026-12-14-ai-information-design-replaces-agent-experience.md --target <lang>
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill:
+  en: 64820558b3dce7eb
+  zh: b84dc0c14626aadb
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/problem:
+  en: 428ccf738f25da1b
+  zh: de33eb44c302cbba
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision:
+  en: 70f5b7403765ce1b
+  zh: 699146a7a728501f
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/settings:
+  en: 985623d148c723ed
+  zh: 1a67c82ff0ddca35
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/source-constraints:
+  en: 04582cc310c236ee
+  zh: 9a8e4ba4391a6b8a
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/dispositions:
+  en: b0ee26e2c42d68b7
+  zh: 3a37cdb8a95d5221
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/rulings:
+  en: cda55613c6d41c44
+  zh: fc748317fc6bbd50
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/verification:
+  en: 4dfe4912b197c28e
+  zh: 3686ca2ba11cd4b0
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/capability-conclusions:
+  en: baa46e78a0a0ea95
+  zh: bee14988df7dd374
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/pages-read:
+  en: 9aa7097d1e036eef
+  zh: 91a1a73723fe8857
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/decision/risks-and-rollback:
+  en: 229fe724136de1dc
+  zh: c9a3237e814760b3
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/alternatives-considered:
+  en: 90c712d6db0b4346
+  zh: fac0f480c1453534
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/consequences:
+  en: 6806771ed3e490fa
+  zh: ad3360fefb51337e
+/agent-note-ai-information-design-replaces-the-prompt-writing-skill/consequences/publish-state:
+  en: 5c9eb29b59654697
+  zh: 506e665198b04840
