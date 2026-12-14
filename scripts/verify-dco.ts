@@ -162,11 +162,17 @@ function trailingTrackerSuffixes(subject: string): string[] {
   return trackerSuffixRun(subject).suffixes
 }
 
-/** Trailer lines in the final message block, with Git's continuation folding applied. */
+/**
+ * Trailer lines in the final message block, with Git's continuation folding applied.
+ *
+ * `--no-divider` stops a `---` line in a commit body from acting as Git's commit-message
+ * divider, which would make every trailer after it invisible. Dependabot's message carries
+ * that shape, so the default divider made the documented bot exemption unreachable.
+ */
 function parsedTrailers(message: string): string[] {
   const normalized = message.replace(/\r\n?/g, '\n')
   const input = normalized.endsWith('\n') ? normalized : normalized + '\n'
-  return gitWithInput(input, ['interpret-trailers', '--parse'], 'dco-git-trailers')
+  return gitWithInput(input, ['interpret-trailers', '--no-divider', '--parse'], 'dco-git-trailers')
     .split('\n')
     .filter((line) => line.length > 0)
 }
@@ -355,6 +361,9 @@ interface BotAuthor {
   trailer: string
   why: string
 }
+
+/** GitHub's own committer account for commits created through its API; only GitHub attributes one. */
+const GITHUB_WEB_FLOW_LOGIN = 'web-flow'
 
 const BOT_AUTHORS: BotAuthor[] = [
   {
@@ -559,8 +568,16 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
   const label = `${sha.slice(0, 12)}  ${author}`
   const type = api(sha, '.committer.type')
   const login = api(sha, '.committer.login')
+  const authorType = api(sha, '.author.type')
+  const authorLogin = api(sha, '.author.login')
   const verified = api(sha, '.commit.verification.verified')
-  if (type === undefined || login === undefined || verified === undefined) {
+  if (
+    type === undefined ||
+    login === undefined ||
+    authorType === undefined ||
+    authorLogin === undefined ||
+    verified === undefined
+  ) {
     recordFailure(
       botVerificationFailures,
       sha,
@@ -568,7 +585,18 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
     )
     continue
   }
-  if (type !== 'Bot') {
+  // GitHub creates an app's pull-request commits through its own `web-flow` account, so an
+  // allowlisted bot can never be the committer of one. Only GitHub attributes a commit to that
+  // account, and the verified signature is GitHub's; with the bot as the resolved author this
+  // states the same fact the bot-committer shape does.
+  const authorBot = BOT_AUTHORS.find((candidate) => candidate.pattern.test(authorEmail))
+  const githubAuthored =
+    authorBot !== undefined &&
+    authorType === 'Bot' &&
+    authorLogin === authorBot.login &&
+    type === 'User' &&
+    login === GITHUB_WEB_FLOW_LOGIN
+  if (type !== 'Bot' && !githubAuthored) {
     recordFailure(
       botVerificationFailures,
       sha,
@@ -576,7 +604,7 @@ for (const { sha, authorName, authorEmail, committerName, committerEmail, messag
     )
     continue
   }
-  if (!mentionedBots.has(login) || mentionedBots.size !== 1) {
+  if (!githubAuthored && (!mentionedBots.has(login) || mentionedBots.size !== 1)) {
     const expected = [...mentionedBots.values()].map((bot) => `${bot.login} (${bot.why})`).join(', ')
     recordFailure(
       botVerificationFailures,
