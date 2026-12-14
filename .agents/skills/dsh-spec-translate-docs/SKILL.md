@@ -38,7 +38,7 @@ Every successful update path continues with § Finish the pair.
 
 ## Preserve working separation
 
-The briefing and whole-document paths preserve a prose translator's independence: use an isolated subagent when available, otherwise a clean-context handoff, staged independent review, or another verifiable mechanism that preserves the separation.
+The briefing and whole-document paths preserve a prose translator's independence: use an isolated subagent when the runtime provides one, otherwise a clean-context handoff, staged independent review, or another verifiable mechanism that preserves the separation.
 
 With only one context, a staged single-session fallback may handle a lightweight local change with no new terminology or structure. Record the source text and its hashes before translating, translate against the terminology and style sources, then begin a fresh review pass that reads only the source, target, terminology, style and recorded state. Verify the changed spans clause by clause and report that translation independence was unavailable. Larger changes, new terminology or structure changes use the briefing path and stop; a same-context pass cannot be reported as independent translation evidence.
 
@@ -92,12 +92,12 @@ A generated source (`--generated`) omits only its own switcher; the counterpart 
 2. Edit a target, then run `write --target`; never write before editing. When several targets change, edit and write each sequentially, then run `write --all` once after all are updated so the aggregate record is refreshed in one render. Never hand-edit the aggregate record.
 3. Delete, rename and retire complete units through the [artifact rules](references/pairing-contract.md#the-pair); repair inbound links and re-record renamed pairs.
 4. Do not widen the work beyond the documents selected by the project instructions, the user or the responsible workflow.
-5. Before handing over, touched pairs are green under `check`, and a range-wide run checks every existing pair the change touched (when available, use the `dsh-spec-pre-push-checks` skill). Report the exact `write` and `check` commands and observed results.
+5. Before handing over, touched pairs are green under `check`, and a range-wide run checks every existing pair the change touched. Report the exact `write` and `check` commands and observed results.
 6. Keep the handover reviewable: say which pairs are new, which were minimally updated, and list pending terms and terminology decisions prominently.
 
 ## Responding to translation review
 
-Follow the project's review-reporting convention (when available, use the `dsh-spec-code-review` skill). Evaluate each comment on its merits. A terminology comment is a decision about the project's terminology table, not one file: apply the decided rendering through the project's procedure and to the pair it came from.
+Follow the project's review-reporting convention. Evaluate each comment on its merits. A terminology comment is a decision about the project's terminology table, not one file: apply the decided rendering through the project's procedure and to the pair it came from.
 
 ## Stop and hand over
 

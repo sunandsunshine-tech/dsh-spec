@@ -1357,7 +1357,7 @@ test('the shipped description and style references reflect the declared design',
   assert.ok(existsSync(join(skillDir, 'references/style-examples.md')))
   const rules = readFileSync(join(skillDir, 'references/translation-rules.md'), 'utf8')
   assert.match(rules, /outrank/)
-  assert.match(rules, /when available, use the `dsh-spec-prose-standard` skill/)
+  assert.match(rules, /Apply the project's own prose standard or writing guide to both sides/)
 })
 
 test('the default style examples are generic and provenance lives in notices', () => {

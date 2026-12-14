@@ -132,7 +132,7 @@ Moving a file between lifecycle folders means updating the `Status:` line and re
 
 A note is the source member of a unit. The unit also contains every companion assigned to that note: translations, consistency records, diagrams or other supporting files. Repeated `--companion <suffix>` arguments classify same-stem companions. Repeated `--member <source>=<companion>` arguments declare exact membership when the mechanism uses another stem or nested path. Check paths are relative to the notes root; archive paths are relative to the archive root. A companion stays under the source's class, and an active member also stays under the same lifecycle. Neither form requires every note to have every possible companion. Notes are written for the agent in English; translations are optional reader companions.
 
-An external mechanism owns a companion's naming convention, content, consistency records and validation. Agent Notes does not assume a translation format, target code, aggregate record or particular skill. The responsible model discovers the project's mechanism and resolves the current unit's members; the scripts receive those facts as parameters.
+An external mechanism owns a companion's naming convention, content, consistency records and validation. Agent Notes does not assume a translation format, target code, aggregate record or any particular implementation. The responsible model discovers the project's mechanism and resolves the current unit's members; the scripts receive those facts as parameters.
 
 For a new note or a first seal unit, choose its translated target set in this order:
 

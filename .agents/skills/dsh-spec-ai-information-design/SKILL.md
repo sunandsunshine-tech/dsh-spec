@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-ai-information-design
-description: Use to design, write, review, evaluate, or improve information for AI to read or use—including skill text, references, prompts, instructions, CLI help, error messages, and tool/API descriptions or schemas. Assess the guided method; inspect workflows/tools as needed. Not for human-only prose, failure semantics, or skill packaging lifecycle. 用于设计、编写、审查、评估或改进供 AI 阅读或使用的信息，包括技能文本、参考资料、提示词、指令、CLI 帮助、错误信息及工具/API 描述或 schema。评估其引导的方法；必要时检查工作流与工具。不适用于仅面向人类的散文、失败语义或技能打包生命周期。
+description: Use to design, write, review, evaluate, or improve information for AI to read or use—including skill text, references, prompts, instructions, CLI help, error messages, and tool/API descriptions or schemas. Assess the guided method; inspect workflows/tools as needed. Not for human-only prose. 用于设计、编写、审查、评估或改进供 AI 阅读或使用的信息，包括技能文本、参考资料、提示词、指令、CLI 帮助、错误信息及工具/API 描述或 schema。评估其引导的方法；必要时检查工作流与工具。不适用于仅面向人类的散文。
 license: "MIT"
 ---
 

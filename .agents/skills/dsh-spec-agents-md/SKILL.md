@@ -71,7 +71,7 @@ When the exact command, path, condition or check is unknown, do not invent it: w
 
 A heading names the class of work it contains, and a heading with no content is removed rather than filled.
 
-These minimum writing principles are a standalone subset of the project's prose rules; keep them inline even without another skill:
+These minimum writing principles are a standalone subset of the project's prose rules; keep them inline as a self-contained local contract:
 
 - state one complete, verifiable proposition per rule, including actor, condition, action and consequence;
 - name the exact command, path, scope and completion evidence the agent must act on;
@@ -79,7 +79,7 @@ These minimum writing principles are a standalone subset of the project's prose 
 - state the current rule, not its history, and remove hedges, planning residue and rationale available at an owning link;
 - put each fact in one home and make a deferred resource discoverable only when the task needs it.
 
-The wording follows the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill); the way instructions are shaped and discovered follows the project's AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill).
+The wording follows the project's prose requirements: complete propositions, required coverage, and the project's own writing rules. The way instructions are shaped and discovered follows the project's information-design requirements: decision-local placement, explicit boundaries, and practical discovery.
 
 ## Keeping it current
 

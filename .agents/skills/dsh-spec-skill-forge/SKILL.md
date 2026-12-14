@@ -9,11 +9,11 @@ compatibility: "Requires Node.js 24.11+ on the 24 line or 26+ for the bundled sc
 
 Forge one Agent Skill from the request, source, or existing skill, keeping its decisions as current facts.
 
-The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Changing only prompt, instruction or reference text while an existing skill's role and structure stay settled uses AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill) or direct editing, not this forge.
+The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Changing only prompt, instruction or reference text while an existing skill's role and structure stay settled is outside this forge: edit it directly, applying the project's information-design and prose requirements.
 
 ## Guiding principles
 
-**Context, not control.** A forged skill shapes context, not path; apply AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill) to it, reserving control for authorization, irreversible actions, safety and required validation.
+**Context, not control.** A forged skill shapes context, not path; apply the project's information-design requirements to it, reserving control for authorization, irreversible actions, safety and required validation.
 
 **Anchors make context judgeable.** Express context as the task demands — natural-language contract, strong type, checked script, worked example. Boundaries and verification conditions state what must stay true, what must not happen and how completion is decided; they are not a workflow. Anchoring need not be mechanically complete. Where ambiguity could affect safety, correctness or substantial irreversible consequences, state a safety fallback and trigger; otherwise state the allowed range and forbidden boundaries. The design works when context and anchors constrain the goal yet leave the route open.
 
@@ -39,7 +39,7 @@ Each command's `--help` lists its options, the companion-declaration algorithm, 
 
 Before writing the forged skill, read [the Agent Skills index](https://agentskills.io/llms.txt) and its best-practices page, plus other linked pages on demand; write to their requirements. The linked set follows the index when read; do not keep a fixed list. Record each page read and its date; if a page cannot be read, read [the offline fallback](references/offline-skill-authoring.md) instead and record which page was unreadable. The fallback is a distilled snapshot, not a second authority; online originals win.
 
-Agent Skills best practices outrank this skill's principles and the package's prose and AI design guidance. Apply the project's prose requirements (when available, consider using the `dsh-spec-prose-standard` skill) to forged prose, and its AI information design requirements (when available, consider using the `dsh-spec-ai-information-design` skill) to instruction and context structure. On conflict best practices decide; otherwise the more specific owner does: AI information design owns prompt and context structure; this skill owns forging process and artifact decisions.
+Agent Skills best practices outrank this skill's principles and the project's prose and information-design requirements. Apply the project's prose requirements to forged prose, and its information-design requirements to instruction and context structure. On conflict, best practices decide; otherwise the more specific requirement applies: the project's information-design requirements govern prompt and context structure, while this skill governs the forging process and artifact decisions.
 
 ### Stop
 
@@ -87,7 +87,7 @@ Turn an unclear example into a ruling: a fixed path becomes Adapt; a missing tar
 
 ### Review
 
-Review-draft and companion mechanics follow `forge.mjs --help`. Run `pair` and `publish` with the same `--companion` set; `publish` refuses an orphan and excludes declared drafts only from the staged candidate. Remove review-draft-only content before publishing; undeclared files are ordinary content. The translation consistency gate owns currency; the forge neither writes nor checks a consistency record (when available, consider using the `dsh-spec-translate-docs` skill).
+Review-draft and companion mechanics follow `forge.mjs --help`. Run `pair` and `publish` with the same `--companion` set; `publish` refuses an orphan and excludes declared drafts only from the staged candidate. Remove review-draft-only content before publishing; undeclared files are ordinary content. The translation consistency gate owns currency; the forge neither writes nor checks a consistency record.
 
 Each description has one primary language and zero or more explicit trigger languages; the delivery language is primary in the published description, the draft language in its review draft. Add the counterpart language only when it differs from the primary; infer no extra language from a match or review, and never repeat the primary. Third-language trigger vocabulary needs explicit adopter declaration. Preserve explicit additional languages in the same order on both sides.
 
@@ -113,7 +113,7 @@ A description change re-checks the selection projection against the source: actu
 
 ## Record
 
-Write at the location named by the adopter's standing instructions or existing decision-record mechanism (when available, use the `dsh-spec-agent-notes` skill); otherwise `record/<name>.md` under the forge directory. Write it in English; translate it per the adopter's standing instructions, or into its language without them; English needs no separate translation. The adopter owns the translation mechanism and consistency record.
+Write at the location named by the adopter's standing instructions or existing decision-record mechanism; otherwise `record/<name>.md` under the forge directory. Write it in English; translate it per the adopter's standing instructions, or into its language without them; English needs no separate translation. The adopter owns the translation mechanism and consistency record.
 
 The record states current design, not forging history. Without an existing mechanism, it states the goal; triage result and mode; create method decision or migrate source-method verdict; source revision read (repository, revision, read date; no working-copy paths); settings; disposition table (each `Replace` row's kept results/guardrails, carrying surfaces, replacement, forcing fact, verification anchor); rulings; current anchors and evidence; pages read and dates; unverified items and reasons; risks and rollback point; publish authorization state.
 
