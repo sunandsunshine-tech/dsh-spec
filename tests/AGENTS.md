@@ -20,7 +20,7 @@ retain the measured high-volume leaf work. Both budgets remain below the 30-seco
 budget.
 
 Node.js 24.11+ on the 24 line, or 26+, and the root development dependencies installed by
-`pnpm install` are required; Node.js 26 is the primary development baseline. The runner executes TypeScript directly, so no transform is needed, but the sibling-reference gate imports the root `markdown-it`, `parse5` and `yaml` packages.
+`pnpm install` are required; Node.js 26 is the primary development baseline. The runner executes TypeScript directly, so no transform is needed.
 `pnpm test` is the documented entry point.
 
 ```sh
@@ -56,8 +56,7 @@ line, and the test fails rather than skipping when either binary is absent.
 | `build-skills.test.ts` | `scripts/build-skills.ts`: a successful build that writes nothing gets a clean diagnostic instead of an ENOENT crash. |
 | `sync-baseline.test.ts` | `scripts/sync-baseline.ts`: exact gitlink resolution, depth-one cache creation and reuse, tag fallback, cooperative lock identity and cleanup, synchronous callback constraints, offline checks, extraction checkout and fail-closed preservation of foreign or dirty paths. |
 | `clean-baseline.test.ts` | `scripts/clean-baseline.ts`: cache-only dry-run planning, current-pin and borrower protection, canonical-bound quarantine restoration without breaking quarantine-bound checkouts, no-overwrite conflicts, the supported-checkout final-interval race, interrupted-state naming and age, unknown-path preservation, and proof that `.git/worktrees` and legacy submodule stores are outside scope. |
-| `verify-corpus.test.ts` | `scripts/verify-corpus.ts`: the archive baseline flag forwarded to the notes archive, sibling-reference gate output and failure propagation, and empty-value usage errors. |
-| `sibling-skill-references.test.ts` | `scripts/verify-sibling-references.ts`: exact availability forms, metadata exclusions, Markdown visible text and source lines, link/code/HTML and symlink handling, empty corpora and single-skill corpora. |
+| `verify-corpus.test.ts` | `scripts/verify-corpus.ts`: the archive baseline flag forwarded to the notes archive, notes-archive and translation-pair outcomes, timeout handling, and empty-value usage errors. |
 | `vendored-submission.test.ts` | `scripts/submit-vendored.ts`: the payload the dependency-submission endpoint requires, printed by a dry run; and the generated notice table plus each skill-root bundled-package list. |
 | `skill-spec.test.ts` | `skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs`: the mechanical half of Agent Skills conformance. |
 | `agent-notes.test.ts` | `skills/dsh-spec-agent-notes/scripts/notes.mjs`: `init`, the non-empty active Agent Note tree (folders, filenames, header, required sections, declared companions, non-default roots and symlinked paths) and the non-empty frozen archive (manifest, required companion readiness, seal, append-only baseline and sealed companions). |
