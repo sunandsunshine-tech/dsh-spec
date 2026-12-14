@@ -71,7 +71,7 @@ When the exact command, path, condition or check is unknown, do not invent it: w
 
 A heading names the class of work it contains, and a heading with no content is removed rather than filled.
 
-These minimum writing principles are a standalone subset of the project's prose rules; keep them inline as a self-contained local contract:
+These minimum writing principles are complete for instructions written through this skill; keep them inline as a self-contained local contract:
 
 - state one complete, verifiable proposition per rule, including actor, condition, action and consequence;
 - name the exact command, path, scope and completion evidence the agent must act on;
@@ -79,7 +79,7 @@ These minimum writing principles are a standalone subset of the project's prose 
 - state the current rule, not its history, and remove hedges, planning residue and rationale available at an owning link;
 - put each fact in one home and make a deferred resource discoverable only when the task needs it.
 
-The wording follows the project's prose requirements: complete propositions, required coverage, and the project's own writing rules. The way instructions are shaped and discovered follows the project's information-design requirements: decision-local placement, explicit boundaries, and practical discovery.
+Judge the content, wording and placement directly against this skill's own contract: each rule states a complete, verifiable proposition with actor, condition, action and consequence; names the exact path, command, scope and completion evidence; keeps permissions, destructive effects and required validation before the action; states the current rule without history, hedging or planning residue; gives each fact one home with a discoverable pointer; and places the rule on the surface the target host loads at the moment of decision. Keep the five writing principles and host-verified routing above inline as the complete local contract.
 
 ## Keeping it current
 

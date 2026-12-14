@@ -9,13 +9,23 @@ compatibility: "Requires Node.js 24.11+ on the 24 line or 26+ for the bundled sc
 
 Forge one Agent Skill from the request, source, or existing skill, keeping its decisions as current facts.
 
-The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Changing only prompt, instruction or reference text while an existing skill's role and structure stay settled is outside this forge: edit it directly, applying the project's information-design and prose requirements.
+The forge owns creating, rewriting or migrating a whole Agent Skill — its role, description, structure, triggers, resources and lifecycle. Changing only prompt, instruction or reference text while an existing skill's role and structure stay settled is outside this forge: edit it directly against the quality requirements below.
 
 ## Guiding principles
 
-**Context, not control.** A forged skill shapes context, not path; apply the project's information-design requirements to it, reserving control for authorization, irreversible actions, safety and required validation.
+**Context, not control.** A forged skill shapes context, not path: place rules at their decision on a runtime-accessible surface and state boundaries and completion conditions explicitly; reserve control for authorization, irreversible actions, safety and required validation.
 
 **Anchors make context judgeable.** Express context as the task demands — natural-language contract, strong type, checked script, worked example. Boundaries and verification conditions state what must stay true, what must not happen and how completion is decided; they are not a workflow. Anchoring need not be mechanically complete. Where ambiguity could affect safety, correctness or substantial irreversible consequences, state a safety fallback and trigger; otherwise state the allowed range and forbidden boundaries. The design works when context and anchors constrain the goal yet leave the route open.
+
+## Quality requirements
+
+The forge judges these directly.
+
+- **Decision clarity**: goal, decision flow, inputs, outputs, boundaries, failure/recovery paths, stopping and completion conditions.
+- **Decision-local placement**: rules sit at their decision on a runtime-accessible surface; prefer discoverable sources to preloaded catalogs; state the discovery fallback.
+- **Expression**: complete, clear, verifiable propositions (actor, condition, action, consequence); keep modality, exceptions and ownership; cut transcripts, decoration and repetition, not load-bearing facts.
+- **Deterministic guarantees**: enforce exact checks, validation, state tracking, authorization gates and other mechanical or safety-critical guarantees in scripts, schemas, gates or runtime guards where feasible; prose states constraints, not enforcement.
+- **Guardrails**: preserve authorization, safety, recovery and migration constraints, including adopter retention, reversibility and missing-capability fallback.
 
 ## Defaults
 
@@ -39,7 +49,7 @@ Each command's `--help` lists its options, the companion-declaration algorithm, 
 
 Before writing the forged skill, read [the Agent Skills index](https://agentskills.io/llms.txt) and its best-practices page, plus other linked pages on demand; write to their requirements. The linked set follows the index when read; do not keep a fixed list. Record each page read and its date; if a page cannot be read, read [the offline fallback](references/offline-skill-authoring.md) instead and record which page was unreadable. The fallback is a distilled snapshot, not a second authority; online originals win.
 
-Agent Skills best practices outrank this skill's principles and the project's prose and information-design requirements. Apply the project's prose requirements to forged prose, and its information-design requirements to instruction and context structure. On conflict, best practices decide; otherwise the more specific requirement applies: the project's information-design requirements govern prompt and context structure, while this skill governs the forging process and artifact decisions.
+Agent Skills best practices outrank this skill's principles when they conflict; otherwise the more specific rule applies. The forge owns the forged skill's quality: verify each requirement against the quality requirements above, the skill's purpose and the record's verification anchors.
 
 ### Stop
 
