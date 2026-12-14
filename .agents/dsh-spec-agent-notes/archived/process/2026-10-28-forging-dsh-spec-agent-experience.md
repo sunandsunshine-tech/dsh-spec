@@ -1,6 +1,7 @@
 # Agent Note: Forging dsh-spec-agent-experience for prompt writing
 
 Status: implemented
+Archived: 2026-12-14
 
 English | [中文](2026-10-28-forging-dsh-spec-agent-experience.zh.md)
 

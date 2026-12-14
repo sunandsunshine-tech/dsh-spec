@@ -32,19 +32,19 @@ gh skill install sunandsunshine-tech/dsh-spec "<skill>" \
 
 ## 通用协作
 
-项目开始使用编码 agent 时，安装全部五个技能。它们覆盖 agent 阅读的指令、持久性决定、文字质量和文档翻译。
+项目开始使用编码 agent 时，安装全部五个技能。它们覆盖 agent 阅读的指令、AI 信息设计、持久性决定、文字质量和文档翻译。
 
 | 技能 | 增加什么 | 推荐配套 |
 |---|---|---|
-| `dsh-spec-agent-experience` | 编写或修订提示词文本——system prompt、工具定义、现有 Agent Skill 的指令、上下文加载指令和多步工作流——使其中的信息可被发现，并高效使用上下文 | `dsh-spec-agents-md`、`dsh-spec-prose-standard` |
-| `dsh-spec-agents-md` | 把常驻指令（standing instructions）放入 `AGENTS.md`，通过指针和更新边界让文件保持准确 | `dsh-spec-agent-experience`、`dsh-spec-prose-standard` |
+| `dsh-spec-ai-information-design` | 设计、编写和审查供 AI 阅读的信息——提示词、指令、完整技能文本、CLI 帮助、错误信息以及工具或 API 描述——使其可被发现，并以合理的上下文成本支持良好决策 | `dsh-spec-agents-md`、`dsh-spec-prose-standard` |
+| `dsh-spec-agents-md` | 把常驻指令（standing instructions）放入 `AGENTS.md`，通过指针和更新边界让文件保持准确 | `dsh-spec-ai-information-design`、`dsh-spec-prose-standard` |
 | `dsh-spec-agent-notes` | 判断非平凡改动何时需要持久性决策记录，并维护其生命周期 | `dsh-spec-prose-standard`、`dsh-spec-translate-docs` |
 | `dsh-spec-prose-standard` | 让持久性文档、注释、指令和可见文案保持完整，不含推理过程或装饰 | `dsh-spec-translate-docs` |
 | `dsh-spec-translate-docs` | 通过最小更新、整篇翻译和配对检查，让 Markdown 配对文档保持同步 | `dsh-spec-prose-standard`、`dsh-spec-agent-notes` |
 
-`dsh-spec-agent-experience` 提供提示词发现规则，`dsh-spec-agents-md` 把这些规则用于常驻指令。`dsh-spec-agent-notes` 让决定有持久归属；`dsh-spec-prose-standard` 让这个归属读得清楚；`dsh-spec-translate-docs` 则让配对文档中的对应归属保持同步。这五项职责会汇入日常 agent 工作，因此本组整体安装。
+`dsh-spec-ai-information-design` 提供信息设计规则，`dsh-spec-agents-md` 把这些规则用于常驻指令。`dsh-spec-agent-notes` 让决定有持久归属；`dsh-spec-prose-standard` 让这个归属读得清楚；`dsh-spec-translate-docs` 则让配对文档中的对应归属保持同步。这五项职责会汇入日常 agent 工作，因此本组整体安装。
 
-这五个技能中，除在本包锻造的 `dsh-spec-agents-md` 外，其余都移植自 dsh。
+这五个技能中，三个移植自 dsh；`dsh-spec-agents-md` 在本包锻造，`dsh-spec-ai-information-design` 在本包新写且没有上游文本。
 
 ## 软件变更与质量
 
@@ -95,9 +95,9 @@ gh skill install sunandsunshine-tech/dsh-spec "<skill>" \
 
 | 技能 | 增加什么 | 推荐配套 |
 |---|---|---|
-| `dsh-spec-skill-forge` | 从构想、资料或已有技能锻造或修订 Agent 技能，并记录背后的决定 | `dsh-spec-agent-experience`、`dsh-spec-prose-standard`、`dsh-spec-agent-notes`、`dsh-spec-translate-docs` |
+| `dsh-spec-skill-forge` | 从构想、资料或已有技能锻造或修订 Agent 技能，并记录背后的决定 | `dsh-spec-ai-information-design`、`dsh-spec-prose-standard`、`dsh-spec-agent-notes`、`dsh-spec-translate-docs` |
 
-锻造技能负责创建、改写和迁移整个 Agent Skill。该技能的角色与结构确定后，`dsh-spec-agent-experience` 塑造其提示词或指令文本；`dsh-spec-prose-standard` 控制持久性文字；`dsh-spec-agent-notes` 记录锻造决定；`dsh-spec-translate-docs` 让相关配对文档保持同步。
+锻造技能负责创建、改写和迁移整个 Agent Skill，包括其角色、结构、触发、资源与生命周期。`dsh-spec-ai-information-design` 负责这些产物承载的 AI 可读信息，包括完整技能文本，但不负责打包生命周期；`dsh-spec-prose-standard` 控制持久性文字；`dsh-spec-agent-notes` 记录锻造决定；`dsh-spec-translate-docs` 让相关配对文档保持同步。
 
 `dsh-spec-skill-forge` 是在本包锻造的。
 

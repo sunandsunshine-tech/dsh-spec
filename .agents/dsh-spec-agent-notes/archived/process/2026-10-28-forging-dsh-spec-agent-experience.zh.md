@@ -1,6 +1,7 @@
 # Agent Note: 为提示词编写锻造 dsh-spec-agent-experience
 
 Status: implemented
+Archived: 2026-12-14
 
 [English](2026-10-28-forging-dsh-spec-agent-experience.md) | 中文
 

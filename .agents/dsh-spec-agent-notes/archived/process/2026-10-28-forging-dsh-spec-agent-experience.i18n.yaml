@@ -1,10 +1,10 @@
 # Pairing consistency record for 2026-10-28-forging-dsh-spec-agent-experience.md (references/pairing-contract.md): per heading
 # source hash plus one target signature per target outside fenced code blocks and generated regions; a target signature binds the source hash, so a source change invalidates every target until re-recorded.
 # After editing either side, bring the other along and re-record with:
-#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/implemented/process/2026-10-28-forging-dsh-spec-agent-experience.md --target <lang>
+#   node <skill-dir>/scripts/translate-pair.mjs write .agents/dsh-spec-agent-notes/archived/process/2026-10-28-forging-dsh-spec-agent-experience.md --target <lang>
 /agent-note-forging-dsh-spec-agent-experience-for-prompt-writing:
-  en: e36ed7c8d68241bf
-  zh: f2123630f6f22d45
+  en: 0f03f49f117379f1
+  zh: d5956fcd72c74270
 /agent-note-forging-dsh-spec-agent-experience-for-prompt-writing/problem:
   en: 831484d1a21e6fd3
   zh: 392dda9a6316fbd1
