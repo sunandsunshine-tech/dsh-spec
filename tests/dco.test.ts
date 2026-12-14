@@ -60,6 +60,15 @@ const DEPENDABOT_SIGNED: GhFacts = {
   verified: true,
 }
 
+/** A Dependabot commit GitHub created through its API: web-flow commits, the bot authors it. */
+const WEB_FLOW_SIGNED: GhFacts = {
+  authorType: 'Bot',
+  authorLogin: 'dependabot[bot]',
+  committerType: 'User',
+  committerLogin: 'web-flow',
+  verified: true,
+}
+
 const HUMAN_ACCOUNT: GhFacts = {
   authorType: 'User',
   authorLogin: 'someone',
@@ -985,6 +994,86 @@ test('Dependabot’s fixed trailer address is accepted when GitHub signs the com
 
     assert.equal(result.status, 0, result.output)
     assert.match(result.stdout, /dependabot\[bot\], GitHub-signed/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('a divider in a commit body does not hide the final trailer block', () => {
+  const body = [
+    'Bumps actions/setup-node from 7.1.0 to 7.2.0.',
+    '---',
+    'updated-dependencies:',
+    '- dependency-name: actions/setup-node',
+    '- dependency-version: 7.2.0',
+    '  update-type: version-update:semver-minor',
+    '...',
+    '',
+    `Signed-off-by: ${BOT_NAME} <${BOT_TRAILER_ADDRESS}>`,
+  ].join('\n')
+  const fixture = signed(`${BOT_NAME} <${BOT_AUTHOR}>`, body)
+  try {
+    const result = gate(fixture, stubGh(fixture, DEPENDABOT_SIGNED))
+
+    assert.equal(result.status, 0, result.output)
+    assert.match(result.stdout, /dependabot\[bot\], GitHub-signed/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('a divider in a commit body does not supply a missing sign-off', () => {
+  const body = [
+    'Bumps a dependency.',
+    '---',
+    'updated-dependencies:',
+    '- dependency-name: example',
+    '...',
+    '',
+    'Reviewed-by: someone',
+  ].join('\n')
+  const fixture = signed(`${BOT_NAME} <${BOT_AUTHOR}>`, body)
+  try {
+    const result = gate(fixture, stubGh(fixture, DEPENDABOT_SIGNED))
+
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.stderr, /no Signed-off-by trailer in the final trailer block/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('GitHub’s web-flow committer is accepted when the bot authors the commit', () => {
+  const fixture = signed(`${BOT_NAME} <${BOT_AUTHOR}>`, `Signed-off-by: ${BOT_NAME} <${BOT_TRAILER_ADDRESS}>`)
+  try {
+    const result = gate(fixture, stubGh(fixture, WEB_FLOW_SIGNED))
+
+    assert.equal(result.status, 0, result.output)
+    assert.match(result.stdout, /committer web-flow, GitHub-signed/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('a web-flow committer needs GitHub to resolve the author to that bot', () => {
+  const fixture = signed(`${BOT_NAME} <${BOT_AUTHOR}>`, `Signed-off-by: ${BOT_NAME} <${BOT_TRAILER_ADDRESS}>`)
+  try {
+    const result = gate(fixture, stubGh(fixture, { ...WEB_FLOW_SIGNED, authorType: 'User', authorLogin: 'someone' }))
+
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.stderr, /not an allowlisted bot signer/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('a web-flow committer without GitHub’s signature is refused', () => {
+  const fixture = signed(`${BOT_NAME} <${BOT_AUTHOR}>`, `Signed-off-by: ${BOT_NAME} <${BOT_TRAILER_ADDRESS}>`)
+  try {
+    const result = gate(fixture, stubGh(fixture, { ...WEB_FLOW_SIGNED, verified: false }))
+
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.stderr, /not signed by GitHub/)
   } finally {
     fixture.dispose()
   }

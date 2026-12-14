@@ -50,8 +50,10 @@ pnpm run test:watch
 
 node scripts/verify-dco.ts --base=<ref> --head=<sha> [--pr-title=<text>]
   # every unfolded final-block Signed-off-by matches the author or committer; CRLF and CR normalize
-  # to LF first. A bot identity named by the author address or a sign-off requires GitHub's matching
-  # committer account and verified signature. Default PR mode rejects every manual tracker suffix
+  # to LF first. A bot identity named by the author address or a sign-off requires a GitHub-verified
+  # signature plus a GitHub account attribution of that bot: as the committer, or, for a commit
+  # GitHub created through its own web-flow account, as the author. Default PR mode rejects every
+  # manual tracker suffix
   # using Git's actual subject. The explicit --mode=squash-commit check requires one commit with one
   # parent and one canonical positive unpadded suffix at the true end. Dependabot's fixed
   # support@github.com trailer is the one bot exception.
@@ -98,7 +100,7 @@ The repository develops and checks on Node.js 26; shipped scripts support `^24.1
 - When squash-merging, supply both the final subject and body explicitly with `gh pr merge --subject '<type(scope): summary> (#<pr>)' --body-file <path>`. The body ends in one contiguous final trailer block containing every `Assisted-by:` and `Signed-off-by:`; `main` CI verifies the landed commit in `squash-commit` mode because GitHub's default message construction can separate those trailers.
 - Draft pull-request intermediate pushes carry `[skip ci]` in the commit message by default. A skipped head has no complete remote-check evidence. Remove the directive only when that exact head currently needs remote CI; before marking a pull request ready, push a head without `[skip ci]` and wait for full CI to succeed on that exact commit. Do not use skip to bypass known failures, CI configuration changes, or integration boundaries.
 - Before adding `Signed-off-by:` to an AI-assisted commit, read `.github/dco-authors.yml` from the PR head and run `node scripts/dco-authorization.ts status` for the commit author's or committer's exact name and email. A listed identity authorizes standing agent-recorded sign-off. An unlisted identity requires a prominent prompt and an explicit human choice: one-time delegated sign-off for this PR, which adds the trailer without changing the roster, or standing sign-off, which adds the exact GitHub user id, signer name, email and date to the roster. General task authorization, historical DCO trailers and account ownership do not establish DCO authorization. Do not infer either choice; stop before adding `Signed-off-by:` until the human answers. Run `node scripts/dco-authorization.ts check` after changing the roster.
-- Every AI-assisted commit records each distinct agent/model pair as `Assisted-by: <agent-name> (<model-id>)`, keeps every such line in the final trailer block, records each pair once, and still carries the DCO `Signed-off-by:`. Use the runtime's exact model identifier or `unknown`; roles and tools belong in the pull request's AI Usage section. [The Assisted-by decision](.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-assisted-by-names-agent-and-model.md) owns the format and rationale. The sole fixed-address DCO exception is [Dependabot's `support@github.com` sign-off](.agents/dsh-spec-agent-notes/implemented/process/2026-10-13-dependabot-signs-with-a-fixed-address.md), accepted only after GitHub resolves the committer as that bot and verifies its signature.
+- Every AI-assisted commit records each distinct agent/model pair as `Assisted-by: <agent-name> (<model-id>)`, keeps every such line in the final trailer block, records each pair once, and still carries the DCO `Signed-off-by:`. Use the runtime's exact model identifier or `unknown`; roles and tools belong in the pull request's AI Usage section. [The Assisted-by decision](.agents/dsh-spec-agent-notes/implemented/process/2026-12-01-assisted-by-names-agent-and-model.md) owns the format and rationale. The sole fixed-address DCO exception is [Dependabot's `support@github.com` sign-off](.agents/dsh-spec-agent-notes/implemented/process/2026-10-13-dependabot-signs-with-a-fixed-address.md), accepted only after GitHub attributes the commit to that bot, as author or committer, and verifies the signature.
 
 ## Boundaries
 
