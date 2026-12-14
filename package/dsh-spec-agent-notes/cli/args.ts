@@ -8,10 +8,20 @@
 // Command-line parsing for the notes gate: the usage text, the option grammar and the checks
 // that keep each command's options to the set that command accepts.
 
-import { COMPANION, DATE, MAX_PREFLIGHT_TIMEOUT_MS } from '../constants.ts'
+import {
+  CLASSES,
+  COMPANION,
+  DATE,
+  isClassKind,
+  isLifecycle,
+  LIFECYCLES,
+  MAX_PREFLIGHT_TIMEOUT_MS,
+  type ClassKind,
+  type Lifecycle,
+} from '../constants.ts'
 import { validDate } from '../format.ts'
 
-export type Command = 'init' | 'check' | 'archive'
+export type Command = 'init' | 'check' | 'archive' | 'list'
 
 export interface MemberMapping {
   source: string
@@ -25,6 +35,8 @@ export interface Options {
   formatAdopted: string | undefined
   companions: string[]
   members: MemberMapping[]
+  lifecycles: Lifecycle[]
+  classes: ClassKind[]
   prepare: boolean
   write: boolean
   expectPlan: string | undefined
@@ -44,10 +56,11 @@ export function usageError(message: string): never {
 
 export const USAGE = `usage: notes.mjs <command> [options]
 
-Initialize, check the active Agent Note tree, or check and seal the frozen archive of a project that uses this skill.
+Initialize, list or check the active Agent Note tree, or check and seal the frozen archive of a project that uses this skill.
 
 commands:
   init      create the notes tree skeleton once: lifecycle and class folders, archived class folders, .gitkeep placeholders
+  list      list active notes read-only: one notes-root-relative path per line, or a JSON summary; no file or index is written
   check     check the active tree: lifecycle and class folders, filenames, header, skeleton, alternatives, companions
   archive   check the frozen archive: class directories, manifest, sealed content, append-only baseline
   archive --prepare
@@ -59,6 +72,9 @@ commands:
 options:
   --root <dir>         notes root, resolved against the project root (default: .agents/dsh-spec-agent-notes)
   --companion <suffix> a companion suffix kept beside each note (repeatable; e.g. .zh.md, .i18n.yaml)
+  --lifecycle <name>   restrict list to one lifecycle (repeatable: proposed, implemented, rejected; list only)
+  --class <kind>       restrict list to one class (repeatable: feature, bug-fix, simplification, architecture,
+                       process, testing; list only)
   --member <source>=<companion>
                        path-scoped unit membership; repeatable. Paths are relative to the notes root
                        for check and to the archive root for archive.
@@ -86,6 +102,7 @@ options:
 The project root is the Git checkout root of the working directory; Git is required.
 The archive root is always <notes root>/archived. Verification requires the manifest to be tracked by Git when it lists artifacts.
 The archive baseline is read from Git; sealing and verification fail closed when it cannot be read.
+list writes nothing and creates no index; an empty matching set prints nothing and exits 0, while a missing or unreadable notes root exits 1.
 
 exit: 0 every check passed · 1 rule violations · 2 usage error`
 
@@ -97,6 +114,8 @@ export function parseArgs(argv: readonly string[]): Options {
     formatAdopted: undefined,
     companions: [],
     members: [],
+    lifecycles: [],
+    classes: [],
     prepare: false,
     write: false,
     expectPlan: undefined,
@@ -182,6 +201,22 @@ export function parseArgs(argv: readonly string[]): Options {
       options.companions.push(companionValue)
       continue
     }
+    const lifecycleValue = take('--lifecycle')
+    if (lifecycleValue !== undefined) {
+      if (!isLifecycle(lifecycleValue)) {
+        usageError(`--lifecycle must be one of ${LIFECYCLES.join(', ')}, got ${JSON.stringify(lifecycleValue)}`)
+      }
+      options.lifecycles.push(lifecycleValue)
+      continue
+    }
+    const classValue = take('--class')
+    if (classValue !== undefined) {
+      if (!isClassKind(classValue)) {
+        usageError(`--class must be one of ${CLASSES.join(', ')}, got ${JSON.stringify(classValue)}`)
+      }
+      options.classes.push(classValue)
+      continue
+    }
     const memberValue = take('--member')
     if (memberValue !== undefined) {
       const separator = memberValue.indexOf('=')
@@ -246,8 +281,27 @@ export function parseArgs(argv: readonly string[]): Options {
   if (options.help) return options
   if (positionals.length !== 1) usageError(`expected one command, got ${positionals.length}`)
   const command = positionals[0]
-  if (command !== 'init' && command !== 'check' && command !== 'archive') usageError(`unknown command: ${command}`)
+  if (command !== 'init' && command !== 'check' && command !== 'archive' && command !== 'list')
+    usageError(`unknown command: ${command}`)
   options.command = command
+  if (options.command === 'list') {
+    const unsupported =
+      options.prepare ||
+      options.write ||
+      options.expectPlan !== undefined ||
+      options.preflightCommand !== undefined ||
+      options.preflightArgs.length > 0 ||
+      options.preflightTimeoutMs !== undefined ||
+      options.preflightMaxOutputBytes !== undefined ||
+      options.baseRef !== undefined ||
+      options.formatAdopted !== undefined ||
+      options.members.length > 0
+    if (unsupported) {
+      usageError(
+        'list takes --root, --companion, --lifecycle, --class and --json; member, format and seal options belong to check or archive',
+      )
+    }
+  }
   if (
     options.command === 'check' &&
     (options.prepare ||
@@ -257,12 +311,19 @@ export function parseArgs(argv: readonly string[]): Options {
       options.preflightArgs.length > 0 ||
       options.preflightTimeoutMs !== undefined ||
       options.preflightMaxOutputBytes !== undefined ||
-      options.baseRef !== undefined)
+      options.baseRef !== undefined ||
+      options.lifecycles.length > 0 ||
+      options.classes.length > 0)
   ) {
-    usageError('check takes --root, --companion, --format-adopted and --json; seal options belong to archive')
+    usageError(
+      'check takes --root, --companion, --member, --format-adopted and --json; lifecycle filters belong to list, seal options belong to archive',
+    )
   }
   if (options.command === 'archive' && options.formatAdopted !== undefined) {
     usageError('--format-adopted belongs to check')
+  }
+  if (options.command === 'archive' && (options.lifecycles.length > 0 || options.classes.length > 0)) {
+    usageError('--lifecycle and --class belong to list')
   }
   if (options.command === 'archive' && options.prepare && options.write) {
     usageError('archive takes --prepare or --write, not both')
@@ -305,7 +366,9 @@ export function parseArgs(argv: readonly string[]): Options {
       options.baseRef !== undefined ||
       options.formatAdopted !== undefined ||
       options.companions.length > 0 ||
-      options.members.length > 0)
+      options.members.length > 0 ||
+      options.lifecycles.length > 0 ||
+      options.classes.length > 0)
   ) {
     usageError('init takes --root and --json only')
   }

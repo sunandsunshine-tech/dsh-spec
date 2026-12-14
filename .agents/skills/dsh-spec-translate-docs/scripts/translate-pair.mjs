@@ -15646,6 +15646,7 @@ function renderTranslationPairingRecord(source, record) {
 * @throws Error when an existing record names a different source language.
 */
 function updateTranslationPairingRecord(recorded, sourceCode, targetCode, computed) {
+	if (sourceCode === targetCode) throw new Error("source language " + JSON.stringify(sourceCode) + " cannot equal target language " + JSON.stringify(targetCode));
 	if (recorded !== void 0 && recorded.sourceCode !== sourceCode) throw new Error("record source language is " + JSON.stringify(recorded.sourceCode) + ", not " + JSON.stringify(sourceCode));
 	const entries = /* @__PURE__ */ new Map();
 	for (const [key, hashes] of computed) {
@@ -16884,19 +16885,19 @@ async function runGit(root, args) {
 	});
 }
 /** Quote one shell argument so a copied command runs in the same shell. */
-function shellQuote(value) {
+function shellQuote$1(value) {
 	return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 /** The standing-instructions flags a generated command repeats, so it runs as printed. */
 function commandFlags(corpus) {
 	const flags = [
-		...corpus.select.map((glob) => " --select " + shellQuote(glob)),
-		...corpus.skip.map((glob) => " --skip " + shellQuote(glob)),
-		...corpus.unpaired.map((glob) => " --unpaired " + shellQuote(glob)),
-		...corpus.generated.map((glob) => " --generated " + shellQuote(glob)),
-		...(corpus.terminology ?? []).map(({ code, path }) => " --terminology " + shellQuote(code + "=" + path))
+		...corpus.select.map((glob) => " --select " + shellQuote$1(glob)),
+		...corpus.skip.map((glob) => " --skip " + shellQuote$1(glob)),
+		...corpus.unpaired.map((glob) => " --unpaired " + shellQuote$1(glob)),
+		...corpus.generated.map((glob) => " --generated " + shellQuote$1(glob)),
+		...(corpus.terminology ?? []).map(({ code, path }) => " --terminology " + shellQuote$1(code + "=" + path))
 	];
-	if (corpus.root !== process.cwd()) flags.push(" --root " + shellQuote(corpus.root));
+	if (corpus.root !== process.cwd()) flags.push(" --root " + shellQuote$1(corpus.root));
 	return flags.join("");
 }
 /** Run one Git subprocess against the project root, or undefined when Git cannot answer. */
@@ -16914,6 +16915,24 @@ async function git(root, args, allowedExitCodes = [0]) {
 	const result = await runGit(root, args);
 	if (!allowedExitCodes.includes(result.status ?? -1)) throw new Error("git " + args.join(" ") + " failed: " + result.stderr.toString("utf8"));
 	return result.stdout.toString("utf8");
+}
+async function inspectGit(root) {
+	try {
+		const result = await runGit(root, ["rev-parse", "--is-inside-work-tree"]);
+		const stdout = result.stdout.toString("utf8").trim();
+		if (result.status === 0 && stdout === "true") return { kind: "available" };
+		const stderr = result.stderr.toString("utf8").trim();
+		return {
+			kind: "repository-unavailable",
+			reason: stderr !== "" ? stderr : stdout === "false" ? "not a Git work tree" : "git rev-parse exited " + String(result.status ?? -1)
+		};
+	} catch (error) {
+		if (error instanceof CommandTimeoutError || error instanceof CommandTerminationError) throw error;
+		return {
+			kind: "unavailable",
+			reason: error instanceof Error ? error.message : String(error)
+		};
+	}
 }
 /**
 * Whether the record's selected target matches the pair's current contents.
@@ -17015,14 +17034,24 @@ async function diffTexts(root, before, after) {
 * @returns a promise for the drifted state, or a precondition message.
 */
 async function loadPairState(corpus, paths, record, sourceCurrent, counterpartCurrent) {
-	const confirmed = await lastConfirmed(corpus, paths, record);
-	if (confirmed !== void 0) return {
-		sourceDrifted: maskGeneratedRegions(sourceCurrent) !== maskGeneratedRegions(confirmed.source),
-		counterpartDrifted: maskGeneratedRegions(counterpartCurrent) !== maskGeneratedRegions(confirmed.counterpart),
-		sourceLast: confirmed.source,
-		counterpartLast: confirmed.counterpart
-	};
 	const parsed = parseTranslationPairingRecord(record);
+	const gitState = await inspectGit(corpus.root);
+	if (gitState.kind === "available") {
+		const confirmed = await lastConfirmed(corpus, paths, record);
+		if (confirmed !== void 0) return {
+			sourceDrifted: maskGeneratedRegions(sourceCurrent) !== maskGeneratedRegions(confirmed.source),
+			counterpartDrifted: maskGeneratedRegions(counterpartCurrent) !== maskGeneratedRegions(confirmed.counterpart),
+			sourceLast: confirmed.source,
+			counterpartLast: confirmed.counterpart
+		};
+	} else if (parsed !== void 0 && recordMatches(parsed, corpus, paths, sourceCurrent, counterpartCurrent)) return {
+		sourceDrifted: false,
+		counterpartDrifted: false,
+		sourceLast: sourceCurrent,
+		counterpartLast: counterpartCurrent
+	};
+	else if (gitState.kind === "unavailable") return paths.source + " [" + paths.target.code + "]: brief needs Git history to recover the last-confirmed pair, but Git could not be run (" + gitState.reason + "); install Git or make the git executable available on PATH. Nothing was assumed consistent.";
+	else return paths.source + " [" + paths.target.code + "]: brief needs the pair's Git history, but " + corpus.root + " is not a readable Git work tree (" + gitState.reason + "); run brief from the repository that holds the pair's history, or pass the correct --root. Nothing was assumed consistent.";
 	if (parsed !== void 0 && recordMatches(parsed, corpus, paths, sourceCurrent, counterpartCurrent)) return {
 		sourceDrifted: false,
 		counterpartDrifted: false,
@@ -17151,9 +17180,9 @@ function renderBrief(plan, terminology) {
 		diff: plan.diff,
 		scope: plan.scope,
 		terminology: relevantTerminologyRows(terminology, plan.direction, plan.changedText, plan.sourceLanguage),
-		recordCommand: COMMAND + " write " + shellQuote(paths.source) + " --target " + shellQuote(paths.target.code + "=" + paths.target.name) + plan.contextFlags,
-		checkCommand: COMMAND + " check " + shellQuote(paths.source) + " --target " + shellQuote(paths.target.code + "=" + paths.target.name) + plan.contextFlags,
-		applyCommand: COMMAND + " brief " + shellQuote(paths.source) + " --target " + shellQuote(paths.target.code + "=" + paths.target.name) + plan.contextFlags + " --apply"
+		recordCommand: COMMAND + " write " + shellQuote$1(paths.source) + " --target " + shellQuote$1(paths.target.code + "=" + paths.target.name) + plan.contextFlags,
+		checkCommand: COMMAND + " check " + shellQuote$1(paths.source) + " --target " + shellQuote$1(paths.target.code + "=" + paths.target.name) + plan.contextFlags,
+		applyCommand: COMMAND + " brief " + shellQuote$1(paths.source) + " --target " + shellQuote$1(paths.target.code + "=" + paths.target.name) + plan.contextFlags + " --apply"
 	});
 }
 /** The structural violations of one planned mechanical update; empty when it is safe to write. */
@@ -17206,7 +17235,7 @@ const USAGE = [
 	"Options:",
 	"  --target <lang>[=<display>]   target language, repeatable (default: zh=中文)",
 	"  --require-target <lang>[=<display>]  require the target for selected sources (check/list)",
-	"  --source-lang <code>[=<display>]  source language for a first record",
+	"  --source-lang <code>[=<display>]  source language for a first record (default: en; must differ from every target)",
 	"  --select <glob>               select existing pairs by source path, repeatable",
 	"  --skip <glob>                 skip source paths, repeatable",
 	"  --unpaired <glob>             exclude locale-selected pages from pairing, repeatable",
@@ -17222,7 +17251,42 @@ const USAGE = [
 	"  region splice <file> --slug <slug> --body <file|->"
 ].join("\n");
 var UsageError = class extends Error {};
-const TARGET_SELECTION_HINT = "a non-default target needs --target <lang>";
+function shellQuote(value) {
+	return "'" + value.replace(/'/g, "'\\''") + "'";
+}
+/** Quote one shell argument only when plain shell text is not exact. */
+function commandArg(value) {
+	return /^[A-Za-z0-9_./:=+-]+$/.test(value) ? value : shellQuote(value);
+}
+/** The executable repair command for a write whose source and target languages collide. */
+function sourceTargetRepairCommand(options) {
+	const args = [];
+	for (let index = 0; index < options.rawArgs.length; index += 1) {
+		const arg = options.rawArgs[index];
+		if (arg === "--source-lang") {
+			index += 1;
+			continue;
+		}
+		args.push(arg);
+	}
+	args.push("--source-lang", "zh=中文");
+	return "node " + shellQuote(process.argv[1] !== void 0 ? resolve(process.argv[1]) : "<skill-dir>/scripts/translate-pair.mjs") + " " + args.map(commandArg).join(" ");
+}
+function sourceTargetMessage(options, source, target, sourceCode) {
+	const origin = options.sourceLanguage === void 0 ? " (the default when --source-lang is omitted)" : " (from --source-lang)";
+	return source + " [" + target + "]: target language " + JSON.stringify(target) + " equals the resolved source language " + JSON.stringify(sourceCode) + origin + "; a source cannot be its own target. If the source language is actually another language, rerun with its actual source language, e.g. `" + sourceTargetRepairCommand(options) + "` (replace zh=中文 with the actual <code>[=<display>]; when this invocation covers several sources with different source languages, narrow it with --select or named pairs). If the source really is " + JSON.stringify(sourceCode) + ", choose a target language other than " + JSON.stringify(sourceCode) + ".";
+}
+function emptySelectionDiagnostic(corpus, argument, verb) {
+	const source = normalizePairArgument(argument);
+	const sourceExists = corpus.fileExists(source);
+	const counterpartExists = corpus.recognized.some((target) => corpus.fileExists(pairPaths(source, target).counterpart));
+	const recordExists = corpus.fileExists(recordPath(source));
+	const prefix = verb === "check" ? "check " + argument + ": " : "no pair was selected for " + argument + ": ";
+	const suffix = verb === "check" ? "; check reports existing pairs only and nothing to check is not a green check." : "; list reports existing pairs only.";
+	if (sourceExists && !counterpartExists && !recordExists) return prefix + "no existing pair - " + source + " is a source-only document with no counterpart or consistency record" + suffix + (verb === "check" ? " Bring the counterpart along through the whole-document path and record it with write --target <lang> --source-lang <code>; for a declared completeness policy across sources, run check --require-target <lang> with a corpus scope such as --select <glob>." : "");
+	if (!sourceExists && !counterpartExists && !recordExists) return prefix + "no existing pair - no counterpart or consistency record exists for " + source + " and the source file is missing" + suffix;
+	return prefix + "no complete existing pair could be selected for " + source + (recordExists ? " (the consistency record has no usable target entry or is malformed)" : "") + suffix;
+}
 function assertGlob(flag, pattern) {
 	let brackets = 0;
 	let braces = 0;
@@ -17263,10 +17327,12 @@ function parseOptions(argv) {
 		regionAction: void 0,
 		regionFile: void 0,
 		regionSlug: void 0,
-		regionBody: void 0
+		regionBody: void 0,
+		rawArgs: []
 	};
 	const verb = argv[0];
 	if (verb === void 0 || verb.startsWith("-")) throw new UsageError("a verb is required");
+	options.rawArgs = [...argv];
 	let index = 1;
 	if (verb === "region") {
 		options.regionAction = argv[index];
@@ -17434,7 +17500,7 @@ function selected(options, corpus) {
 function assertNamedSelections(options, corpus, verb) {
 	for (const argument of options.pairs) {
 		if (selectPairs(argument, corpus.declared, options.restrict, (source) => corpus.existingTargets(source)).length > 0) continue;
-		throw new UsageError(verb === "check" ? "check selected no existing pair; nothing to check is not a green check; " + TARGET_SELECTION_HINT : verb === "write" ? "write named no existing pair; nothing to record" : "brief selected no existing pair; nothing to brief is not a green brief");
+		throw new UsageError(verb === "check" ? emptySelectionDiagnostic(corpus, argument, "check") : verb === "write" ? "write named no existing pair; nothing to record" : "brief selected no existing pair; nothing to brief is not a green brief");
 	}
 }
 function passesFilters(options, source) {
@@ -17466,7 +17532,10 @@ function namedPairAbsent(options, paths) {
 function verbList(options) {
 	const corpus = corpusOf(options);
 	const pairs = addRequiredTargets(options, corpus, options.pairs.length > 0 ? selected(options, corpus) : discoveredPairs(options, corpus));
-	if (options.pairs.length > 0 && pairs.length === 0) console.error("translate-pair: no pair was selected for " + options.pairs.join(", ") + "; a non-default target needs --target <lang>");
+	if (options.pairs.length > 0 && pairs.length === 0) for (const argument of options.pairs) {
+		if (selectPairs(argument, corpus.declared, options.restrict, (source) => corpus.existingTargets(source)).length > 0) continue;
+		console.error("translate-pair: " + emptySelectionDiagnostic(corpus, argument, "list"));
+	}
 	const counts = {
 		ok: 0,
 		"out-of-sync": 0,
@@ -17487,7 +17556,7 @@ function verbCheck(options) {
 	if (options.pairs.length > 0) {
 		for (const paths of pairs) if (namedPairAbsent(options, paths)) throw new UsageError(paths.source + " [" + paths.target.code + "] names no pair on disk");
 	}
-	if (pairs.length === 0) throw new UsageError("check selected no existing pair; nothing to check is not a green check" + (options.pairs.length > 0 ? "; " + TARGET_SELECTION_HINT : ""));
+	if (pairs.length === 0) throw new UsageError("check selected no existing pair; nothing to check is not a green check");
 	const problems = [];
 	for (const paths of pairs) problems.push(...checkPair(corpus, paths).errors);
 	if (problems.length > 0) {
@@ -17525,6 +17594,7 @@ function verbWrite(options) {
 		}
 		if (parsed !== void 0 && options.sourceLanguage !== void 0 && parsed.sourceCode !== options.sourceLanguage.code) throw new UsageError(recordPath(source) + ": record source language is " + JSON.stringify(parsed.sourceCode) + ", not " + JSON.stringify(options.sourceLanguage.code));
 		const sourceCode = parsed?.sourceCode ?? options.sourceLanguage?.code ?? DEFAULT_SOURCE_LANGUAGE.code;
+		for (const paths of group) if (paths.target.code === sourceCode) throw new UsageError(sourceTargetMessage(options, source, paths.target.code, sourceCode));
 		let record = parsed;
 		if (options.all && parsed !== void 0) {
 			const present = /* @__PURE__ */ new Set();

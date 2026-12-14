@@ -6,7 +6,7 @@
  * `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`); the skill-root
  * THIRD_PARTY_NOTICES names the upstream paths and the relation.
  */
-// Bundled checks for the dsh-spec-agent-notes skill: init, the active Agent Note tree and the frozen archive.
+// Bundled checks for the dsh-spec-agent-notes skill: init, the active Agent Note tree, read-only listing and the frozen archive.
 //
 // dependencies   none; node: builtins only
 // runtime        Node.js 24.11+ on the 24 line or 26+; the project must be a Git checkout
@@ -27,27 +27,33 @@ import {
   type Violation,
 } from './guards.ts'
 import { initCommand, type InitResult } from './init.ts'
+import { listActiveTree, type ListResult } from './list.ts'
 import { walkActiveTree, type CheckResult } from './structure.ts'
 
-type CommandResult = InitResult | CheckResult | ArchiveResult
+type CommandResult = InitResult | CheckResult | ListResult | ArchiveResult
 
 interface Summary {
   command: string | undefined
   root: string | null
   ok: boolean
-  violations: Violation[]
+  violations?: Violation[]
   created?: number
   notes?: number
   companions?: number
   artifacts?: number
   sealed?: number
   plan?: ArchiveSealPlan
+  total?: number
+  paths?: string[]
+  hint?: string
 }
 
 async function runCommand(options: Options, layout: ProjectLayout, paths: NotesPaths): Promise<CommandResult> {
   if (options.command === 'init') return initCommand(layout, paths.root)
   if (options.command === 'check')
     return walkActiveTree(layout, paths.root, options.companions, options.members, options.formatAdopted)
+  if (options.command === 'list')
+    return listActiveTree(layout, paths.root, options.companions, options.lifecycles, options.classes)
   return await archiveCommand(layout, paths, options)
 }
 
@@ -95,25 +101,32 @@ async function main(): Promise<void> {
   const result = await runCommand(options, layout, paths)
   const ok = result.errors.length === 0
   const effectiveRoot = result.command === 'init' ? result.root : paths.root
+  const details =
+    result.command === 'init'
+      ? { created: result.actions.length }
+      : result.command === 'check'
+        ? { notes: result.notes, companions: result.companionFiles }
+        : result.command === 'list'
+          ? { total: result.paths.length, paths: result.paths }
+          : {
+              artifacts: result.summary.artifacts,
+              sealed: result.summary.sealed,
+              ...(result.summary.plan === undefined ? {} : { plan: result.summary.plan }),
+            }
   const summary: Summary = {
     command: label,
     root: display(projectRoot, effectiveRoot),
     ok,
-    violations: result.errors,
-    ...(result.command === 'init'
-      ? { created: result.actions.length }
-      : result.command === 'check'
-        ? { notes: result.notes, companions: result.companionFiles }
-        : {
-            artifacts: result.summary.artifacts,
-            sealed: result.summary.sealed,
-            ...(result.summary.plan === undefined ? {} : { plan: result.summary.plan }),
-          }),
+    ...(result.command === 'list' && ok ? {} : { violations: result.errors }),
+    ...details,
+    ...(result.command === 'archive' && result.hint !== undefined ? { hint: result.hint } : {}),
   }
   if (options.json) {
     console.log(JSON.stringify(summary, null, 2))
   } else if (ok) {
-    if (result.command === 'init') {
+    if (result.command === 'list') {
+      for (const path of result.paths) console.log(path)
+    } else if (result.command === 'init') {
       console.log(
         result.actions.length === 0
           ? 'ok   init — already initialized at ' + summary.root
@@ -151,6 +164,7 @@ async function main(): Promise<void> {
   } else {
     console.log('FAIL ' + label + ' — ' + result.errors.length + ' violation(s)')
     for (const error of result.errors) console.log('  - ' + error)
+    if (result.command === 'archive' && result.hint !== undefined) console.log('hint: ' + result.hint)
   }
   process.exitCode = ok ? 0 : 1
 }

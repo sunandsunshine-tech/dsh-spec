@@ -97,6 +97,31 @@ async function git(root: string, args: string[], allowedExitCodes: number[] = [0
   return result.stdout.toString('utf8')
 }
 
+/** Whether Git can read the project's history; distinguishes an unusable Git from an uncommitted pair. */
+type GitState =
+  | { kind: 'available' }
+  | { kind: 'unavailable'; reason: string }
+  | { kind: 'repository-unavailable'; reason: string }
+
+async function inspectGit(root: string): Promise<GitState> {
+  try {
+    const result = await runGit(root, ['rev-parse', '--is-inside-work-tree'])
+    const stdout = result.stdout.toString('utf8').trim()
+    if (result.status === 0 && stdout === 'true') return { kind: 'available' }
+    const stderr = result.stderr.toString('utf8').trim()
+    const reason =
+      stderr !== ''
+        ? stderr
+        : stdout === 'false'
+          ? 'not a Git work tree'
+          : 'git rev-parse exited ' + String(result.status ?? -1)
+    return { kind: 'repository-unavailable', reason }
+  } catch (error) {
+    if (error instanceof CommandTimeoutError || error instanceof CommandTerminationError) throw error
+    return { kind: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /**
  * Whether the record's selected target matches the pair's current contents.
  * @param record - parsed aggregate record.
@@ -241,16 +266,46 @@ export async function loadPairState(
   sourceCurrent: string,
   counterpartCurrent: string,
 ): Promise<PairRuntimeState | string> {
-  const confirmed = await lastConfirmed(corpus, paths, record)
-  if (confirmed !== undefined) {
-    return {
-      sourceDrifted: maskGeneratedRegions(sourceCurrent) !== maskGeneratedRegions(confirmed.source),
-      counterpartDrifted: maskGeneratedRegions(counterpartCurrent) !== maskGeneratedRegions(confirmed.counterpart),
-      sourceLast: confirmed.source,
-      counterpartLast: confirmed.counterpart,
-    }
-  }
   const parsed = parseTranslationPairingRecord(record)
+  const gitState = await inspectGit(corpus.root)
+  if (gitState.kind === 'available') {
+    const confirmed = await lastConfirmed(corpus, paths, record)
+    if (confirmed !== undefined) {
+      return {
+        sourceDrifted: maskGeneratedRegions(sourceCurrent) !== maskGeneratedRegions(confirmed.source),
+        counterpartDrifted: maskGeneratedRegions(counterpartCurrent) !== maskGeneratedRegions(confirmed.counterpart),
+        sourceLast: confirmed.source,
+        counterpartLast: confirmed.counterpart,
+      }
+    }
+  } else if (parsed !== undefined && recordMatches(parsed, corpus, paths, sourceCurrent, counterpartCurrent)) {
+    return {
+      sourceDrifted: false,
+      counterpartDrifted: false,
+      sourceLast: sourceCurrent,
+      counterpartLast: counterpartCurrent,
+    }
+  } else if (gitState.kind === 'unavailable') {
+    return (
+      paths.source +
+      ' [' +
+      paths.target.code +
+      ']: brief needs Git history to recover the last-confirmed pair, but Git could not be run (' +
+      gitState.reason +
+      '); install Git or make the git executable available on PATH. Nothing was assumed consistent.'
+    )
+  } else {
+    return (
+      paths.source +
+      ' [' +
+      paths.target.code +
+      "]: brief needs the pair's Git history, but " +
+      corpus.root +
+      ' is not a readable Git work tree (' +
+      gitState.reason +
+      "); run brief from the repository that holds the pair's history, or pass the correct --root. Nothing was assumed consistent."
+    )
+  }
   if (parsed !== undefined && recordMatches(parsed, corpus, paths, sourceCurrent, counterpartCurrent)) {
     return {
       sourceDrifted: false,

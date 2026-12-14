@@ -15,57 +15,58 @@ This skill runs when a persistent project instruction, the user or the responsib
 
 Apply this skill's use-site default only when neither the request nor existing project instructions choose one. Treat existing instructions as authoritative read-only input; do not ask for, create, modify, or copy instructions merely to select a default.
 
-## What this skill is
+## Decide the work before editing
 
-A self-contained mechanism for a corpus of paired Markdown documents: the skill entry, three references, and one bundled script. `<skill-dir>` is the directory containing this `SKILL.md`; run the script from the project root. The script is parameter-driven; the pairing contract owns the options, their defaults and the override rules. The check verifies existing pairs by default: file structure, Markdown structure, generated-region equality and the recorded hashes. It does not decide independently that a source should have a counterpart; that decision belongs to the standing instructions, the user, or the workflow responsible for the document scope and reaches the command as an explicit `--require-target`.
+Decide the semantic scope first; record, switcher and check mechanics follow the chosen path.
 
-## Choose targets
+1. **Confirm authorization and scope.** Work only on pairs selected by the request, project instructions or responsible workflow, or a new pair explicitly authorized there. A paired-document change puts both sides in the work set; do not widen beyond the documents selected by the project instructions, the user or the responsible workflow. With no pair scope, do not activate or create pairing artifacts.
+2. **Identify the authored side and source language.** The changed side is the authored side for this update. Once a record exists, the source language is the code on its source hash line. For a first record pass `--source-lang <code>[=<display>]` explicitly whenever the source is not English; it defaults to `en` only when omitted, and the record stores the code, never the display. A source cannot be its own target: `write` rejects a target equal to the resolved source language before writing anything (exit 2), prints a repair command with the explicit `--source-lang`, and suggests another target if the source really is that language.
+3. **Resolve the target set explicitly.** Resolve one target set per source in the contract's order (current request, existing project instruction, complete pairs in the same owner-defined class or scope, primary agent's known user language, no target) and pass explicit `--target` values; the script never infers a target. The mechanical default is `zh` (`中文`); a non-default target carries a display name (`--target ja=日本語`). Targets are per source and progressive; a new target on an existing source uses the whole-document path (no last-confirmed state).
+4. **Choose the path.** Use the narrowest path that covers the change, load only that path's inputs, and fall through to the next path if it turns out to cross sections, need a terminology decision or alter structure.
 
-Resolve one explicit target set for each source using the [pairing contract's target order](references/pairing-contract.md#target-selection-and-change). Pass the result as explicit `--target` values; the script never infers a target. The contract owns progressive addition, end-state removal and unfinished-source reporting. A newly added target uses the whole-document path because it has no confirmed state.
+## Choose the path
 
-## The pairing model
-
-A pair is one source document, its counterparts and one aggregate record. The [pairing contract](references/pairing-contract.md) owns all pair, record, switcher, selection, region, link, terminology, CLI and discovery details. The [style examples](references/style-examples.md) carry the default voice guidance and samples. The script is `<skill-dir>/scripts/translate-pair.mjs`; its verbs are `list`, `check`, `write`, `brief` (with `--apply`), `init`, and `region render|splice`.
-
-## Triage by change type
-
-- **Existing pair, small local change** (one or two Markdown units in one section; no new or moved terminology, no structural change, no generated region): update the counterpart directly on the spot. This is the lightweight path.
-- **Existing pair, any other change**: the briefing path.
-- **New pair** (standing instructions, explicit instruction or authorization from the responsible workflow): the whole-document path and its isolation rule.
-- **New target on an existing source** (progressive policy addition): the whole-document path for that target, while existing targets follow their normal update path.
-- **Deleted or renamed document**: follow § Finish the pair; a named `write --target` never drops a target, and an entry without a counterpart is an incomplete pair.
+- **Lightweight** — existing pair, local change: one or two Markdown units in one section; terminology table covers touched terms and no first occurrence moves; no heading, list, table or fence change; no generated region. Load the target terminology table (`init` if missing), the declared style file or default [style examples](references/style-examples.md), and [translation rules](references/translation-rules.md). Smallest counterpart edit, then `write --target <lang>` and `check`; never re-read or re-translate the whole document. Steps: § The lightweight update path.
+- **Briefing** — existing pair, any other change; pair must be committed. Load the `brief` output (the change-local work set), target terminology table, style file/default and binding rules. Use `--apply` only for a code-fence-only change; otherwise route through § Preserve working separation, make the smallest edit, then `write --target` and `check`. Escalate to whole-document sources only when a decision is genuinely unanswerable. Steps: § The briefing path.
+- **Whole-document** — **New pair** (standing instructions, explicit instruction or authorization from the responsible workflow), or a new target on an existing source (existing targets follow their normal update path). Load the standing instructions, [pairing contract](references/pairing-contract.md), [translation rules](references/translation-rules.md), style file/default, and terminology table (`init --target <lang>=<name>` if missing). Translate the whole file section by section with structure locked to the source, generate switchers, record the first write with the source language, and run `check`. Steps: § The whole-document path.
+- **Deleted or renamed document**: follow § Finish the pair; a named `write --target` never drops a target, and an entry without a counterpart is incomplete.
 - **Generated region**: the generator updates both sides; follow the [region rules](references/pairing-contract.md#generated-regions).
-- **Frozen or excluded document**: the standing instructions say it is not maintained; do not create, update or repair its pairs.
-- **Locale-selected detail page**: when the project selects a page by locale metadata without an in-document switcher or record, declare its localized paths with `--unpaired <glob>` under the [pairing contract's page rules](references/pairing-contract.md#discovery). The project's link, prose and review checks keep both localized versions in step.
+- **Frozen or excluded document**: the standing instructions say it is not maintained; never create, update or repair its pairs.
+- **Locale-selected detail page**: when page selection uses locale metadata without an in-document switcher or record, declare localized paths with `--unpaired <glob>` under the [page rules](references/pairing-contract.md#discovery); project link, prose and review checks keep both localized versions in step.
 
 Every successful update path continues with § Finish the pair.
 
 ## Preserve working separation
 
-The briefing and whole-document paths preserve a prose translator's independence. Use an isolated subagent when available; otherwise use a clean-context handoff, staged independent review, or another verifiable mechanism that preserves the separation.
+The briefing and whole-document paths preserve a prose translator's independence: use an isolated subagent when available, otherwise a clean-context handoff, staged independent review, or another verifiable mechanism that preserves the separation.
 
-When the environment has only one context, a staged single-session fallback may handle a lightweight local change with no new terminology or structure. Record the source text and its hashes before translating, translate against the terminology and style sources, then begin a fresh review pass that reads only the source, target, terminology, style and recorded state. Verify the changed spans clause by clause and report that translation independence was unavailable. Use the briefing path and stop when the change is larger, introduces terminology or changes structure; a same-context pass cannot be reported as independent translation evidence.
+With only one context, a staged single-session fallback may handle a lightweight local change with no new terminology or structure. Record the source text and its hashes before translating, translate against the terminology and style sources, then begin a fresh review pass that reads only the source, target, terminology, style and recorded state. Verify the changed spans clause by clause and report that translation independence was unavailable. Larger changes, new terminology or structure changes use the briefing path and stop; a same-context pass cannot be reported as independent translation evidence.
+
+## The pairing model
+
+A pair is one source document, its counterparts and one aggregate record. The [pairing contract](references/pairing-contract.md) owns all pair, record, switcher, selection, region, link, terminology, CLI and discovery details; the [style examples](references/style-examples.md) carry the default voice guidance and samples. The script `<skill-dir>/scripts/translate-pair.mjs` is parameter-driven; its verbs are `list`, `check`, `write`, `brief` (with `--apply`), `init`, and `region render|splice`. The check verifies existing pairs: file structure, Markdown structure, generated-region equality and recorded hashes. It never decides that a source should have a counterpart; that decision reaches it as an explicit `--require-target`.
 
 ## The lightweight update path
 
-Use it only when the change is local (one or two Markdown units in one section), the terminology table already covers the touched terms and no first occurrence moves, no heading, list, table or fence structure changes, and no generated region is involved. Then:
+Use it only for the local conditions in § Choose the path. Then:
 
-1. Load the target's terminology table, or run `init` first when it is missing. Read the style guidance from the project's declared style file, or the default [style examples](references/style-examples.md) when none is declared; consult the nearest sample only when the touched wording needs calibration.
-2. Make the smallest counterpart edit that covers the change; preserve the reviewed phrasing of everything untouched. Do not re-read or re-translate the whole document.
-3. Follow the [translation rules](references/translation-rules.md); calibrate against the nearest declared/default sample when the wording needs it.
+1. Load the target's terminology table or run `init` first when missing. Read the declared style file or the default [style examples](references/style-examples.md); consult the nearest sample only when touched wording needs calibration.
+2. Make the smallest counterpart edit covering the change; preserve the reviewed phrasing of everything untouched. Do not re-read or re-translate the whole document.
+3. Follow the [translation rules](references/translation-rules.md); calibrate against the nearest declared/default sample when needed.
+4. After editing, record with `write <source> --target <lang>` (include `--source-lang` on a first record when the source is not English), then run `check`.
 
-When more than one target exists and the wording of each is more than a local patch, use the briefing path per target. If the change turns out to cross sections, need a terminology decision, or alter structure, stop and use the briefing path instead.
+When several targets need more than a local patch, use the briefing path per target. If the change crosses sections, needs a terminology decision or alters structure, stop and use the briefing path instead.
 
 ## The briefing path
 
-1. **Brief the change.** `node <skill-dir>/scripts/translate-pair.mjs brief <pair path> --target <lang>` prints the authored side's change since the last confirmed state at the narrowest aligned unit, with three-way text, matching terminology rows and first-occurrence notes. Generated regions never enter the briefing: aligned regeneration says nothing to brief; disagreeing current regions are a precondition failure. The pair must be committed.
-2. **Apply a mechanical-only change directly.** When the brief maps every change inside fenced code, add `--apply`; the script splices and structure-validates the counterpart. On prose changes `--apply` exits 2 and writes nothing.
-3. **Brief the prose translator.** Pass the briefing, or the command to print it, through the working separation in § Preserve working separation. The brief is the translator's change-local work set: it carries the diff, touched terminology and rules digest, but it does not replace the binding rules. Before editing, the translator reads the project's declared style file or the default references/style-examples.md; it also loads the target terminology table under the [translation rules](references/translation-rules.md). Escalate to the whole-document sources only when a decision is genuinely unanswerable.
-4. Make the smallest edit that covers the change, then verify the changed spans against the source.
+1. **Brief the change.** `node <skill-dir>/scripts/translate-pair.mjs brief <pair path> --target <lang>` prints the authored side's change since the last confirmed state at the narrowest aligned unit, with three-way text, matching terminology rows and first-occurrence notes. Generated regions never enter the briefing: aligned regeneration says nothing to brief; disagreeing current regions are a precondition failure. The pair must be committed; `brief` reports an unavailable Git executable, a non-Git or unreadable work tree, and a readable repository with no committed state matching the record as separate diagnoses—follow the reported diagnosis rather than guessing or replacing the last-confirmed state.
+2. **Apply a mechanical-only change directly.** When every change is inside fenced code, add `--apply`; the script splices and structure-validates the counterpart. On prose changes `--apply` exits 2 and writes nothing.
+3. **Brief the prose translator.** Pass the briefing, or its command, through the working separation in § Preserve working separation. The brief is the translator's change-local work set: it carries the diff, touched terminology and rules digest, but does not replace the binding rules. Before editing, the translator reads the declared style file or default references/style-examples.md and loads the target terminology table under the [translation rules](references/translation-rules.md). Escalate to whole-document sources only when a decision is genuinely unanswerable.
+4. Make the smallest edit covering the change, verify the changed spans against the source, then `write <source> --target <lang>` and `check`.
 
 ## The whole-document path
 
-The translator reads the project's standing instructions, the [pairing contract](references/pairing-contract.md), the [translation rules](references/translation-rules.md), the project's declared style file or the default [style examples](references/style-examples.md) first; when the target's terminology table is missing, run `node <skill-dir>/scripts/translate-pair.mjs init --target <lang>=<name>` first. Translate the whole file section by section, keeping each section's structure locked to the source.
+Read the standing instructions, [pairing contract](references/pairing-contract.md), [translation rules](references/translation-rules.md), and declared style file or default [style examples](references/style-examples.md) first; when the target terminology table is missing, run `node <skill-dir>/scripts/translate-pair.mjs init --target <lang>=<name>` first. On a first record for a non-English source, include explicit `--source-lang <code>[=<display>]` on `write`. Translate the whole file section by section, keeping each section's structure locked to the source.
 
 ### Translate
 
@@ -79,34 +80,37 @@ A generated source (`--generated`) omits only its own switcher; the counterpart 
 
 ## Find the work
 
-- `list` reports the pairs that exist; use `--select <glob>` and `--skip <glob>` to narrow the set, and `--unpaired <glob>` to exclude locale-selected pages from pairing. `--require-target <lang>` applies a declared full-pair policy to the selected sources and reports missing targets.
-- `brief` with no pair argument reports every drifted existing pair; a pair it cannot brief is reported on stderr, the other briefs are still emitted without `--apply`, and the command exits 2. A generated-region drift is fatal for the whole run.
-- Discovery walks hidden directories and applies the [pairing contract's default prune trees](references/pairing-contract.md#discovery). Frozen or vendored trees are kept out of the work by the standing instructions and the selection filters.
+- `list` reports existing pairs; use `--select <glob>` and `--skip <glob>` to narrow, and `--unpaired <glob>` to exclude locale-selected pages. `--require-target <lang>` applies a declared full-pair policy to selected sources and reports missing targets.
+- `brief` without a pair reports every drifted existing pair; a pair it cannot brief is reported on stderr, other briefs are still emitted without `--apply`, and the command exits 2. A generated-region drift is fatal for the run.
+- Discovery walks hidden directories and applies the [default prune trees](references/pairing-contract.md#discovery). Frozen or vendored trees are kept out by standing instructions and selection filters.
 - In a change that edits a paired document, the work list is the change's diff: every changed side needs its counterpart brought along and the pair recorded in the same change.
-- A source-side change is reflected in every existing target pair of that source in the same change. A translation-only correction that leaves the source untouched stays pair-local.
+- A source-side change is reflected in every existing target pair of that source in the same change. A translation-only correction leaving the source untouched stays pair-local.
 
 ## Finish the pair
 
 1. A new pair or whole-document translation carries the switchers required by the [pairing contract](references/pairing-contract.md#language-switchers). Regenerate generated regions on both sides; they are not translated.
-2. Edit a target, then run `write --target`; never write before editing. When several targets change, edit and write each target sequentially, then run `write --all` once after all targets are updated so the aggregate record is refreshed in one render. Never hand-edit the aggregate record.
-3. Delete, rename and retire complete units through the [pairing contract's artifact rules](references/pairing-contract.md#the-pair); repair inbound links and re-record renamed pairs.
+2. Edit a target, then run `write --target`; never write before editing. When several targets change, edit and write each sequentially, then run `write --all` once after all are updated so the aggregate record is refreshed in one render. Never hand-edit the aggregate record.
+3. Delete, rename and retire complete units through the [artifact rules](references/pairing-contract.md#the-pair); repair inbound links and re-record renamed pairs.
 4. Do not widen the work beyond the documents selected by the project instructions, the user or the responsible workflow.
-5. Before handing over, the touched pairs are green under `check`, and a range-wide run checks every existing pair the change touched (when available, use the `dsh-spec-pre-push-checks` skill). Report the exact `write` and `check` commands and their observed results.
+5. Before handing over, touched pairs are green under `check`, and a range-wide run checks every existing pair the change touched (when available, use the `dsh-spec-pre-push-checks` skill). Report the exact `write` and `check` commands and observed results.
 6. Keep the handover reviewable: say which pairs are new, which were minimally updated, and list pending terms and terminology decisions prominently.
 
 ## Responding to translation review
 
-Follow the project's review-reporting convention (when available, use the `dsh-spec-code-review` skill). Evaluate each comment on its merits. A terminology comment is a decision about the project's terminology table, not about one file: apply the decided rendering through the project's procedure, and to the pair it came from.
+Follow the project's review-reporting convention (when available, use the `dsh-spec-code-review` skill). Evaluate each comment on its merits. A terminology comment is a decision about the project's terminology table, not one file: apply the decided rendering through the project's procedure and to the pair it came from.
 
 ## Stop and hand over
 
 Stop and report instead of guessing when:
 
 - the pair's last-confirmed state cannot be recovered, or a minimal update is named for an incomplete pair;
-- the change would need a terminology decision the table does not make;
+- `brief` reports Git unavailable, a non-Git or unreadable work tree, or a readable repository with no committed state matching the record: report the specific diagnosis; when Git is unavailable or the work tree unreadable, do not offer a commit as the fix, and when no matching commit exists, commit the confirmed pair before briefing later edits;
+- `write` rejects a target equal to the resolved source language: declare the source language with `--source-lang`, or choose another target when the source really is that language;
+- `check` reports a source-only document with no counterpart or record: it is not an existing pair; do not guess a target or create pairing artifacts without authorization;
+- the change needs a terminology decision the table does not make;
 - the two sides' generated regions disagree, or a generated source is not declared;
-- the target's terminology table is missing and `init` cannot create it because the target language is undeclared or its display name is neither declared nor learnable from the counterpart or the standing instructions;
+- the target's terminology table is missing and `init` cannot create it because the target language is undeclared or its display name is neither declared nor learnable from the counterpart or standing instructions;
 - a structural change cannot be mapped safely;
-- the prose-briefing or whole-document path cannot preserve the required working separation through an isolated subagent, a clean-context handoff, a staged independent review, or another verifiable mechanism;
+- the briefing or whole-document path cannot preserve working separation through an isolated subagent, clean-context handoff, staged independent review, or another verifiable mechanism;
 
 and hand the change to review with the missing mechanism, completed work, pending work, pairs, records, unresolved decisions, and the resumable next step named.

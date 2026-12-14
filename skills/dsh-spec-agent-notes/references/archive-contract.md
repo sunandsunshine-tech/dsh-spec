@@ -54,6 +54,8 @@ An archival change makes exactly these moves and edits before the seal:
 
    If steps 5 or 7 fail before a successful manifest write, the unit is not frozen. Remove the `Archived:` line, restore any re-recorded companion hashes to the active state, move the complete unit back under `implemented/{class}/`, and leave the manifest unchanged. The active unit must pass `check` before another archive attempt. Once step 7 writes the manifest successfully, the unit is sealed: never move it back or edit it to recover; create a new active note for a changed decision.
 
+   The manifest is replaced atomically through an exclusive temporary file in its own directory followed by a rename, so a failed write leaves the previous manifest unchanged (or writes no manifest on a first seal). When an archive invocation fails while unsealed archived artifacts exist and no sealed or baseline integrity violation is present, the command prints the rollback guidance above as a separate hint line and includes it as the optional `hint` field in its JSON summary. A sealed artifact that is missing or changed, or a manifest entry removed against the baseline, remains a handover rather than rollback guidance.
+
 Existing title punctuation, blank-line layout and language-switcher wording do not block archival; preserve them with the body. Moving the note into the archive is not the freeze boundary; a successful manifest write is. In particular, do not translate, reformat, update facts, repair links inside the note, or fold the seal step into another unrelated edit.
 
 ## The frozen guarantee

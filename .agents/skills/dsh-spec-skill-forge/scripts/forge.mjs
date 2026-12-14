@@ -6614,7 +6614,7 @@ options:
   --from <dir>    skill directory copied into a new work directory (draft only)
   --into <dir>    landing directory (publish and recover)
   --companion <suffix>
-                  a declared review-draft suffix (repeatable; publish only)
+                  a declared review-draft suffix (repeatable; pair and publish)
   --dry-run       print the actions and change nothing
   --json          print a JSON summary instead of lines
   --help, -h      print this and exit 0
@@ -6945,6 +6945,29 @@ function recoverCommand(options) {
 		"--forge",
 		shellArgument(relativeToCwd(options.forge))
 	].join(" ");
+}
+/** The same recover command with resolved absolute paths, for a failed publish hint. */
+function absoluteRecoverCommand(options) {
+	return [
+		"node",
+		shellArgument(resolve(process.argv[1] ?? "forge.mjs")),
+		"recover",
+		shellArgument(options.name),
+		"--into",
+		shellArgument(resolve(options.into)),
+		"--forge",
+		shellArgument(resolve(options.forge))
+	].join(" ");
+}
+/** Whether a publish transaction path exists beside the landing directory. */
+function transactionExists(options) {
+	if (options.into === void 0) return false;
+	const transaction = join(dirname(resolve(options.into)), transactionName(options.name));
+	try {
+		return entryKind(transaction) !== "missing";
+	} catch {
+		return false;
+	}
 }
 function parse(argv) {
 	if (argv.length === 0) usageError("missing command");
@@ -7556,7 +7579,9 @@ function main() {
 			return;
 		}
 		const results = execute(options.command === "draft" ? planDraft(options) : options.command === "pair" ? planPair(options) : planPublish(options), options.dryRun);
-		report(results, options, results.every((result) => result.ok) ? 0 : 1);
+		const ok = results.every((result) => result.ok);
+		report(results, options, ok ? 0 : 1);
+		if (options.command === "publish" && !ok && transactionExists(options)) console.error(`forge.mjs: publication left a transaction; confirm the publisher exited, then run: ${absoluteRecoverCommand(options)}`);
 	} catch (error) {
 		if (error instanceof ForgeError) {
 			console.error(`forge.mjs: ${error.message}`);

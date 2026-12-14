@@ -8,8 +8,10 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { runScript } from './helpers/cli.ts'
-import { skillBundle } from './helpers/bundles.ts'
+import { skillBundle, skillBundlePath } from './helpers/bundles.ts'
 import { makeWorkspace } from './helpers/workspace.ts'
 import type { Workspace } from './helpers/workspace.ts'
 
@@ -32,6 +34,15 @@ function withWorkspace(check: (ws: Workspace) => void): void {
     check(ws)
   } finally {
     ws.dispose()
+  }
+}
+
+/** Preload the test-only filesystem fault hook for one publish invocation. */
+function withFaultHook(extra: Record<string, string | undefined>): Record<string, string | undefined> {
+  const hook = fileURLToPath(new URL('./helpers/forge-fault-hook.mjs', import.meta.url))
+  return {
+    ...extra,
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, '--import=' + pathToFileURL(hook).href].filter(Boolean).join(' '),
   }
 }
 
@@ -474,5 +485,53 @@ test('a reserved skill name is refused', () => {
     const result = forge(ws, 'draft', 'record')
     assert.equal(result.status, 2, result.output)
     assert.match(result.stderr, /reserved/)
+  })
+})
+
+test('--help documents --companion for pair and publish', () => {
+  withWorkspace((ws) => {
+    const result = forge(ws, '--help')
+    assert.equal(result.status, 0, result.output)
+    assert.match(result.stdout, /repeatable; pair and publish/)
+    assert.doesNotMatch(result.stdout, /publish only/)
+  })
+})
+
+test('a publish failure mid-transaction prints an absolute recover command on stderr without polluting JSON stdout', () => {
+  withWorkspace((ws) => {
+    seedWork(ws)
+    const cliPath = skillBundlePath('dsh-spec-skill-forge', 'forge.mjs')
+    const result = runScript(cli, ['publish', 'alpha', '--into', 'skills/alpha', '--json'], ws.root, {
+      env: withFaultHook({
+        DSH_FORGE_TEST_FAULT: 'stage-copy:before:fail',
+        DSH_FORGE_TEST_WORK_TARGET: join(ws.root, FORGE, 'alpha'),
+      }),
+    })
+    assert.equal(result.status, 1, result.output)
+    const summary = JSON.parse(result.stdout) as { command: string; results: { ok: boolean }[] }
+    assert.equal(summary.command, 'publish')
+    assert.equal(summary.results.at(-1)?.ok, false)
+    assert.match(result.stderr, /publication left a transaction; confirm the publisher exited, then run:/)
+    const command =
+      'node ' + cliPath + ' recover alpha --into ' + join(ws.root, 'skills/alpha') + ' --forge ' + join(ws.root, FORGE)
+    assert.ok(result.stderr.includes(command), result.stderr)
+    assert.equal(ws.exists('skills/.dsh-spec-forge-alpha.txn'), true)
+  })
+})
+
+test('a publish failure without a transaction prints no recover hint', () => {
+  withWorkspace((ws) => {
+    seedWork(ws)
+    const result = runScript(cli, ['publish', 'alpha', '--into', 'skills/alpha', '--json'], ws.root, {
+      env: withFaultHook({
+        DSH_FORGE_TEST_FAULT: 'transaction-create:before:fail',
+        DSH_FORGE_TEST_WORK_TARGET: join(ws.root, FORGE, 'alpha'),
+      }),
+    })
+    assert.equal(result.status, 1, result.output)
+    const summary = JSON.parse(result.stdout) as { results: { ok: boolean }[] }
+    assert.equal(summary.results.at(-1)?.ok, false)
+    assert.doesNotMatch(result.stderr, /publication left a transaction/)
+    assert.equal(ws.exists('skills/.dsh-spec-forge-alpha.txn'), false)
   })
 })

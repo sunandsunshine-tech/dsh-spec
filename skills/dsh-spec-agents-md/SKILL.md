@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-agents-md
-description: "Use when writing, reviewing, updating, or migrating AGENTS.md — a repository's standing instructions for coding agents. Covers content selection, pointers, inline instructions, and scope and update rules. Not for README or documentation prose, general prompt engineering, other instruction formats, or AGENTS.md in code review. 用于编写、评审、更新或迁移 AGENTS.md——仓库给编码 agent 的常驻指令。涵盖内容取舍、指针与内联指令，以及适用范围与更新边界。不用于 README 或文档行文、通用提示词工程、其他指令格式，或代码评审中的 AGENTS.md 执行。"
+description: "Use when writing, reviewing, updating, or migrating AGENTS.md — a repository's standing instructions — or migrating CLAUDE.md to AGENTS.md. Covers content, pointers, inline rules, scope, and updates. Not for README/docs prose, general prompt engineering, writing other instruction formats, or using AGENTS.md as review standards. 用于编写、评审、更新或迁移 AGENTS.md——仓库的常驻指令——或把 CLAUDE.md 迁为 AGENTS.md。涵盖内容取舍、指针、内联指令、范围与更新边界。不用于 README 或文档行文、通用提示词工程、编写其他指令格式，或用 AGENTS.md 作评审标准。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 ---
 
@@ -45,25 +45,33 @@ When detail leaves the file and no document owns it, it lives where the project'
 
 ## The scope of a file
 
-The root file carries repository-wide rules, and a nested AGENTS.md inside a package or subproject carries the rules for the files under it. Agents read the nearest file in the directory tree; the closest AGENTS.md to the edited file wins over a conflicting ancestor; explicit user chat prompts override everything. The format states no loading model beyond that sentence, so the placement rules below take "the closest file wins" as the only guarantee.
+Before deciding where a rule goes, confirm how the target host loads instructions. On DSH, the instruction chain from the project root to the working directory is read as a whole within its per-chain 65,536-byte budget (over budget, wider files are omitted as a whole first and the most specific file is truncated), while a nested AGENTS.md is loaded lazily: a successful read, write or edit that reaches a deeper directory injects it on the next request, and a shell `cat` does not trigger it. A nested file is therefore not unread; the statement that the closest file wins over an ancestor is guidance, not the loading model.
+
+The root file carries repository-wide rules, and a nested AGENTS.md inside a package or subproject carries the rules for the files under it. Explicit user chat prompts override everything. Placement follows the confirmed loading model:
+
+- On a host that reads the whole chain (DSH): the root file carries repository-wide invariants and the routing table to scoped files in the pointer's target-content-condition form; a nested file carries only what its subtree adds or changes and does not restate the root. The root stays complete for the whole repository.
+- On a host that reads only the nearest file: when a root rule must take effect in a subtree, confirm that host fact and choose explicitly, recording the host model and the chosen mechanism. Restate the rule inline for a short, essential rule in a few scopes; use a generated block, naming its generator and check, when several scopes need the same rule and hand-kept copies would drift; use a pointer only for task-time detail, never for invariants, authorization or safety constraints, or commands that define done. Do not assert that other hosts ignore ancestor files; DSH reads the full chain.
+- When the host's loading semantics are unknown and placement depends on them, stop and report the unconfirmed host fact instead of guessing.
 
 - A rule is written in the file whose scope it governs: a rule that holds only under a directory belongs in that directory's file, not in the root with a condition.
-- A nested file carries what its subtree adds or changes. A rule the subtree cannot work without is stated there even when the root also states it, because the format does not promise that an ancestor is read alongside the nested file; a rule that does not affect the subtree's own commands, conventions or constraints stays in the root.
+- A nested file carries what its subtree adds or changes; it does not restate a root rule on a host that reads the full chain. On a host that reads only the nearest file, a rule the subtree cannot work without follows the placement choice above; a rule that does not affect the subtree's own commands, conventions or constraints stays in the root.
 - A nested file exists for a boundary with its own facts — its own commands, conventions or constraints — not for splitting one repository's instructions by heading.
 - A contradiction between files is a placement defect even though the reader resolves it by proximity; proximity is not a licence to keep conflicting instructions.
 - The root file is complete for the whole repository: an agent that reads only the root, or that works outside every nested scope, must not lose a repository-wide rule.
 - The file states project conventions; it cannot outrank the operator's explicit instruction, so a rule is not written as a demand to ignore what the user asks.
-- The format's migration answer renames an existing agent-instruction file — AGENT.md in its example — to AGENTS.md and keeps a symlink under the old name for tools that still read it.
+- The format's migration answer renames an existing agent-instruction file — AGENT.md in its example — to AGENTS.md and keeps a symlink under the old name for tools that still read it. Migrating CLAUDE.md to AGENTS.md follows the same answer; this skill does not author or maintain a CLAUDE.md file itself.
 
-When one task edits files under several nested AGENTS.md scopes, resolve the nearest file for each changed path before editing. Apply each file only to its subtree and read all involved scopes before changing a shared artifact. If their requirements conflict for that artifact, identify the exact conflict and either place the shared rule at the closest common owner that all scopes require or stop before guessing. Do not copy rules across subtrees or let one nested file silently override another subtree.
+When one task edits files under several nested AGENTS.md scopes, first find the actual scopes with `glob` for `**/AGENTS.md` and read every involved file — the root and the nearest files for the changed paths — before editing. Resolve the nearest file for each changed path, and apply each file only to its subtree. If their requirements conflict for a shared artifact, identify the exact conflict and either place the shared rule at the closest common owner that all scopes require or stop before guessing. Do not copy rules across subtrees or let one nested file silently override another subtree.
 
 ## Writing the instruction
 
 An inline instruction names the exact command, path or convention and the directory or condition it applies from; it states the files or situations it governs so the agent can tell when it applies; and where verification is part of the rule, it names the project's own check that says the work is done.
 
+When the exact command, path, condition or check is unknown, do not invent it: write it as an explicit pending item or gap, naming what must be confirmed and its source, and never present a guessed command as executable.
+
 A heading names the class of work it contains, and a heading with no content is removed rather than filled.
 
-Keep these minimum writing principles inline even without another skill:
+These minimum writing principles are a standalone subset of the project's prose rules; keep them inline even without another skill:
 
 - state one complete, verifiable proposition per rule, including actor, condition, action and consequence;
 - name the exact command, path, scope and completion evidence the agent must act on;
@@ -82,12 +90,13 @@ The format calls AGENTS.md living documentation. The change that makes a line fa
 A draft is accepted when:
 
 - every line passes the belonging test, and no line is generic agent advice;
-- every rule is in the file whose scope it governs; the root file is complete for the whole repository; no two files contradict each other as a placement shortcut;
+- every rule is in the file whose scope it governs; the target host's loading model was confirmed and recorded, and placement follows it — the root is complete for the whole repository, on a full-chain host a nested file does not restate the root, on a nearest-only host the restated, generated-block or pointer form follows the stated condition — and a placement that depends on unknown host semantics stops with the unconfirmed fact instead of guessing; no two files contradict each other as a placement shortcut;
 - every pointer states its target, what the target contains and when to read it; its target exists at the current state, and the rule around it is complete without the link;
 - no fact is copied from a document that owns it, and no human-only content is duplicated from the README or documentation;
-- every command is executable as written from the directory the file gives, and every programmatic check it names is one the project actually runs;
+- every command is executable as written from the directory the file gives, every programmatic check it names is one the project actually runs, and no unknown command, path or condition is invented: an unconfirmed one is written as a pending gap naming what must be confirmed;
 - no secret or volatile value is present, and no stale historical statement or copied rationale remains;
 - every line that the current change makes false has been updated and every rule that no longer holds has been removed;
+- when a change spans several scopes, `glob **/AGENTS.md` found the actual files, every involved scope was read, and any conflict was resolved at the closest common owner or stopped rather than guessed;
 - the headings serve their content and no section is empty.
 
 ## Source

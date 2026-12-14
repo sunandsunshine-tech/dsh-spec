@@ -23,16 +23,19 @@ import { parseDocument } from 'yaml'
 const USAGE = `usage: verify-skill-spec.mjs [<skill-dir>] [options] [-h|--help]
 
 Check a skill directory against the Agent Skills specification. With no directory,
-check the one this script is installed in.
+check the one this script is installed in. Line output starts with the checked root;
+--json reports the checked directory as root.
 
 Frontmatter keys are a closed set: name, description, license, compatibility, metadata and
 allowed-tools; any other top-level key fails. allowed-tools is a space-separated string without
-commas.
+commas. Description length is counted in UTF-16 code units, matching the DSH catalog limit;
+non-BMP text gets a repository policy hint, because BMP-only is the repository's forging policy
+(forging.md), not a DSH runtime restriction.
 
   <skill-dir>                 the skill to check; default is this script's parent's parent
   --json                      print a JSON summary ({ root, results }) instead of lines
   --name-max <n>              maximum name length (default 64)
-  --description-max <n>       maximum description length (default 1024)
+  --description-max <n>       maximum description length in UTF-16 code units (default 1024)
   --compatibility-max <n>     maximum compatibility length (default 500)
   --max-lines <n>             SKILL.md must stay under this line count (default 500, the current specification value)
   --max-tokens <n>            body tokens must stay under this count (default 5000, the current specification value)
@@ -57,9 +60,10 @@ const TRANSLATION_FILE = /(^|\/)[^/]+\.[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*\.md$/
 
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 // Both directory names are in use: the guides name `scripts/`, this repository's package writes `script/`.
-// The left boundary keeps `proofscript/` from matching and checks the captured path only.
-const SCRIPT = /(?:^|[^A-Za-z0-9._/-])((?:\.\/)?(?:scripts?)\/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+)/g
-const REFERENCE = /(?:^|[^A-Za-z0-9._/-])((?:\.\/)?references\/[A-Za-z0-9._/-]+\.md)/g
+// A mention may be skill-root-relative or carry the documented `<skill-dir>/` placeholder. The left
+// boundary still keeps `proofscript/` from matching, and the captured path is skill-root-relative.
+const SCRIPT = /(?:^|[^A-Za-z0-9._/-])(?:<skill-dir>\/)?((?:\.\/)?(?:scripts?)\/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+)/g
+const REFERENCE = /(?:^|[^A-Za-z0-9._/-])(?:<skill-dir>\/)?((?:\.\/)?references\/[A-Za-z0-9._/-]+\.md)/g
 const SPEC_NAME_MAX = 64
 const SPEC_DESCRIPTION_MAX = 1024
 const SPEC_COMPATIBILITY_MAX = 500
@@ -246,13 +250,30 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
           )
 
           const descriptionText = typeof fields.description === 'string' ? fields.description : undefined
-          const description = descriptionText === undefined ? [] : Array.from(descriptionText)
+          const descriptionUnits = descriptionText === undefined ? 0 : descriptionText.length
+          const nonBmp = descriptionText !== undefined && /[\u{10000}-\u{10FFFF}]/u.test(descriptionText)
+          const descriptionDetail = (() => {
+            if (descriptionText === undefined)
+              return fields.description === undefined
+                ? 'missing; add a non-empty description: field to the SKILL.md frontmatter'
+                : 'not a string; make description: a non-empty string in the SKILL.md frontmatter'
+            if (descriptionText.trim().length === 0)
+              return `empty (${descriptionUnits} UTF-16 code units); write a non-empty description: in the SKILL.md frontmatter`
+            const detail = [`${descriptionUnits} UTF-16 code units`]
+            if (descriptionUnits > limits.descriptionMax)
+              detail.push(`exceeds --description-max ${limits.descriptionMax}; shorten the description`)
+            if (nonBmp)
+              detail.push(
+                'policy hint: contains non-BMP characters; BMP-only is the repository forging policy (forging.md), not a DSH runtime limit (DSH counts UTF-16 code units)',
+              )
+            return detail.join('; ')
+          })()
           record(
             'description',
             descriptionText !== undefined &&
               descriptionText.trim().length > 0 &&
-              description.length <= limits.descriptionMax,
-            `${description.length} characters`,
+              descriptionUnits <= limits.descriptionMax,
+            descriptionDetail,
           )
 
           if (keys.includes('compatibility')) {
@@ -269,11 +290,21 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
           for (const key of ['license', 'allowed-tools'] as const) {
             if (!keys.includes(key)) continue
             const value = fields[key]
+            if (key === 'license') {
+              const ok = typeof value === 'string' && value.trim().length > 0
+              record(
+                key,
+                ok,
+                typeof value !== 'string'
+                  ? 'not a string; give a license name or bundled license file name, or remove the field'
+                  : ok
+                    ? `${value.length} characters`
+                    : 'empty; give a license name or bundled license file name, or remove the field',
+              )
+              continue
+            }
             const ok =
-              typeof value === 'string' &&
-              value.length > 0 &&
-              (key !== 'allowed-tools' || /^\S+(?: +\S+)*$/.test(value)) &&
-              (key !== 'allowed-tools' || !value.includes(','))
+              typeof value === 'string' && value.length > 0 && /^\S+(?: +\S+)*$/.test(value) && !value.includes(',')
             record(
               key,
               ok,
@@ -471,9 +502,10 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
 /** Print the checks: one line each, or the JSON summary. */
 function render(results: CheckResult[], options: Options): void {
   if (options.json) {
-    console.log(JSON.stringify({ root: relative(process.cwd(), options.root), results }, null, 2))
+    console.log(JSON.stringify({ root: options.root, results }, null, 2))
     return
   }
+  console.log(`root: ${options.root}`)
   for (const item of results) console.log(`${item.ok ? 'ok  ' : 'FAIL'} ${item.check} — ${item.detail}`)
   const failed = results.filter((item) => !item.ok).length
   console.log(`${results.length} check(s), ${failed} failed`)

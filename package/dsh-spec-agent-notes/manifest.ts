@@ -8,7 +8,9 @@
 // The frozen archive manifest: its schema, canonical rendering, content hashes and the Git
 // baseline that keeps it append-only.
 
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { HASH } from './constants.ts'
 import { git, type Violation } from './guards.ts'
 
@@ -57,6 +59,28 @@ export function comparePaths(left: string, right: string): number {
 export function renderManifest(files: Record<string, string>): string {
   const sorted = Object.fromEntries(Object.entries(files).sort(([left], [right]) => comparePaths(left, right)))
   return `${JSON.stringify({ version: 1, files: sorted }, null, 2)}\n`
+}
+
+/**
+ * Replace the manifest atomically with an exclusive temporary file in the same directory.
+ * A failed write or rename removes the temporary file and leaves the previous manifest in place.
+ */
+export function writeManifestAtomically(manifestPath: string, rendered: string): void {
+  const tempPath = join(
+    dirname(manifestPath),
+    '.manifest.json.' + process.pid + '.' + randomBytes(6).toString('hex') + '.tmp',
+  )
+  try {
+    writeFileSync(tempPath, rendered, { flag: 'wx' })
+    renameSync(tempPath, manifestPath)
+  } catch (error) {
+    try {
+      rmSync(tempPath, { force: true })
+    } catch {
+      // Keep the original write error; cleanup is best effort.
+    }
+    throw error
+  }
 }
 
 export function readBaseline(projectRoot: string, ref: string, manifestRepoPath: string): Manifest {
