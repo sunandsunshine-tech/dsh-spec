@@ -36,7 +36,7 @@ When a substantial work's design is settled and implementation is about to begin
 
 If the proposal and implementation can complete in one change, the note may complete under `implemented/` in that same change. A separate proposal merge is not required, and atomic work requires no execution tracker.
 
-Work is cross-context when it spans sessions, more than one pull request or another change request, parallel implementation, or a handoff. Before another context implements from it, merge the complete proposed unit into the target branch and require an execution tracker. The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint; the proposal owns the problem, design, alternatives, acceptance criteria and risks.
+Work is cross-context when it spans sessions, more than one pull request or another change request, parallel implementation, or a handoff. Before another context implements from it, merge the complete proposed unit into the target branch and require an execution tracker. Read the target branch's current proposal and tracker before implementing or moving the unit to `implemented/`; an earlier read or handoff summary does not replace their current acceptance criteria and evidence. The tracker owns dependencies, status, completed and pending evidence, and the next checkpoint; the proposal owns the problem, design, alternatives, acceptance criteria and risks.
 
 Whenever an execution tracker exists, link the proposal and tracker in both directions. The tracker links to the proposal's current path and the proposal links to the current tracker item. The tracker records execution without becoming a second design authority.
 

@@ -1,6 +1,6 @@
 # Leakage audit
 
-This reference owns the complete leakage audit rules for the on-demand leakage stage in [the skill entry](../SKILL.md). Open it only when the leakage audit stage is entered; read the keep rules before deleting or rewriting any suspect passage. Calibration cases for the classes and keeps are in [the leakage examples](leakage-examples.md); search probes and host search capabilities are in [the recall batteries](recall-batteries.md); the four overcorrection traps are in [the examples](examples.md).
+This reference owns the complete leakage audit rules for the on-demand leakage stage in [the skill entry](../SKILL.md). Open it only when the leakage audit stage is entered; read the keep rules before judging, classifying, reporting, or editing any suspect passage. Calibration cases for the classes and keeps are in [the leakage examples](leakage-examples.md); search probes and host search capabilities are in [the recall batteries](recall-batteries.md); the four overcorrection traps are in [the examples](examples.md).
 
 ## Leakage rules
 
@@ -36,7 +36,7 @@ Unaided passes fail in both directions by deleting durable references and keepin
 - **Historical stage names inside a decision record's change-story sections** — "the first cut shipped X" is current-state-safe there; indexical stamps ("this cut") stay banned everywhere.
 - **External references that resolve outside the project by design** — standard sections (RFC 9110 §10.1.5), design-file or frame names; the section-number ban covers uncommitted internal drafts, not external standards or committed documents that own their numbering.
 - **Project voice and genre forms** — "we" as project voice, and a decision record's alternatives-considered section.
-- **Overcorrection traps**: before deleting anything, enumerate the passage's propositions and check that the trim does not flip an obligation into an endorsement, promote a hypothetical into a shipped feature, delete a true fact with the transcript around it, or drop the evidence source with the number. [The examples](examples.md) calibrate each trap.
+- **Overcorrection traps**: before deleting anything or recommending a deletion, enumerate the passage's propositions and check that the trim does not flip an obligation into an endorsement, promote a hypothetical into a shipped feature, delete a true fact with the transcript around it, or drop the evidence source with the number. [The examples](examples.md) calibrate each trap.
 
 ## Audit steps
 

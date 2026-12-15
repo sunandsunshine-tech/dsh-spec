@@ -290,22 +290,36 @@ test('--json prints a parseable summary', () => {
   )
 })
 
-test('an over-default body fails the budget', () => {
+test('an over-reference body is advisory by default and fails an explicit limit', () => {
   const body = `---\nname: over-budget\ndescription: Runs long.\n---\n\n${'line\n'.repeat(510)}`
   withSkill('over-budget', body, (root) => {
     const loose = runLeafScript(gate, [root])
-    assert.equal(loose.status, 1, loose.output)
-    assert.match(loose.output, /FAIL budget/)
+    assert.equal(loose.status, 0, loose.output)
+    assert.match(loose.output, /ok {3}budget/)
+    assert.match(loose.output, /above reference, advisory/)
+    const capped = runLeafScript(gate, [root, '--max-lines', '500'])
+    assert.equal(capped.status, 1, capped.output)
+    assert.match(capped.output, /FAIL budget/)
+  })
+})
+
+test('a body over the token reference is advisory by default', () => {
+  const body = `---\nname: token-over\ndescription: Runs long.\n---\n\n${'word '.repeat(5000)}`
+  withSkill('token-over', body, (root) => {
+    const result = runLeafScript(gate, [root])
+    assert.equal(result.status, 0, result.output)
+    assert.match(result.output, /ok {3}budget/)
+    assert.match(result.output, /~7\d{3} tokens .*above reference, advisory/)
   })
 })
 
 test('--chars-per-token re-estimates the budget for another tokenizer', () => {
   const body = `---\nname: ratio-budget\ndescription: Estimates with a ratio.\n---\n\n${'word '.repeat(5000)}`
   withSkill('ratio-budget', body, (root) => {
-    const strict = runLeafScript(gate, [root])
+    const strict = runLeafScript(gate, [root, '--max-tokens', '5000'])
     assert.equal(strict.status, 1, strict.output)
     assert.match(strict.output, /0\.303 other tokens\/char/)
-    const lenient = runLeafScript(gate, [root, '--chars-per-token', '5.2'])
+    const lenient = runLeafScript(gate, [root, '--max-tokens', '5000', '--chars-per-token', '5.2'])
     assert.equal(lenient.status, 0, lenient.output)
     assert.match(lenient.output, /0\.192 other tokens\/char/)
   })
@@ -345,9 +359,17 @@ test('--cjk-tokens-per-char and --other-tokens-per-char adjust the estimate', ()
     'rate-params',
     '---\nname: rate-params\ndescription: A body of CJK characters.\n---\n\n' + '字'.repeat(4600),
     (root) => {
-      const strict = runLeafScript(gate, [root])
+      const strict = runLeafScript(gate, [root, '--max-tokens', '5000'])
       assert.equal(strict.status, 1, strict.output)
-      const lenient = runLeafScript(gate, [root, '--cjk-tokens-per-char', '0.6', '--other-tokens-per-char', '0.3'])
+      const lenient = runLeafScript(gate, [
+        root,
+        '--max-tokens',
+        '5000',
+        '--cjk-tokens-per-char',
+        '0.6',
+        '--other-tokens-per-char',
+        '0.3',
+      ])
       assert.equal(lenient.status, 0, lenient.output)
       assert.match(lenient.output, /0\.6 CJK/)
     },
@@ -358,12 +380,12 @@ test('CJK characters are charged conservatively in the budget', () => {
   const skill = (name: string, count: number) =>
     `---\nname: ${name}\ndescription: Counts CJK.\n---\n\n${'字'.repeat(count)}`
   withSkill('cjk-over', skill('cjk-over', 4600), (root) => {
-    const strict = runLeafScript(gate, [root])
+    const strict = runLeafScript(gate, [root, '--max-tokens', '5000'])
     assert.equal(strict.status, 1, strict.output)
     assert.match(strict.output, /FAIL budget/)
   })
   withSkill('cjk-under', skill('cjk-under', 4400), (root) => {
-    const strict = runLeafScript(gate, [root])
+    const strict = runLeafScript(gate, [root, '--max-tokens', '5000'])
     assert.equal(strict.status, 0, strict.output)
   })
 })
@@ -747,12 +769,16 @@ test('a symlinked reference that escapes the skill fails containment', () => {
   )
 })
 
-test('the line budget defaults to the current specification and is a parameter', () => {
+test('the line budget reports the engineering reference and enforces an explicit limit', () => {
   const body = `---\nname: long-budget\ndescription: Runs long.\n---\n\n${'line\n'.repeat(510)}`
   withSkill('long-budget', body, (root) => {
     const defaulted = runLeafScript(gate, [root])
-    assert.equal(defaulted.status, 1, defaulted.output)
-    assert.match(defaulted.output, /FAIL budget/)
+    assert.equal(defaulted.status, 0, defaulted.output)
+    assert.match(defaulted.output, /ok {3}budget/)
+    assert.match(defaulted.output, /above reference, advisory/)
+    const strict = runLeafScript(gate, [root, '--max-lines', '500'])
+    assert.equal(strict.status, 1, strict.output)
+    assert.match(strict.output, /FAIL budget/)
     const raised = runLeafScript(gate, [root, '--max-lines', '1000'])
     assert.equal(raised.status, 0, raised.output)
   })
@@ -781,7 +807,7 @@ test('the specification minimal frontmatter-only skill passes', () => {
 
 test('kana and Hangul are charged as CJK in the budget', () => {
   withSkill('kana-budget', `---\nname: kana-budget\ndescription: Kana body.\n---\n\n${'あ'.repeat(6000)}\n`, (root) => {
-    const result = runLeafScript(gate, [root])
+    const result = runLeafScript(gate, [root, '--max-tokens', '5000'])
     assert.equal(result.status, 1, result.output)
     assert.match(result.output, /FAIL budget/)
   })
@@ -789,7 +815,7 @@ test('kana and Hangul are charged as CJK in the budget', () => {
     'hangul-budget',
     `---\nname: hangul-budget\ndescription: Hangul body.\n---\n\n${'한'.repeat(6000)}\n`,
     (root) => {
-      const result = runLeafScript(gate, [root])
+      const result = runLeafScript(gate, [root, '--max-tokens', '5000'])
       assert.equal(result.status, 1, result.output)
       assert.match(result.output, /FAIL budget/)
     },
