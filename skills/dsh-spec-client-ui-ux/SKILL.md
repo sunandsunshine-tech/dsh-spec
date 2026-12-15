@@ -59,7 +59,7 @@ Inspect the running application or equally valid assembled rendered evidence in 
 - **Platform chrome:** where the project supports platform-specific window or input behavior, inspect it in the affected host surface, including the combined frame clearance and page inset.
 - **State authenticity:** verify that a claimed focus, hover, pressed, selected, expanded, loading, disabled, or touch state came from the real interaction or state mechanism. A forced class, data attribute, debug overlay, or copied style that only imitates the state is not evidence of that state.
 
-Use the project's required test evidence; when it has not run, select it through the project's check workflow (when available, use the `dsh-spec-pre-push-checks` skill). Source inspection and passing tests establish neither the rendered result nor visual acceptance. Reuse valid evidence when the build, viewport, data, theme, and state remain equivalent.
+Use the project's required test evidence; when it has not run, select it through the project's check workflow (when available, use the `dsh-spec-pre-push-checks` skill), borrowing only its selection of non-visual engineering test commands and never re-entering this skill's rendered review. Source inspection and passing tests establish neither the rendered result nor visual acceptance. Reuse valid evidence when the build, viewport, data, theme, and state remain equivalent.
 
 ## Trace every affected consumer
 
@@ -69,7 +69,9 @@ One consumer does not establish the coverage of a shared change. Conversely, do 
 
 ## Record browser evidence by default
 
-A user-visible browser UI behavior change produces truthful recorded evidence by default. The evidence must represent one coherent run of the changed build and must not combine frames or state roots from separate runs. The selected evidence mechanism owns capture, isolation, frame retention and encoding mechanics.
+A user-visible browser UI behavior change produces truthful recorded evidence by default. This skill decides whether recorded evidence is needed, which interaction states and affected consumers it must cover, and whether a small static change qualifies for the settled-inspection exception below. The selected evidence mechanism owns capture, isolation, frame retention, encoding and verification mechanics.
+
+When GIF evidence is needed or selected, follow the dedicated recording procedure for capture, encoding, verification and pull-request attachment (when available, use the `dsh-spec-record-browser-gif` skill).
 
 The project may declare screenshots, video, a labeled component fixture, or another equivalent evidence form. A screenshot pair records two settled states, not a transition. A labeled component fixture records only what it renders and is controlled evidence, not an assembled-application pass when the change reaches application layout or consumers.
 

@@ -15,7 +15,7 @@ Apply this skill's use-site default only when neither the request nor existing p
 
 ## Evidence default
 
-When a change alters user-visible browser UI behavior, generate and verify GIF evidence by default. When the task also creates or updates a pull request, attach the verified GIF there. Without a pull-request task, keep the evidence local.
+Use this skill once a browser-interaction recording is selected or required; the request, the project's evidence policy, or the responsible UI review makes that selection and decides which states the recording covers and whether a small static change qualifies for a settled inspection. When a change alters user-visible browser UI behavior, generate and verify GIF evidence by default. When the task also creates or updates a pull request, attach the verified GIF there. Without a pull-request task, keep the evidence local.
 
 The project's explicit instructions may select equivalent evidence or waive the default for a named change. A fixture recording is allowed only when the user explicitly requests it or the project's evidence policy selects that form. Do not use a mock transport, synthetic interaction, or test-only hook unless the user or project policy explicitly requires that substitute.
 
@@ -45,24 +45,16 @@ Close browser contexts, stop servers started for the run and remove transient br
 
 ## Encode
 
-The bundled Node encoder requires `ffmpeg` and `ffprobe`. It refuses to install missing media tools.
+The bundled Node encoder requires `ffmpeg` and `ffprobe`. It refuses to install missing media tools. `<skill-dir>` is the directory containing this `SKILL.md`.
 
 ```sh
-export SKILL_DIR=/absolute/path/to/this/skill
-node "$SKILL_DIR/scripts/encode-browser-gif.mjs" \
-  /absolute/path/to/demo.webm \
-  /absolute/path/to/demo.gif \
-  --start 2 --end 32 --speed 2 --final-hold 3
+node "<skill-dir>/scripts/encode-browser-gif.mjs" /absolute/path/to/demo.webm /absolute/path/to/demo.gif --start 2 --end 32 --speed 2 --final-hold 3
 ```
 
 Video flags select one continuous interval. Choose `--start` and `--end` from observed source-video times, not guessed wall-clock offsets. For a screenshot directory, use `--pattern` to match filenames with `*` or `?`, then use `--durations`:
 
 ```sh
-node "$SKILL_DIR/scripts/encode-browser-gif.mjs" \
-  /absolute/path/to/frames \
-  /absolute/path/to/demo.gif \
-  --pattern '*.png' \
-  --durations 1.5,1.5,1.5,3.5
+node "<skill-dir>/scripts/encode-browser-gif.mjs" /absolute/path/to/frames /absolute/path/to/demo.gif --pattern '*.png' --durations 1.5,1.5,1.5,3.5
 ```
 
 Read the JSON summary. Shrink `--max-width` first, then `--colors` or `--fps`, when the artifact exceeds the default 5 MiB limit. Disclose any trimming, speed change or final hold beside the published evidence. Resolve the output path before overwriting; pass `--force` only when replacing that existing evidence is intentional. An existing output is replaced only after a complete GIF has encoded and passed validation. An encoding or validation failure leaves the previous output unchanged.
