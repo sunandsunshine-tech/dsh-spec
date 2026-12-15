@@ -25,7 +25,17 @@ The goal is not maximum instruction coverage or minimum word count. It is **maxi
 
 ---
 
-## 2. Principles for AI-Readable Information
+## 2. Temporal Availability and Acquisition
+
+Information state changes over a task: what was provided, what a host recorded as loaded or delivered, what the model can currently recall or retrieve, what demonstrably influenced a decision, and what remains usable for later decisions are distinct states. None certifies another, and this is an evidence distinction, not a state machine.
+
+- **Model self-assessment**: A model's report that it still holds earlier content, that its context remains effective, or that it followed a rule is produced inside the state being judged. It can motivate verification or reacquisition, but it is not independent evidence of latent availability, prior use, or future retention. Corroborate delivery with host records and actual use with behavior that depends on the content. Immediate self-observation can still guide action, but it does not measure the state it describes.
+- **Acquisition as intervention**: Recalling, searching, reading, or reloading can make content recent and competitive. It can improve the immediately following decision without showing that the content was available earlier or that the gain survives later context growth. Repeated acquisition also consumes context. Treat retrieval as an intervention, not a neutral probe.
+- **Distance and evidence**: For each critical item, compare when it is acquired with when each decision occurs, the intervening tasks and competing context, what the host records can and cannot prove, the cost of reacquisition, and behavioral evidence across target models and runtimes. Prefer placing critical content on the decision surface; choose targeted re-reading or full reload only when stakes, volatility, host observability, recency effects, and cost justify it. Do not mandate reloads, assume full reloads work, assume context change invalidates content, or infer attention or persistence from model brand or size. Without comparative evidence, mark those model/runtime claims `unverified`.
+
+---
+
+## 3. Principles for AI-Readable Information
 
 Apply the same principles to any information an AI may read. Make the resulting information usable within its intended scope without silently depending on the conversation or surrounding context in which it was created. When developing an information artifact, use the current context to understand the task, but distinguish what must become part of the artifact from temporary instructions, examples, rationale, and incidental details. Explicitly encode necessary requirements; do not silently import context-only details as requirements of the artifact. Do not prescribe a fixed allocation of content by surface type—the principles apply wherever the information appears.
 
@@ -33,14 +43,14 @@ Apply the same principles to any information an AI may read. Make the resulting 
 2. **Set essential boundaries; preserve autonomy**: Clear invariants, exclusions, authority limits, and completion conditions beat exhaustive procedures; prescribe steps only where order, safety, authorization, or exactness matters, leaving routine means to the model.
 3. **Use reasonable implicit assumptions**: Do not restate generic competence or routine craft; state non-obvious domain facts, local meanings, consequential defaults, and guardrails models cannot safely infer—or demonstrably skip without an active tool, schema, or surface.
 4. **Be locally self-contained**: Define terms, units, defaults, preconditions, scope, and failure meanings a cold reader needs; avoid unexplained references, chat dependencies, generic tutorials, and irrelevant background.
-5. **Make discovery practical**: Point to accessible sources and low-friction inspection over preloading catalogs; prefer current evidence to memory, and state what to do when discovery is unavailable.
+5. **Make discovery practical**: Point to accessible sources and low-friction inspection over preloading catalogs; prefer current evidence to memory or self-report, and state what to do when discovery is unavailable.
 6. **Preserve valid paths; expose broken premises and suboptimal baselines**: When an existing approach fits the goal, evidence, and quality bar, improve within it rather than reopening settled decisions needlessly. When a premise conflicts with evidence, blocks the outcome, or traps the design in a demonstrably costly local optimum, expose the limitation and compare viable alternatives—including fundamentally cleaner methods or divisions of responsibility—and their trade-offs. Base challenges to a working baseline on material friction or concrete failure evidence, not stylistic preference or unfamiliarity. Do not silently resolve choices that depend on unresolved preferences, authority, or consequential trade-offs.
 7. **Control attention without flattening meaning**: Present core intent prominently, organize artifacts by logical scope, and deliver conditional rules on the surface and timing closest to the decision they govern. Remove irrelevant competition and true duplication while preserving distinct triggers, timing boundaries, exceptions, and reinforcement for active invariants.
 8. **Make recovery and stopping conditions explicit**: Make meaningful failure conditions, recovery paths, and stopping conditions clear. Distinguish safely recoverable issues from blockers such as missing prerequisites, conflicting requirements, absent authority, or unsafe states. State a valid next action where possible; do not disguise blockers as recoverable or turn routine uncertainty into a blocker.
 
 ---
 
-## 3. Tool Support and Interface Design
+## 4. Tool Support and Interface Design
 
 When the information describes or depends on tools, make autonomous discovery and reliable action practical. Tool design supports good information; it does not replace it.
 
@@ -52,14 +62,14 @@ When the information describes or depends on tools, make autonomous discovery an
 
 ---
 
-## 4. Practical Workflow
+## 5. Practical Workflow
 
 Apply this workflow proportionally—a small error message needs the same checks, not a heavy design exercise. Choose the mode first: **authoring** changes an artifact; **review/diagnostic** evaluates it and defaults to **read-only**—no editing, publishing, or committing; implement fixes only when explicitly requested. Authoring follows the full **whole → part → whole** arc, not a local edit; review runs the same diagnostic checks without editing.
 
 ### Stage A: Frame the Whole and Method
 
 1. **Identify the full scope, outcome, and real gap**: Determine what the reader must understand or accomplish across the artifact's intended scope, and identify the ambiguity, missing fact, or default failure that matters. Aim for guidance that holds across capability levels rather than branching by model brand or tier.
-2. **Find the leverage point**: Separate what the model handles dependably unprompted, what must be stated, what can be discovered, what requires human judgment, and what belongs in deterministic enforcement. Add only information that materially improves decisions within realistically controllable scope, noting costly external dependencies without making them blockers when useful progress remains possible.
+2. **Find leverage and information timing**: Separate what the model handles dependably unprompted, what must be stated, what can be discovered, what requires human judgment, and what belongs in deterministic enforcement. Add only information that materially improves decisions within realistically controllable scope, noting costly external dependencies without making them blockers when useful progress remains possible. For critical content, compare its acquisition with the decisions it governs: which content must be available at the decision itself, how many task phases and what competing context intervene, what host records can and cannot prove, and whether inspecting or retrieving the content would itself change the decision being made. Choose placement, reinforcement, or reacquisition based on stakes, stability, host observability, recency effects, and context cost; choose the least additional content that covers the decision. Do not require every item to be reread, assume a full reload works, or make every context change trigger a reload. State whether behavioral evidence across the target models and runtimes supports the design, or mark that support `unverified`.
 3. **Diagnose the method** (substantive methods and every review/diagnostic): Reconstruct the required decision flow—inputs, decision points, outputs, failure/recovery branches, stopping conditions—from readable artifacts, workflows, and tool outputs; mark unobserved parts `unverified`. Evaluate each finding across six dimensions, citing evidence, with the basis when N/A:
    - **Task decisions**: changes a result-relevant decision or guards a named failure? Evidence: decision point/failure mode + consequence if omitted.
    - **Observability and evidence traceability**: traces to verifiable observation? Evidence: command/output, `file:line`, trace, or explicit `unverified`.
@@ -86,14 +96,14 @@ Apply this workflow proportionally—a small error message needs the same checks
 6. **Step back for whole-artifact balance and path checks**: After every substantive edit or pruning pass, detach from the local change and evaluate the complete artifact:
    - **Tension balance**: Confirm that strengthening one side—such as boundaries vs. autonomy, paradigm rethinking vs. active-invariant preservation, or local precision vs. total information cost—has not unbalanced its counterpart.
    - **Scope and cross-section hygiene**: Check that no conversation-only residue leaked into general rules, no newly introduced duplication spans sections, and all parts align with the governing idea and adjacent surfaces.
-   - **Representative paths**: Stress-test the finished whole against a normal case, missing or ambiguous information, a contradicted premise, an unavailable source or failure, and a reasonable unenumerated case.
+   - **Representative paths**: Stress-test the finished whole against a normal case, missing or ambiguous information, a contradicted premise, an unavailable source or failure, a reasonable unenumerated case, and delayed use after competing context. Check timing: content needed at each decision is available there; claims about past availability, use, or persistence rest on more than self-report or a host load event; and reacquisition earns its context cost.
 7. **Verify cold-read clarity and live behavior**: Read the complete artifact cold alongside actual files, outputs, help text, or tool calls where practical. Confirm accuracy, local self-containment, consistency with real behavior, and that the whole reliably leads to the intended outcome; state remaining limitations honestly.
 
 ---
 
 ## Acceptance and Stopping Conditions
 
-Verify before finishing: (1) governing idea, essential boundaries, and decision-surface placement are present; each rule names the decision or risk it guards; removals keep active failure guards, triggers, timing distinctions, or exceptions; (2) discovery routes, recovery paths, and limitation statements appear where relevant; (3) diagnostics include per-dimension evidence (N/A justified), conclusion(s), successor (if any), migration cost, and remaining uncertainty—with successor/acceptance/fallback for Replace/Merge/Move; (4) tension balance, scope hygiene, the five representative paths, and cold-read consistency with actual files, outputs, help, or tool calls are checked.
+Verify before finishing: (1) governing idea, essential boundaries, and decision-surface placement are present; each rule names the decision or risk it guards; removals keep active failure guards, triggers, timing distinctions, or exceptions; (2) discovery routes, recovery paths, and limitation statements appear where relevant; (3) diagnostics include per-dimension evidence (N/A justified), conclusion(s), successor (if any), migration cost, and remaining uncertainty—with successor/acceptance/fallback for Replace/Merge/Move; (4) tension balance, scope hygiene, the five representative paths plus delayed use, and cold-read consistency with actual files, outputs, help, or tool calls are checked.
 
 Stop and report a **blocker** for missing authority for irreversible or external actions (overwrite, delete, publish, external commitment), conflicting requirements, unsafe or irreversible state, or a required evidence source that cannot be inspected; give an explicitly `unverified` minimal judgment rather than claiming verification. Continue through **recoverable** gaps when discovery or a bounded, labeled judgment is possible; never disguise a blocker as recoverable or turn routine uncertainty into a blocker. Review stays read-only unless fixes are requested.
 

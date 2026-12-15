@@ -8,8 +8,10 @@
 // exit           0 every check passed · 1 a check failed · 2 usage error
 // specification  https://agentskills.io/specification
 //
-// The numeric limits are CLI options. Their defaults are the values current at the
-// time of writing; a caller passes the current specification's values when they change.
+// The numeric limits are CLI options. Description and compatibility limits are hard
+// compliance gates. The SKILL.md 500-line and estimated-body 5,000-token engineering
+// reference is reported without failing; callers pass --max-lines or --max-tokens when they
+// want a strict ceiling.
 // Trigger quality and script design are judgement, not counting; they stay out of
 // this script and live in the Agent Skills guides the skill names.
 
@@ -28,17 +30,20 @@ check the one this script is installed in. Line output starts with the checked r
 
 Frontmatter keys are a closed set: name, description, license, compatibility, metadata and
 allowed-tools; any other top-level key fails. allowed-tools is a space-separated string without
-commas. Description length is counted in UTF-16 code units, matching the DSH catalog limit;
-non-BMP text gets a repository policy hint, because BMP-only is the repository's forging policy
-(forging.md), not a DSH runtime restriction.
+commas. Description length is counted in UTF-16 code units; the tool default is 1,024, while the
+repository corpus gate passes the DSH catalog limit of 500 UTF-16 code units. Non-BMP text gets
+a repository policy hint, because BMP-only is the repository's forging policy (forging.md), not a
+DSH runtime restriction. The SKILL.md 500-line and estimated-body 5,000-token engineering
+reference is reported without failing; complex skills may exceed it when completeness and
+consistency require that.
 
   <skill-dir>                 the skill to check; default is this script's parent's parent
   --json                      print a JSON summary ({ root, results }) instead of lines
   --name-max <n>              maximum name length (default 64)
-  --description-max <n>       maximum description length in UTF-16 code units (default 1024)
+  --description-max <n>       maximum description length in UTF-16 code units (default 1024; repository corpus gate passes 500)
   --compatibility-max <n>     maximum compatibility length (default 500)
-  --max-lines <n>             SKILL.md must stay under this line count (default 500, the current specification value)
-  --max-tokens <n>            body tokens must stay under this count (default 5000, the current specification value)
+  --max-lines <n>             fail when SKILL.md reaches this line count (optional; engineering reference 500)
+  --max-tokens <n>            fail when estimated body tokens reach this count (optional; engineering reference 5000)
   --cjk-tokens-per-char <n>   tokens per CJK character (default 1.1)
   --other-tokens-per-char <n> tokens per non-CJK character (default 0.303)
   --chars-per-token <n>       compatibility alias for --other-tokens-per-char (1/n)
@@ -67,6 +72,8 @@ const REFERENCE = /(?:^|[^A-Za-z0-9._/-])(?:<skill-dir>\/)?((?:\.\/)?references\
 const SPEC_NAME_MAX = 64
 const SPEC_DESCRIPTION_MAX = 1024
 const SPEC_COMPATIBILITY_MAX = 500
+const ENGINEERING_REFERENCE_LINES = 500
+const ENGINEERING_REFERENCE_TOKENS = 5000
 const markdown = new MarkdownIt({ html: true })
 
 /** The numeric limits a run checks against. */
@@ -74,8 +81,8 @@ interface Limits {
   nameMax: number
   descriptionMax: number
   compatibilityMax: number
-  maxLines: number
-  maxTokens: number
+  maxLines?: number
+  maxTokens?: number
   cjkTokensPerChar: number
   otherTokensPerChar: number
 }
@@ -133,8 +140,6 @@ function parseArgs(argv: string[]): Options | undefined {
     nameMax: SPEC_NAME_MAX,
     descriptionMax: SPEC_DESCRIPTION_MAX,
     compatibilityMax: SPEC_COMPATIBILITY_MAX,
-    maxLines: 500,
-    maxTokens: 5000,
     cjkTokensPerChar: 1.1,
     otherTokensPerChar: 1 / 3.3,
   }
@@ -510,11 +515,19 @@ function checkSkill(root: string, limits: Limits): CheckOutcome {
       else others += 1
     }
     const estimate = Math.ceil(cjkCount * limits.cjkTokensPerChar + others * limits.otherTokensPerChar)
-    const withinBudget = lineCount < limits.maxLines && estimate < limits.maxTokens
-    const budgetDetail = withinBudget
-      ? `${lineCount} lines, ~${estimate} tokens at ${limits.cjkTokensPerChar} CJK / ${limits.otherTokensPerChar.toFixed(3)} other tokens/char (limit: under ${limits.maxLines} lines and ${limits.maxTokens} tokens)`
-      : `OVER the limit — ${lineCount} lines, ~${estimate} tokens at ${limits.cjkTokensPerChar} CJK / ${limits.otherTokensPerChar.toFixed(3)} other tokens/char (limit: under ${limits.maxLines} lines and ${limits.maxTokens} tokens)`
-    record('budget', withinBudget, budgetDetail)
+    const rates = `${limits.cjkTokensPerChar} CJK / ${limits.otherTokensPerChar.toFixed(3)} other tokens/char`
+    const withinReference = lineCount < ENGINEERING_REFERENCE_LINES && estimate < ENGINEERING_REFERENCE_TOKENS
+    const explicitBounds = [
+      limits.maxLines === undefined ? undefined : `under ${limits.maxLines} lines`,
+      limits.maxTokens === undefined ? undefined : `under ${limits.maxTokens} tokens`,
+    ].filter((value): value is string => value !== undefined)
+    const withinExplicit =
+      (limits.maxLines === undefined || lineCount < limits.maxLines) &&
+      (limits.maxTokens === undefined || estimate < limits.maxTokens)
+    const budgetDetail = explicitBounds.length
+      ? `${withinExplicit ? '' : 'OVER the limit — '}${lineCount} lines, ~${estimate} tokens at ${rates} (explicit limit: ${explicitBounds.join(' and ')})`
+      : `${lineCount} lines, ~${estimate} tokens at ${rates} (engineering reference: SKILL.md under ${ENGINEERING_REFERENCE_LINES} lines and body under ${ENGINEERING_REFERENCE_TOKENS} tokens — ${withinReference ? 'within reference' : 'above reference, advisory'})`
+    record('budget', withinExplicit, budgetDetail)
   }
 
   return { results, failed: results.filter((item) => !item.ok).length }

@@ -31,7 +31,7 @@ Apply this skill's use-site default only when neither the request nor existing p
 
 ## Preserve the complete proposition
 
-Before editing, identify every proposition in the passage. Preserve each relevant: actor and action; condition, timing, and ordering; modality such as must, may, or never; negative guarantee and exception; ownership, side effect, failure mode, and consequence.
+Before editing or recommending an edit, identify every proposition in the passage. Preserve each relevant: actor and action; condition, timing, and ordering; modality such as must, may, or never; negative guarantee and exception; ownership, side effect, failure mode, and consequence.
 
 Remove adjectives, repetition, and narration only when every factual clause survives and the result is clearer. A smaller word count alone is not an improvement.
 
@@ -41,7 +41,7 @@ Keep non-obvious rationale when omitting it could plausibly cause misuse or an i
 
 Preserve searchable mechanism names and meaningful modal, temporal, or negative emphasis. Normalize decorative emphasis only.
 
-Before deleting anything, enumerate the passage's propositions and check the four overcorrection traps in [the examples](references/examples.md): an obligation is not an endorsement, a hypothetical is not a shipped feature, a true fact is not deleted with the transcript around it, and a measurement keeps its source.
+Before deleting anything or recommending a deletion, enumerate the passage's propositions and check the four overcorrection traps in [the examples](references/examples.md): an obligation is not an endorsement, a hypothetical is not a shipped feature, a true fact is not deleted with the transcript around it, and a measurement keeps its source.
 
 ## Coverage at a glance
 
@@ -63,9 +63,9 @@ This is not a one-way shortening pass. Add or restore text when code, types and 
 
 Open this stage only when the task asks for a leakage or chain-of-thought audit, or after a writing, review, or trim pass finds a suspect passage whose vantage is the authoring session rather than the project. Ordinary writing, review, and trim do not enter this stage and do not load the leakage or recall references.
 
-Apply the current-state test read-only first: a reader at the current state, with no access to any session transcript, change discussion, or uncommitted draft, must resolve every reference and verify every claim. If not, restate the surviving facts from the project's vantage and delete the transcript around them; a passage with no facts is deleted outright. A change description or commit message is read as a change; its change/session vantage is not leakage under this audit.
+Apply the current-state test read-only first: a reader at the current state, with no access to any session transcript, change discussion, or uncommitted draft, must resolve every reference and verify every claim. If not, restate the surviving facts from the project's vantage and delete the transcript around them; a passage with no facts is deleted outright. In read-only review or audit, report those required changes without editing. A change description or commit message is read as a change; its change/session vantage is not leakage under this audit.
 
-Before deleting or rewriting any suspect passage, read [the leakage audit](references/leakage-audit.md) for the complete rules: the one test, the eight classes, the fix procedure, and every keep rule. Calibrate with [the leakage examples](references/leakage-examples.md). Before a search-led audit, read [the recall batteries](references/recall-batteries.md) for the host search capabilities, the `bash` `rg` fallback, and probe calibration. Read the four overcorrection traps in [the examples](references/examples.md) before deleting anything. Fix the owner first. After leakage fixes, re-run the probes expecting only sanctioned keeps, this skill's quoted calibration cases, and the owning decision record's quoted evidence; confirm every remaining citation resolves at the current state; check the diff for third-party paths; and report the classes found and fixed and the checks actually run.
+Before judging, classifying, or reporting any suspect passage, read [the leakage audit](references/leakage-audit.md) for the complete rules: the one test, the eight classes, the fix procedure, and every keep rule. Calibrate with [the leakage examples](references/leakage-examples.md). Before a search-led audit, read [the recall batteries](references/recall-batteries.md) for the host search capabilities, the `bash` `rg` fallback, and probe calibration. Read the four overcorrection traps in [the examples](references/examples.md) before deleting anything or recommending a deletion. Fix the owner first. After leakage fixes, re-run the probes expecting only sanctioned keeps, this skill's quoted calibration cases, and the owning decision record's quoted evidence; confirm every remaining citation resolves at the current state; check the diff for third-party paths; and report the classes found and fixed and the checks actually run.
 
 ## Workflow
 
@@ -73,7 +73,7 @@ Before deleting or rewriting any suspect passage, read [the leakage audit](refer
 
 1. Confirm the action, scope, mode, current change or branch state, and the applicable project standing instructions. Resolve scope by the scope rule above; do not inspect unrelated branches or files. Name the inspected scope, including any inferred scope assumption, in the report.
 2. Read the project's standing instructions, when it has them, and the owning code or document before judging. For editorial calibration or unfamiliar cases, read [the examples](references/examples.md). Inspect the requested scope, not only the largest files: use searches and word counts to find candidates, then judge semantically. Read the densest text in scope without a pattern; a search-led audit misses cases.
-3. Decide where text is required from the coverage summary above and, when needed, [coverage by surface](references/coverage.md). Enumerate the passages' propositions and apply the complete-proposition rules: preserve each relevant proposition before removing adjectives, repetition, or narration. Add or restore required facts; do not trim for word count alone. Classify each candidate as keep, add, trim, restore, restructure, or defer, and apply clear changes only when the task authorizes edits; do not manufacture edits to satisfy a deletion target. Check the four overcorrection traps before deleting anything.
+3. Decide where text is required from the coverage summary above and, when needed, [coverage by surface](references/coverage.md). Enumerate the passages' propositions and apply the complete-proposition rules: preserve each relevant proposition before removing adjectives, repetition, or narration. Add or restore required facts; do not trim for word count alone. Classify each candidate as keep, add, trim, restore, restructure, or defer, and apply clear changes only when the task authorizes edits; do not manufacture edits to satisfy a deletion target. Check the four overcorrection traps before deleting anything or recommending a deletion.
 4. Fix the owner first: a generated artifact through its source or generator; a shared verbatim excerpt at its source, then byte-for-byte into every side, re-recording the pair; a visible string under the prompts-and-visible-strings coverage rule only with its owning behavior evidence. Trace every consumer and regenerate every derivative; when the authorized scope has no owning scenario or behavior evidence for a visible string, leave the wording unchanged and report the deferral.
 5. Re-check analogous passages after learning a rule: the same defect usually has siblings.
 6. Run the narrow checks for the touched surfaces — the project's documentation, link, pairing, and behavior gates, and its diff check (for example `git diff --check`). Verify the final diff contains no third-party path with the project's diff listing (for example `git diff --name-only`), and report any accidental match rather than claiming a clean exclusion history.
@@ -81,7 +81,7 @@ Before deleting or rewriting any suspect passage, read [the leakage audit](refer
 
 ### Leakage audit stage
 
-When the on-demand entry conditions in the leakage audit section hold, read the leakage references named there before editing, apply the audit read-only first, fix the owner first, and verify as that section and its references require. Do not enter this stage for ordinary writing, review, or trim.
+When the on-demand entry conditions in the leakage audit section hold, read the leakage references named there before judging or editing, apply the audit read-only first, fix the owner first, and verify as that section and its references require. Do not enter this stage for ordinary writing, review, or trim.
 
 ## Borderline decisions
 
@@ -97,6 +97,6 @@ After a decision, record the distilled principle and versions where the project 
 
 - [Coverage by surface](references/coverage.md) — the required coverage for each surface: documentation, API docs, comments, tests, records, prompts, diagnostics and the rest.
 - [The examples](references/examples.md) — calibration cases for editorial judgement, behavior-visible candidates, and the four overcorrection traps; read it for calibration or unfamiliar cases and before trimming.
-- [The leakage audit](references/leakage-audit.md) — the complete leakage rules: what the audit covers, the one test, the eight classes, the fix procedure, and the keep rules; read it before any leakage deletion or rewrite.
+- [The leakage audit](references/leakage-audit.md) — the complete leakage rules: what the audit covers, the one test, the eight classes, the fix procedure, and the keep rules; read it before any leakage judgement, report, or edit.
 - [The leakage examples](references/leakage-examples.md) — calibration cases for the leakage classes and keeps; read it during a leakage audit.
 - [The recall batteries](references/recall-batteries.md) — search probes for the leakage classes, the host search capabilities and `bash` `rg` fallback, and the known false-positive families; read it before a search-led audit.

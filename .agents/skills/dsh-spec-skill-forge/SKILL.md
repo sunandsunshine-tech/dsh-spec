@@ -77,7 +77,7 @@ Every requirement, prohibition, condition or fixed choice in the source is a sou
 
 Collect only design-changing material; stop when new material changes nothing. Without an upstream, the request's requirements are the source. A fact the request and the standing instructions cannot confirm becomes a ruling — the decision that best fits the purpose, changes least and is reversible, recorded — not an invention.
 
-Only the request, the current contract and the adopter's standing instructions decide what the new design must satisfy. An existing decision record explains an earlier choice; it supplies a requirement only where one of them keeps that requirement in force.
+Only the request, the current contract and the adopter's standing instructions decide what the new design must satisfy. Read any existing decision record for this skill before settling constraints; it explains earlier choices and supplies a requirement only where the request, current contract, or adopter's standing instructions still require it.
 
 ### Disposition
 
