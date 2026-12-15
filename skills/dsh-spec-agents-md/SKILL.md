@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-agents-md
-description: "Use when writing, reviewing, updating, or migrating AGENTS.md — a repository's standing instructions — or migrating CLAUDE.md to AGENTS.md. Covers content, pointers, inline rules, scope, and updates. Not for README/docs prose, general prompt engineering, writing other instruction formats, or using AGENTS.md as review standards. 用于编写、评审、更新或迁移 AGENTS.md——仓库的常驻指令——或把 CLAUDE.md 迁为 AGENTS.md。涵盖内容取舍、指针、内联指令、范围与更新边界。不用于 README 或文档行文、通用提示词工程、编写其他指令格式，或用 AGENTS.md 作评审标准。"
+description: "Use when writing, reviewing, updating, or migrating AGENTS.md — a repository's standing instructions — or migrating CLAUDE.md to AGENTS.md. Covers content, pointers, inline rules, scope, and updates. It excludes only using an existing AGENTS.md solely as review standards; AGENTS.md work still triggers in mixed tasks. 用于编写、评审、更新或迁移 AGENTS.md——仓库的常驻指令——或把 CLAUDE.md 迁为 AGENTS.md。涵盖内容取舍、指针、内联指令、范围与更新边界。仅排除只把既有 AGENTS.md 用作评审标准的场景；混合任务中的 AGENTS.md 工作仍会触发。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 ---
 
