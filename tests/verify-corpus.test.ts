@@ -22,17 +22,13 @@ function write(root: string, path: string, text: string): void {
   writeFileSync(target, text)
 }
 
-function stubSiblingCorpus(
+function stubCorpus(
   context: { after(callback: () => void): void },
-  failing: boolean,
   options: { hangTranslationList?: boolean } = {},
 ): string {
-  const root = mkdtempSync(join(tmpdir(), 'verify-corpus-siblings-'))
+  const root = mkdtempSync(join(tmpdir(), 'verify-corpus-'))
   context.after(() => rmSync(root, { recursive: true, force: true }))
   symlinkSync(join(REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'dir')
-  const siblingGate = join(root, 'scripts/verify-sibling-references.ts')
-  mkdirSync(dirname(siblingGate), { recursive: true })
-  cpSync(join(REPO_ROOT, 'scripts/verify-sibling-references.ts'), siblingGate)
 
   write(root, 'skills/dsh-spec-skill-forge/scripts/verify-skill-spec.mjs', 'process.exit(0)\n')
   write(
@@ -64,9 +60,7 @@ if (process.argv[2] === 'archive') {
   write(
     root,
     'skills/dsh-spec-a/SKILL.md',
-    `---\nname: dsh-spec-a\ndescription: A task.\n---\n\n${
-      failing ? 'See dsh-spec-b.' : '(when available, use the dsh-spec-b skill)'
-    }\n`,
+    '---\nname: dsh-spec-a\ndescription: A task.\n---\n\nFollow the project requirements.\n',
   )
   write(root, 'skills/dsh-spec-b/SKILL.md', '---\nname: dsh-spec-b\ndescription: Another task.\n---\n\nBody.\n')
   return root
@@ -95,7 +89,6 @@ test('an empty notes corpus fails the corpus gate', () => {
       'skills/dsh-spec-agent-notes/scripts/notes.mjs',
       'skills/dsh-spec-translate-docs/scripts/translate-pair.mjs',
       'skills/dsh-spec-error-handling',
-      'scripts/verify-sibling-references.ts',
       'scripts/submit-vendored.ts',
       'scripts/command.ts',
       'scripts/command-supervisor.ts',
@@ -127,33 +120,20 @@ test('an empty notes corpus fails the corpus gate', () => {
 })
 
 test('a valid archive baseline passes the notes archive gate', (t) => {
-  const result = runScript('scripts/verify-corpus.ts', ['--base-ref=HEAD'], stubSiblingCorpus(t, false))
+  const result = runScript('scripts/verify-corpus.ts', ['--base-ref=HEAD'], stubCorpus(t))
   assert.equal(result.status, 0, result.output)
   assert.match(result.stdout, /ok   notes archive/)
 })
 
-test('the corpus gate runs and reports a passing sibling-reference gate', (t) => {
-  const result = runScript('scripts/verify-corpus.ts', [], stubSiblingCorpus(t, false))
-  assert.equal(result.status, 0, result.output)
-  assert.match(result.stdout, /ok {3}sibling skill references/)
-})
-
 test('the corpus gate forwards every maintained-corpus skip', (t) => {
-  const result = runScript('scripts/verify-corpus.ts', [], stubSiblingCorpus(t, false))
+  const result = runScript('scripts/verify-corpus.ts', [], stubCorpus(t))
   assert.equal(result.status, 0, result.output)
   assert.match(result.stdout, /ok {3}translation pairs/)
 })
 
-test('a sibling-reference finding fails the corpus gate', (t) => {
-  const result = runScript('scripts/verify-corpus.ts', [], stubSiblingCorpus(t, true))
-  assert.equal(result.status, 1, result.output)
-  assert.match(result.stdout, /FAIL sibling skill references/)
-  assert.match(result.output, /FAIL skills\/dsh-spec-a\/SKILL\.md:6 — dsh-spec-b is outside/)
-})
-
 test('a corpus gate timeout fails inside the script helper budget', (t) => {
   const started = Date.now()
-  const result = runScript('scripts/verify-corpus.ts', [], stubSiblingCorpus(t, false, { hangTranslationList: true }))
+  const result = runScript('scripts/verify-corpus.ts', [], stubCorpus(t, { hangTranslationList: true }))
   const elapsed = Date.now() - started
   assert.equal(result.status, 1, result.output)
   assert.match(result.stdout, /FAIL translation pairs/)
@@ -166,7 +146,7 @@ test('an unreadable archive baseline fails the notes archive gate', (t) => {
   const result = runScript(
     'scripts/verify-corpus.ts',
     ['--base-ref=refs/heads/dsh-spec-missing-baseline'],
-    stubSiblingCorpus(t, false),
+    stubCorpus(t),
   )
   assert.equal(result.status, 1, result.output)
   assert.match(result.stdout, /FAIL notes archive/)

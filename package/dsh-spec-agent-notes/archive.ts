@@ -10,7 +10,7 @@
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import type { MemberMapping, Options } from './cli/args.ts'
 import {
@@ -27,6 +27,7 @@ import {
 import { companionSuffixOf, proseLines, validDate } from './format.ts'
 import {
   display,
+  errorCode,
   git,
   gitDirectory,
   isDirectory,
@@ -45,6 +46,7 @@ import {
   parseManifest,
   readBaseline,
   renderManifest,
+  writeManifestAtomically,
   type Manifest,
 } from './manifest.ts'
 
@@ -58,7 +60,11 @@ export interface ArchiveResult {
   command: 'archive'
   errors: Violation[]
   summary: ArchiveSummary
+  hint?: string
 }
+
+const ROLLBACK_HINT =
+  'No manifest write occurred, so the unit is not frozen: remove the `Archived:` line, restore any re-recorded companion consistency records to the active state, move the complete unit back under `implemented/{class}/`, leave `manifest.json` unchanged, and pass `notes.mjs check` before running `archive --prepare` again.'
 
 interface UnitKey {
   kind: string
@@ -527,6 +533,7 @@ export async function archiveCommand(
   const manifestPath = paths.manifestPath
   const errors: Violation[] = []
   const artifacts = new Map<string, Buffer>()
+  let frozenIntegrityViolation = false
   const rootReal = safeRealpath(root)
   if (rootReal === undefined) {
     errors.push('archive: notes root not found: ' + display(projectRoot, root) + '; run "notes.mjs init" first')
@@ -620,6 +627,7 @@ export async function archiveCommand(
     } catch (error) {
       errors.push(`manifest: ${error instanceof Error ? error.message : String(error)}`)
       manifest = emptyManifest()
+      frozenIntegrityViolation = true
     }
   } else if (!options.write && !options.prepare) {
     errors.push('manifest: archived/manifest.json is required; run `archive --prepare` to inspect a seal candidate')
@@ -661,8 +669,13 @@ export async function archiveCommand(
       baseline = readBaseline(projectRoot, baseRef, manifestRepoPath)
       for (const [path, expected] of Object.entries(baseline.files)) {
         const actual = manifest.files[path]
-        if (actual === undefined) errors.push('manifest: ' + path + ' — sealed manifest entry is missing')
-        else if (actual !== expected) errors.push('manifest: ' + path + ' — sealed manifest hash changed')
+        if (actual === undefined) {
+          errors.push('manifest: ' + path + ' — sealed manifest entry is missing')
+          frozenIntegrityViolation = true
+        } else if (actual !== expected) {
+          errors.push('manifest: ' + path + ' — sealed manifest hash changed')
+          frozenIntegrityViolation = true
+        }
       }
     } catch (error) {
       errors.push(
@@ -670,14 +683,18 @@ export async function archiveCommand(
           JSON.stringify(baseRef) +
           ': ' +
           (error instanceof Error ? error.message : String(error)) +
-          '; archive verification needs a Git repository and that commit',
+          '; archive verification needs a Git repository and that commit; pass --base-ref <trusted pre-change commit> when the history was rewritten or HEAD is not the sealed baseline',
       )
     }
     const sealing = options.write || options.prepare
     if (sealing) {
-      errors.push(...unitErrors(artifacts, options.companions, explicitMembers.byCompanion, baseline.files))
+      const unitViolations = unitErrors(artifacts, options.companions, explicitMembers.byCompanion, baseline.files)
+      if (unitViolations.some((violation) => violation.includes('sealed unit cannot gain artifact')))
+        frozenIntegrityViolation = true
+      errors.push(...unitViolations)
     }
     const extension = extendManifest(manifest, artifacts)
+    if (extension.errors.length > 0) frozenIntegrityViolation = true
     errors.push(...extension.errors)
     added = extension.added
     if (!sealing) {
@@ -752,11 +769,23 @@ export async function archiveCommand(
     if (options.write && errors.length === 0) {
       const rendered = renderManifest(extension.files)
       if (!existsSync(manifestPath) || readFileSync(manifestPath, 'utf8') !== rendered) {
-        writeFileSync(manifestPath, rendered)
+        try {
+          writeManifestAtomically(manifestPath, rendered)
+        } catch (error) {
+          errors.push(
+            'archive: cannot write ' +
+              display(projectRoot, manifestPath) +
+              ' (' +
+              errorCode(error, 'write error') +
+              '); the previous manifest was left unchanged and the unit is not sealed',
+          )
+        }
       }
     }
   }
   const sealed = options.write && errors.length === 0 ? added.length : 0
+  const hasUnsealedArtifact = [...artifacts.keys()].some((path) => manifest.files[path] === undefined)
+  const hint = errors.length > 0 && !frozenIntegrityViolation && hasUnsealedArtifact ? ROLLBACK_HINT : undefined
   return {
     command: 'archive',
     errors,
@@ -765,5 +794,6 @@ export async function archiveCommand(
       sealed,
       ...(plan === undefined ? {} : { plan: renderPlan(plan) }),
     },
+    ...(hint === undefined ? {} : { hint }),
   }
 }

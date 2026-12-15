@@ -108,12 +108,6 @@ const COMMANDS: CommandContract[] = [
     json: true,
   },
   {
-    script: 'scripts/verify-sibling-references.ts',
-    tool: 'verify-sibling-references.ts',
-    unknownArgs: ['--no-such-option'],
-    usageHint: true,
-  },
-  {
     script: 'scripts/sync-vendored-notices.ts',
     tool: 'sync-vendored-notices.ts',
     unknownArgs: ['--no-such-option'],

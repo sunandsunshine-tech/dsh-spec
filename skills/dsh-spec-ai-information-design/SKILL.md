@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-ai-information-design
-description: Use when designing, writing, reviewing, evaluating, or improving information for AI to read or use—including complete skills, references, prompts, instructions, CLI help, errors, and tool/API descriptions or schemas. Assess the method the information guides; inspect related workflows/tools as needed. Not for human-only prose. 用于设计、编写、审查、评估或改进供 AI 阅读或使用的信息，包括完整技能、参考资料、提示词、指令、CLI 帮助、错误信息及工具/API 描述或 schema。必要时评估其引导的方法并检查相关工作流与工具。不适用于仅面向人类的散文。
+description: Use to design, write, review, evaluate, or improve information for AI to read or use—including skill text, references, prompts, instructions, CLI help, error messages, and tool/API descriptions or schemas. Assess the guided method; inspect workflows/tools as needed. Not for human-only prose. 用于设计、编写、审查、评估或改进供 AI 阅读或使用的信息，包括技能文本、参考资料、提示词、指令、CLI 帮助、错误信息及工具/API 描述或 schema。评估其引导的方法；必要时检查工作流与工具。不适用于仅面向人类的散文。
 license: "MIT"
 ---
 
@@ -29,13 +29,13 @@ The goal is not maximum instruction coverage or minimum word count. It is **maxi
 
 Apply the same principles to any information an AI may read. Make the resulting information usable within its intended scope without silently depending on the conversation or surrounding context in which it was created. When developing an information artifact, use the current context to understand the task, but distinguish what must become part of the artifact from temporary instructions, examples, rationale, and incidental details. Explicitly encode necessary requirements; do not silently import context-only details as requirements of the artifact. Do not prescribe a fixed allocation of content by surface type—the principles apply wherever the information appears.
 
-1. **Lead with the governing idea**: State the intended outcome and the central principle that should guide choices. A compact decision center helps the model handle branches that were not enumerated in advance.
-2. **Set essential boundaries; preserve autonomy**: Make necessary invariants, exclusions, authority limits, and completion conditions clear. Prefer principles and outcome criteria over exhaustive procedures. Specify steps where order, safety, authorization, or exactness matters; leave routine means to the model.
-3. **Use reasonable implicit assumptions**: Do not explain generic competence or restate routine craft merely because an omission is theoretically conceivable. State non-obvious domain facts, local meanings, consequential defaults, and requirements or guardrails that models cannot safely infer—or demonstrably skip in practice when no tool, schema, or other active surface covers them.
-4. **Be locally self-contained**: Define the terms, units, defaults, preconditions, scope, and failure meanings a cold reader needs. Avoid unexplained references, hidden chat dependencies, generic tutorials, and background that does not support a decision.
-5. **Make discovery practical**: For dynamic or extensive facts, point to accessible sources and low-friction inspection methods rather than preloading catalogs. Prefer current evidence to memory, and state what to do when discovery is unavailable.
+1. **Lead with the governing idea**: State the intended outcome and central governing principle; a compact decision center helps handle unenumerated branches.
+2. **Set essential boundaries; preserve autonomy**: Clear invariants, exclusions, authority limits, and completion conditions beat exhaustive procedures; prescribe steps only where order, safety, authorization, or exactness matters, leaving routine means to the model.
+3. **Use reasonable implicit assumptions**: Do not restate generic competence or routine craft; state non-obvious domain facts, local meanings, consequential defaults, and guardrails models cannot safely infer—or demonstrably skip without an active tool, schema, or surface.
+4. **Be locally self-contained**: Define terms, units, defaults, preconditions, scope, and failure meanings a cold reader needs; avoid unexplained references, chat dependencies, generic tutorials, and irrelevant background.
+5. **Make discovery practical**: Point to accessible sources and low-friction inspection over preloading catalogs; prefer current evidence to memory, and state what to do when discovery is unavailable.
 6. **Preserve valid paths; expose broken premises and suboptimal baselines**: When an existing approach fits the goal, evidence, and quality bar, improve within it rather than reopening settled decisions needlessly. When a premise conflicts with evidence, blocks the outcome, or traps the design in a demonstrably costly local optimum, expose the limitation and compare viable alternatives—including fundamentally cleaner methods or divisions of responsibility—and their trade-offs. Base challenges to a working baseline on material friction or concrete failure evidence, not stylistic preference or unfamiliarity. Do not silently resolve choices that depend on unresolved preferences, authority, or consequential trade-offs.
-7. **Control attention without flattening meaning**: Present core intent prominently, organize static artifacts by logical scope, and deliver conditional or phase-specific rules on the surface and timing closest to the decision they govern rather than overloading one static preamble. Remove irrelevant competition and true duplication, while preserving distinct triggers, timing boundaries, exceptions, and targeted reinforcement for invariants that remain active in the chosen design.
+7. **Control attention without flattening meaning**: Present core intent prominently, organize artifacts by logical scope, and deliver conditional rules on the surface and timing closest to the decision they govern. Remove irrelevant competition and true duplication while preserving distinct triggers, timing boundaries, exceptions, and reinforcement for active invariants.
 8. **Make recovery and stopping conditions explicit**: Make meaningful failure conditions, recovery paths, and stopping conditions clear. Distinguish safely recoverable issues from blockers such as missing prerequisites, conflicting requirements, absent authority, or unsafe states. State a valid next action where possible; do not disguise blockers as recoverable or turn routine uncertainty into a blocker.
 
 ---
@@ -54,13 +54,27 @@ When the information describes or depends on tools, make autonomous discovery an
 
 ## 4. Practical Workflow
 
-Apply this workflow proportionally—a small error message needs a quick pass through the same checks, not a heavy design exercise. Whether authoring from scratch or revising an artifact around a localized critique, follow the full **whole → part → whole** arc rather than stopping inside a local edit.
+Apply this workflow proportionally—a small error message needs the same checks, not a heavy design exercise. Choose the mode first: **authoring** changes an artifact; **review/diagnostic** evaluates it and defaults to **read-only**—no editing, publishing, or committing; implement fixes only when explicitly requested. Authoring follows the full **whole → part → whole** arc, not a local edit; review runs the same diagnostic checks without editing.
 
 ### Stage A: Frame the Whole and Method
 
 1. **Identify the full scope, outcome, and real gap**: Determine what the reader must understand or accomplish across the artifact's intended scope, and identify the ambiguity, missing fact, or default failure that matters. Aim for guidance that holds across capability levels rather than branching by model brand or tier.
 2. **Find the leverage point**: Separate what the model handles dependably unprompted, what must be stated, what can be discovered, what requires human judgment, and what belongs in deterministic enforcement. Add only information that materially improves decisions within realistically controllable scope, noting costly external dependencies without making them blockers when useful progress remains possible.
-3. **Assess the core task method**: When the information guides substantive work, treat its prescribed method and Model/Information/Tool division of responsibility as first-class design choices. Evaluate whether the current design places the work in a sound paradigm rather than mistaking local polish inside a brittle or over-constrained design for optimality; if a cleaner method or runtime boundary solves the problem with better autonomy or lower cost, migrate the design rather than layering compensating wording. State the adequacy judgment explicitly in reviews or diagnostics.
+3. **Diagnose the method** (substantive methods and every review/diagnostic): Reconstruct the required decision flow—inputs, decision points, outputs, failure/recovery branches, stopping conditions—from readable artifacts, workflows, and tool outputs; mark unobserved parts `unverified`. Evaluate each finding across six dimensions, citing evidence, with the basis when N/A:
+   - **Task decisions**: changes a result-relevant decision or guards a named failure? Evidence: decision point/failure mode + consequence if omitted.
+   - **Observability and evidence traceability**: traces to verifiable observation? Evidence: command/output, `file:line`, trace, or explicit `unverified`.
+   - **Authorization, safety, and invariants**: protects authorization boundaries, irreversible actions, or data/state integrity? Evidence: gate/approval/validation, or information boundary + who decides.
+   - **Recovery and reversibility**: after failure, can work recover, by whom, under what conditions? Evidence: recovery path, rollback point, blocker definition.
+   - **Cross-session continuity and long-term maintenance**: can a later session recover context from durable artifacts; are maintenance duties reduced? Evidence: record/state/archive guarantee, or explicit no-persistence decision.
+   - **Migration cost and compatibility**: can existing adopters' content keep working; how long do old conventions live? Evidence: migration path, compatibility window, breaking-change list.
+
+   Judge **value and safeguard**, not the original step's existence; a step may guard another dimension, so never delete it merely because it does not directly change a task decision. Under P6, a cleaner method alone does not justify change; cite concrete friction/failure or value/safeguard evidence from these dimensions. If the method is sound and only the information is ambiguous, fix scope, terms, or failure meanings; do not rewrite the method.
+
+   Record each finding separately by dimension and issue (multiple findings allowed), never one verdict; for each, output conclusion, per-dimension evidence, successor (if any), migration cost, and remaining uncertainty. Apply this fixed order:
+   - **Remove**: requires no new compensating measure; without it, the remaining system still fully satisfies the necessary values and safeguards across the six dimensions; name no successor.
+   - **Replace / Merge / Move**: still carries necessary value and a named successor or migration path can fully carry it; name the successor, acceptance method, and failure fallback.
+   - **Preserve**: valuable with no reliable replacement; keep it (compress wording or relocate, losing no value).
+   **Insufficient evidence** (gather evidence—read implementation, run tools, ask once; never default to keep or delete) and **Tool boundary redesign** (a deterministic guarantee is missing; change the tool/schema/runtime/contract, not the prompt) are orthogonal and may coexist. Remove and Replace/Merge/Move are mutually exclusive. Read-only diagnosis needs no pre-designated authorizer; if later implementation requires extra authorization (overwrite, delete, publish, external commitment), state who must approve.
 
 ### Stage B: Shape and Prune
 
@@ -77,6 +91,10 @@ Apply this workflow proportionally—a small error message needs a quick pass th
 
 ---
 
-## Working Standard
+## Acceptance and Stopping Conditions
 
-Good AI-readable information communicates the governing idea, makes necessary boundaries understandable, places conditional guidance on the surface and timing where it acts, preserves active invariants without clinging to obsolete patches, provides a practical route to missing facts, and leaves room for the model to solve what need not be prescribed. It guides without scripting every possibility.
+Verify before finishing: (1) governing idea, essential boundaries, and decision-surface placement are present; each rule names the decision or risk it guards; removals keep active failure guards, triggers, timing distinctions, or exceptions; (2) discovery routes, recovery paths, and limitation statements appear where relevant; (3) diagnostics include per-dimension evidence (N/A justified), conclusion(s), successor (if any), migration cost, and remaining uncertainty—with successor/acceptance/fallback for Replace/Merge/Move; (4) tension balance, scope hygiene, the five representative paths, and cold-read consistency with actual files, outputs, help, or tool calls are checked.
+
+Stop and report a **blocker** for missing authority for irreversible or external actions (overwrite, delete, publish, external commitment), conflicting requirements, unsafe or irreversible state, or a required evidence source that cannot be inspected; give an explicitly `unverified` minimal judgment rather than claiming verification. Continue through **recoverable** gaps when discovery or a bounded, labeled judgment is possible; never disguise a blocker as recoverable or turn routine uncertainty into a blocker. Review stays read-only unless fixes are requested.
+
+When retention conflicts with sentence completeness, decide retention by these six dimensions first, then apply prose completeness to the retained content.

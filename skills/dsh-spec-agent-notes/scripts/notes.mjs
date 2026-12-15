@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Generated from package/dsh-spec-agent-notes/notes.ts by `pnpm run skill:build`; edit the source and rebuild. Bundled third-party code is covered by the skill-root THIRD_PARTY_NOTICES.
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 // constants.ts
 const LIFECYCLES = [
@@ -228,18 +228,60 @@ function validDate(value) {
 		31
 	][month - 1];
 }
-/** The lines outside fenced code blocks, where headings and metadata are read from. */
-function proseLines(lines) {
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE_CLOSE = /^ {0,3}(`+|~+)\s*$/;
+function openingFence(line) {
+	const match = FENCE_OPEN.exec(line);
+	if (match === null) return void 0;
+	const run = match[1];
+	const info = match[2];
+	const char = run[0];
+	if (char === "`" && info.includes("`")) return void 0;
+	return {
+		char,
+		length: run.length
+	};
+}
+function closingFence(line, fence) {
+	const match = FENCE_CLOSE.exec(line);
+	if (match === null) return false;
+	const run = match[1];
+	return run[0] === fence.char && run.length >= fence.length;
+}
+function scanNote(lines) {
 	const prose = [];
-	let inFence = false;
+	const sections = [];
+	let fence;
+	let section;
 	for (const line of lines) {
-		if (line.startsWith("```")) {
-			inFence = !inFence;
+		if (fence !== void 0) {
+			if (closingFence(line, fence)) fence = void 0;
+			section?.body.push(line);
 			continue;
 		}
-		if (!inFence) prose.push(line);
+		const opened = openingFence(line);
+		if (opened !== void 0) {
+			fence = opened;
+			section?.body.push(line);
+			continue;
+		}
+		prose.push(line);
+		if (line.startsWith("## ")) {
+			section = {
+				heading: line.trimEnd(),
+				body: []
+			};
+			sections.push(section);
+		} else section?.body.push(line);
 	}
-	return prose;
+	return {
+		prose,
+		sections
+	};
+}
+/** The lines outside fenced code blocks, where headings and metadata are read from. */
+function proseLines(lines) {
+	return scanNote(lines).prose;
 }
 function readLines(path) {
 	return readFileSync(path, "utf8").split("\n");
@@ -257,16 +299,27 @@ function formatErrors(projectRoot, file, lifecycle, noteDate, formatAdopted) {
 		fail("unreadable note (" + errorCode(error, "read error") + ")");
 		return errors;
 	}
-	const prose = proseLines(lines);
+	const scan = scanNote(lines);
+	const prose = scan.prose;
 	if (!/^# Agent Note: \S/.test(lines[0] ?? "")) fail("line 1 must be `# Agent Note: <title>`");
 	if (lines[1] !== "") fail("line 2 must be blank");
 	const status = STATUS[lifecycle];
 	if (!status.test(lines[2] ?? "")) fail(`line 3 must match the ${lifecycle} status grammar (${String(status)})`);
 	if (lines[3] !== "") fail("line 4 must be blank");
 	if (prose.filter((line) => line.startsWith("Status:") && line !== lines[2]).length > 0 || prose.filter((line) => line === lines[2]).length > 1) fail("the line-3 `Status:` line must be the only one in the file");
-	const h2s = prose.filter((line) => line.startsWith("## ")).map((line) => line.trimEnd());
+	const h2s = scan.sections.map((section) => section.heading);
 	if (h2s[0] !== "## Problem") fail(`the first section must be \`## Problem\` (got ${JSON.stringify(h2s[0] ?? "<none>")})`);
 	for (const required of REQUIRED[lifecycle]) if (!h2s.includes(required)) fail(`missing the required \`${required}\` section`);
+	for (const required of [
+		"## Problem",
+		...REQUIRED[lifecycle],
+		"## Alternatives considered"
+	]) {
+		const occurrences = scan.sections.filter((section) => section.heading === required);
+		if (occurrences.length === 0) continue;
+		if (occurrences.some((section) => section.body.some((line) => line.trim() !== ""))) continue;
+		fail(`the required \`${required}\` section is empty`);
+	}
 	if (lifecycle === "implemented") for (const h2 of h2s.filter((heading) => BANNED_IMPLEMENTED.test(heading))) fail(`\`${h2}\` is a proposal-era heading; an implemented note states what is`);
 	const hasSection = h2s.includes("## Alternatives considered");
 	const hasGrandfather = prose.includes(GRANDFATHER);
@@ -323,6 +376,22 @@ function renderManifest(files) {
 		files: sorted
 	}, null, 2)}\n`;
 }
+/**
+* Replace the manifest atomically with an exclusive temporary file in the same directory.
+* A failed write or rename removes the temporary file and leaves the previous manifest in place.
+*/
+function writeManifestAtomically(manifestPath, rendered) {
+	const tempPath = join(dirname(manifestPath), ".manifest.json." + process.pid + "." + randomBytes(6).toString("hex") + ".tmp");
+	try {
+		writeFileSync(tempPath, rendered, { flag: "wx" });
+		renameSync(tempPath, manifestPath);
+	} catch (error) {
+		try {
+			rmSync(tempPath, { force: true });
+		} catch {}
+		throw error;
+	}
+}
 function readBaseline(projectRoot, ref, manifestRepoPath) {
 	git(projectRoot, [
 		"cat-file",
@@ -368,6 +437,7 @@ function extendManifest(manifest, artifacts) {
 * `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`); the skill-root
 * THIRD_PARTY_NOTICES names the upstream paths and the relation.
 */
+const ROLLBACK_HINT = "No manifest write occurred, so the unit is not frozen: remove the `Archived:` line, restore any re-recorded companion consistency records to the active state, move the complete unit back under `implemented/{class}/`, leave `manifest.json` unchanged, and pass `notes.mjs check` before running `archive --prepare` again.";
 function sealPlanFor(baseCommit, manifest, added, artifacts, companions, members, preflight, preflightTimeoutMs, preflightMaxOutputBytes) {
 	return {
 		version: 1,
@@ -712,6 +782,7 @@ async function archiveCommand(layout, paths, options) {
 	const manifestPath = paths.manifestPath;
 	const errors = [];
 	const artifacts = /* @__PURE__ */ new Map();
+	let frozenIntegrityViolation = false;
 	const rootReal = safeRealpath(root);
 	if (rootReal === void 0) errors.push("archive: notes root not found: " + display(projectRoot, root) + "; run \"notes.mjs init\" first");
 	else {
@@ -757,6 +828,7 @@ async function archiveCommand(layout, paths, options) {
 	} catch (error) {
 		errors.push(`manifest: ${error instanceof Error ? error.message : String(error)}`);
 		manifest = emptyManifest();
+		frozenIntegrityViolation = true;
 	}
 	else if (!options.write && !options.prepare) errors.push("manifest: archived/manifest.json is required; run `archive --prepare` to inspect a seal candidate");
 	const manifestLocationReal = manifestReal ?? (archiveReal !== void 0 ? join(archiveReal, "manifest.json") : void 0);
@@ -787,15 +859,25 @@ async function archiveCommand(layout, paths, options) {
 			baseline = readBaseline(projectRoot, baseRef, manifestRepoPath);
 			for (const [path, expected] of Object.entries(baseline.files)) {
 				const actual = manifest.files[path];
-				if (actual === void 0) errors.push("manifest: " + path + " — sealed manifest entry is missing");
-				else if (actual !== expected) errors.push("manifest: " + path + " — sealed manifest hash changed");
+				if (actual === void 0) {
+					errors.push("manifest: " + path + " — sealed manifest entry is missing");
+					frozenIntegrityViolation = true;
+				} else if (actual !== expected) {
+					errors.push("manifest: " + path + " — sealed manifest hash changed");
+					frozenIntegrityViolation = true;
+				}
 			}
 		} catch (error) {
-			errors.push("manifest: cannot read baseline " + JSON.stringify(baseRef) + ": " + (error instanceof Error ? error.message : String(error)) + "; archive verification needs a Git repository and that commit");
+			errors.push("manifest: cannot read baseline " + JSON.stringify(baseRef) + ": " + (error instanceof Error ? error.message : String(error)) + "; archive verification needs a Git repository and that commit; pass --base-ref <trusted pre-change commit> when the history was rewritten or HEAD is not the sealed baseline");
 		}
 		const sealing = options.write || options.prepare;
-		if (sealing) errors.push(...unitErrors(artifacts, options.companions, explicitMembers.byCompanion, baseline.files));
+		if (sealing) {
+			const unitViolations = unitErrors(artifacts, options.companions, explicitMembers.byCompanion, baseline.files);
+			if (unitViolations.some((violation) => violation.includes("sealed unit cannot gain artifact"))) frozenIntegrityViolation = true;
+			errors.push(...unitViolations);
+		}
 		const extension = extendManifest(manifest, artifacts);
+		if (extension.errors.length > 0) frozenIntegrityViolation = true;
 		errors.push(...extension.errors);
 		added = extension.added;
 		if (!sealing) for (const path of added) errors.push("archive: " + path + " — archived artifact is not sealed in manifest.json; inspect it with \"archive --prepare\"");
@@ -821,10 +903,16 @@ async function archiveCommand(layout, paths, options) {
 		}
 		if (options.write && errors.length === 0) {
 			const rendered = renderManifest(extension.files);
-			if (!existsSync(manifestPath) || readFileSync(manifestPath, "utf8") !== rendered) writeFileSync(manifestPath, rendered);
+			if (!existsSync(manifestPath) || readFileSync(manifestPath, "utf8") !== rendered) try {
+				writeManifestAtomically(manifestPath, rendered);
+			} catch (error) {
+				errors.push("archive: cannot write " + display(projectRoot, manifestPath) + " (" + errorCode(error, "write error") + "); the previous manifest was left unchanged and the unit is not sealed");
+			}
 		}
 	}
 	const sealed = options.write && errors.length === 0 ? added.length : 0;
+	const hasUnsealedArtifact = [...artifacts.keys()].some((path) => manifest.files[path] === void 0);
+	const hint = errors.length > 0 && !frozenIntegrityViolation && hasUnsealedArtifact ? ROLLBACK_HINT : void 0;
 	return {
 		command: "archive",
 		errors,
@@ -832,7 +920,8 @@ async function archiveCommand(layout, paths, options) {
 			artifacts: artifacts.size,
 			sealed,
 			...plan === void 0 ? {} : { plan: renderPlan(plan) }
-		}
+		},
+		...hint === void 0 ? {} : { hint }
 	};
 }
 // cli/args.ts
@@ -849,10 +938,11 @@ function usageError(message) {
 }
 const USAGE = `usage: notes.mjs <command> [options]
 
-Initialize, check the active Agent Note tree, or check and seal the frozen archive of a project that uses this skill.
+Initialize, list or check the active Agent Note tree, or check and seal the frozen archive of a project that uses this skill.
 
 commands:
   init      create the notes tree skeleton once: lifecycle and class folders, archived class folders, .gitkeep placeholders
+  list      list active notes read-only: one notes-root-relative path per line, or a JSON summary; no file or index is written
   check     check the active tree: lifecycle and class folders, filenames, header, skeleton, alternatives, companions
   archive   check the frozen archive: class directories, manifest, sealed content, append-only baseline
   archive --prepare
@@ -864,6 +954,9 @@ commands:
 options:
   --root <dir>         notes root, resolved against the project root (default: .agents/dsh-spec-agent-notes)
   --companion <suffix> a companion suffix kept beside each note (repeatable; e.g. .zh.md, .i18n.yaml)
+  --lifecycle <name>   restrict list to one lifecycle (repeatable: proposed, implemented, rejected; list only)
+  --class <kind>       restrict list to one class (repeatable: feature, bug-fix, simplification, architecture,
+                       process, testing; list only)
   --member <source>=<companion>
                        path-scoped unit membership; repeatable. Paths are relative to the notes root
                        for check and to the archive root for archive.
@@ -891,6 +984,7 @@ options:
 The project root is the Git checkout root of the working directory; Git is required.
 The archive root is always <notes root>/archived. Verification requires the manifest to be tracked by Git when it lists artifacts.
 The archive baseline is read from Git; sealing and verification fail closed when it cannot be read.
+list writes nothing and creates no index; an empty matching set prints nothing and exits 0, while a missing or unreadable notes root exits 1.
 
 exit: 0 every check passed · 1 rule violations · 2 usage error`;
 function parseArgs(argv) {
@@ -901,6 +995,8 @@ function parseArgs(argv) {
 		formatAdopted: void 0,
 		companions: [],
 		members: [],
+		lifecycles: [],
+		classes: [],
 		prepare: false,
 		write: false,
 		expectPlan: void 0,
@@ -982,6 +1078,18 @@ function parseArgs(argv) {
 			options.companions.push(companionValue);
 			continue;
 		}
+		const lifecycleValue = take("--lifecycle");
+		if (lifecycleValue !== void 0) {
+			if (!isLifecycle(lifecycleValue)) usageError(`--lifecycle must be one of ${LIFECYCLES.join(", ")}, got ${JSON.stringify(lifecycleValue)}`);
+			options.lifecycles.push(lifecycleValue);
+			continue;
+		}
+		const classValue = take("--class");
+		if (classValue !== void 0) {
+			if (!isClassKind(classValue)) usageError(`--class must be one of ${CLASSES.join(", ")}, got ${JSON.stringify(classValue)}`);
+			options.classes.push(classValue);
+			continue;
+		}
 		const memberValue = take("--member");
 		if (memberValue !== void 0) {
 			const separator = memberValue.indexOf("=");
@@ -1033,17 +1141,21 @@ function parseArgs(argv) {
 	if (options.help) return options;
 	if (positionals.length !== 1) usageError(`expected one command, got ${positionals.length}`);
 	const command = positionals[0];
-	if (command !== "init" && command !== "check" && command !== "archive") usageError(`unknown command: ${command}`);
+	if (command !== "init" && command !== "check" && command !== "archive" && command !== "list") usageError(`unknown command: ${command}`);
 	options.command = command;
-	if (options.command === "check" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0)) usageError("check takes --root, --companion, --format-adopted and --json; seal options belong to archive");
+	if (options.command === "list") {
+		if (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0 || options.formatAdopted !== void 0 || options.members.length > 0) usageError("list takes --root, --companion, --lifecycle, --class and --json; member, format and seal options belong to check or archive");
+	}
+	if (options.command === "check" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0 || options.lifecycles.length > 0 || options.classes.length > 0)) usageError("check takes --root, --companion, --member, --format-adopted and --json; lifecycle filters belong to list, seal options belong to archive");
 	if (options.command === "archive" && options.formatAdopted !== void 0) usageError("--format-adopted belongs to check");
+	if (options.command === "archive" && (options.lifecycles.length > 0 || options.classes.length > 0)) usageError("--lifecycle and --class belong to list");
 	if (options.command === "archive" && options.prepare && options.write) usageError("archive takes --prepare or --write, not both");
 	if (options.expectPlan !== void 0 && !options.write) usageError("--expect-plan belongs to archive --write");
 	if ((options.preflightCommand !== void 0 || options.preflightArgs.length > 0) && options.prepare === false && options.write === false) usageError("--preflight-command and --preflight-arg belong to archive --prepare or archive --write");
 	if ((options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0) && options.prepare === false && options.write === false) usageError("--preflight-timeout-ms and --preflight-max-output-bytes belong to archive --prepare or archive --write");
 	if (options.preflightArgs.length > 0 && options.preflightCommand === void 0) usageError("--preflight-arg requires --preflight-command");
 	if ((options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0) && options.preflightCommand === void 0) usageError("--preflight-timeout-ms and --preflight-max-output-bytes require --preflight-command");
-	if (options.command === "init" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0 || options.formatAdopted !== void 0 || options.companions.length > 0 || options.members.length > 0)) usageError("init takes --root and --json only");
+	if (options.command === "init" && (options.prepare || options.write || options.expectPlan !== void 0 || options.preflightCommand !== void 0 || options.preflightArgs.length > 0 || options.preflightTimeoutMs !== void 0 || options.preflightMaxOutputBytes !== void 0 || options.baseRef !== void 0 || options.formatAdopted !== void 0 || options.companions.length > 0 || options.members.length > 0 || options.lifecycles.length > 0 || options.classes.length > 0)) usageError("init takes --root and --json only");
 	return options;
 }
 // init.ts
@@ -1151,6 +1263,111 @@ function initCommand(layout, requestedRoot) {
 		errors,
 		actions,
 		root: root ?? requestedRoot
+	};
+}
+// list.ts
+/**
+* SPDX-License-Identifier: MIT
+*
+* Adapted from the DeepSeek Harness note-gate scripts at the pinned
+* `dsh-v0.2.3-alpha.3` (`841f76d3c51966375ebed9b25512ebce4ac02079`); the skill-root
+* THIRD_PARTY_NOTICES names the upstream paths and the relation.
+*/
+function listActiveTree(layout, root, companions, lifecycleFilters, classFilters) {
+	const projectRoot = layout.projectRoot;
+	const errors = [];
+	const paths = [];
+	const rootReal = safeRealpath(root);
+	if (rootReal !== void 0) {
+		if (!layout.isInsideProject(rootReal)) {
+			errors.push("list: the notes root resolves outside the project root (" + rootReal + "); the notes tree must live in the project checkout");
+			return {
+				command: "list",
+				errors,
+				paths
+			};
+		}
+		if (layout.isInsideGitDirectory(rootReal)) {
+			errors.push("list: the notes root is inside the project Git directory (" + display(projectRoot, rootReal) + "); it must live in the project worktree");
+			return {
+				command: "list",
+				errors,
+				paths
+			};
+		}
+	}
+	if (!isDirectory(root)) {
+		errors.push("list: notes root not found: " + display(projectRoot, root) + "; run init or pass --root");
+		return {
+			command: "list",
+			errors,
+			paths
+		};
+	}
+	safeReaddir(root, errors, "list: " + display(projectRoot, root));
+	if (errors.length > 0) return {
+		command: "list",
+		errors,
+		paths
+	};
+	const pathProblem = (target) => {
+		const real = safeRealpath(target);
+		if (real === void 0) return "unreadable entry (dangling symlink or special file)";
+		if (!layout.isInsideProject(real)) return "resolves outside the project checkout";
+		if (layout.isInsideGitDirectory(real)) return "resolves inside the project's Git directory";
+	};
+	const lifecycles = LIFECYCLES.filter((lifecycle) => lifecycleFilters.length === 0 || lifecycleFilters.includes(lifecycle));
+	const classes = CLASSES.filter((kind) => classFilters.length === 0 || classFilters.includes(kind));
+	for (const lifecycle of lifecycles) {
+		const lifecycleRoot = join(root, lifecycle);
+		if (!isDirectory(lifecycleRoot)) continue;
+		const lifecycleProblem = pathProblem(lifecycleRoot);
+		if (lifecycleProblem !== void 0) {
+			errors.push("list: " + display(projectRoot, lifecycleRoot) + " — " + lifecycleProblem);
+			continue;
+		}
+		for (const kind of classes) {
+			const classRoot = join(lifecycleRoot, kind);
+			if (!isDirectory(classRoot)) continue;
+			const classProblem = pathProblem(classRoot);
+			if (classProblem !== void 0) {
+				errors.push("list: " + display(projectRoot, classRoot) + " — " + classProblem);
+				continue;
+			}
+			for (const entry of safeReaddir(classRoot, errors, "list: " + display(projectRoot, classRoot))) {
+				const name = entry.name;
+				if (name === ".gitkeep") continue;
+				if (companionSuffixOf(name, companions) !== void 0) continue;
+				if (!name.endsWith(".md")) continue;
+				const entryPath = join(classRoot, name);
+				let stat;
+				try {
+					stat = statSync(entryPath);
+				} catch {
+					errors.push("list: " + display(projectRoot, entryPath) + " — unreadable entry (dangling symlink or special file)");
+					continue;
+				}
+				if (!stat.isFile()) {
+					errors.push("list: " + display(projectRoot, entryPath) + " — unreadable entry (dangling symlink or special file)");
+					continue;
+				}
+				const entryProblem = pathProblem(entryPath);
+				if (entryProblem !== void 0) {
+					errors.push("list: " + display(projectRoot, entryPath) + " — " + entryProblem);
+					continue;
+				}
+				const match = FILENAME.exec(name);
+				if (match === null) continue;
+				if (!validDate(match[1] + "-" + match[2] + "-" + match[3])) continue;
+				paths.push(lifecycle + "/" + kind + "/" + name);
+			}
+		}
+	}
+	paths.sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
+	return {
+		command: "list",
+		errors,
+		paths
 	};
 }
 // structure.ts
@@ -1418,6 +1635,7 @@ function walkActiveTree(layout, root, companions, members, formatAdopted) {
 async function runCommand(options, layout, paths) {
 	if (options.command === "init") return initCommand(layout, paths.root);
 	if (options.command === "check") return walkActiveTree(layout, paths.root, options.companions, options.members, options.formatAdopted);
+	if (options.command === "list") return listActiveTree(layout, paths.root, options.companions, options.lifecycles, options.classes);
 	return await archiveCommand(layout, paths, options);
 }
 async function main() {
@@ -1458,23 +1676,30 @@ async function main() {
 	const paths = resolveNotesPaths(projectRoot, options.root);
 	const result = await runCommand(options, layout, paths);
 	const ok = result.errors.length === 0;
+	const effectiveRoot = result.command === "init" ? result.root : paths.root;
+	const details = result.command === "init" ? { created: result.actions.length } : result.command === "check" ? {
+		notes: result.notes,
+		companions: result.companionFiles
+	} : result.command === "list" ? {
+		total: result.paths.length,
+		paths: result.paths
+	} : {
+		artifacts: result.summary.artifacts,
+		sealed: result.summary.sealed,
+		...result.summary.plan === void 0 ? {} : { plan: result.summary.plan }
+	};
 	const summary = {
 		command: label,
-		root: display(projectRoot, result.command === "init" ? result.root : paths.root),
+		root: display(projectRoot, effectiveRoot),
 		ok,
-		violations: result.errors,
-		...result.command === "init" ? { created: result.actions.length } : result.command === "check" ? {
-			notes: result.notes,
-			companions: result.companionFiles
-		} : {
-			artifacts: result.summary.artifacts,
-			sealed: result.summary.sealed,
-			...result.summary.plan === void 0 ? {} : { plan: result.summary.plan }
-		}
+		...result.command === "list" && ok ? {} : { violations: result.errors },
+		...details,
+		...result.command === "archive" && result.hint !== void 0 ? { hint: result.hint } : {}
 	};
 	if (options.json) console.log(JSON.stringify(summary, null, 2));
 	else if (ok) {
-		if (result.command === "init") console.log(result.actions.length === 0 ? "ok   init — already initialized at " + summary.root : "ok   init — " + result.actions.length + " item(s) created at " + summary.root);
+		if (result.command === "list") for (const path of result.paths) console.log(path);
+		else if (result.command === "init") console.log(result.actions.length === 0 ? "ok   init — already initialized at " + summary.root : "ok   init — " + result.actions.length + " item(s) created at " + summary.root);
 		else if (result.command === "check") console.log("ok   check — " + result.notes + " note(s) and " + result.companionFiles + " companion(s) checked");
 		else if (options.prepare && result.summary.plan !== void 0) {
 			const plan = result.summary.plan;
@@ -1486,6 +1711,7 @@ async function main() {
 	} else {
 		console.log("FAIL " + label + " — " + result.errors.length + " violation(s)");
 		for (const error of result.errors) console.log("  - " + error);
+		if (result.command === "archive" && result.hint !== void 0) console.log("hint: " + result.hint);
 	}
 	process.exitCode = ok ? 0 : 1;
 }

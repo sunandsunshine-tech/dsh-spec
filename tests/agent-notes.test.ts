@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
@@ -15,6 +15,7 @@ import { isolatedGitEnv, makeIsolatedFixture, runGit } from './helpers/fixtures.
 import type { CleanupContext, Fixture } from './helpers/fixtures.ts'
 import { makeWorkspace } from './helpers/workspace.ts'
 import { detectProjectRoot, NOTES_GIT_TIMEOUT_MS } from '../package/dsh-spec-agent-notes/guards.ts'
+import { writeManifestAtomically } from '../package/dsh-spec-agent-notes/manifest.ts'
 
 const SCRIPT = skillBundle('dsh-spec-agent-notes', 'notes.mjs')
 
@@ -1310,6 +1311,69 @@ test('check reports a broken declared companion', (t) => {
   assert.match(result.stdout, /unreadable entry/)
 })
 
+test('list and check agree on external, Git and dangling note symlinks', (t) => {
+  const project = makeProject(t)
+  const outside = makeWorkspace()
+  t.after(() => outside.dispose())
+  project.write(`${ROOT}/implemented/feature/2026-10-02-valid.md`, IMPLEMENTED)
+  project.mkdir(`${ROOT}/implemented/bug-fix`)
+  project.mkdir(`${ROOT}/implemented/process`)
+  outside.write('external.md', IMPLEMENTED)
+  symlinkSync(
+    join(outside.root, 'external.md'),
+    join(project.root, ROOT, 'implemented', 'feature', '2026-10-03-external.md'),
+  )
+  project.write('.git/git-target.md', IMPLEMENTED)
+  symlinkSync(
+    join(project.root, '.git', 'git-target.md'),
+    join(project.root, ROOT, 'implemented', 'bug-fix', '2026-10-04-git.md'),
+  )
+  symlinkSync(
+    join(project.root, 'missing.md'),
+    join(project.root, ROOT, 'implemented', 'process', '2026-10-05-dangling.md'),
+  )
+  const check = run(project, ['check'])
+  assert.equal(check.status, 1, check.stdout + check.stderr)
+  assert.match(check.stdout, /2026-10-03-external\.md — resolves outside the project checkout/)
+  assert.match(check.stdout, /2026-10-04-git\.md — resolves inside the project's Git directory/)
+  assert.match(check.stdout, /2026-10-05-dangling\.md — unreadable entry/)
+  const listed = run(project, ['list', '--json'])
+  assert.equal(listed.status, 1, listed.stdout + listed.stderr)
+  const summary = JSON.parse(listed.stdout) as {
+    ok: boolean
+    paths: string[]
+    violations: string[]
+  }
+  assert.equal(summary.ok, false)
+  assert.ok(
+    summary.violations.some(
+      (violation) => violation.includes('2026-10-03-external.md') && violation.includes('outside the project checkout'),
+    ),
+  )
+  assert.ok(
+    summary.violations.some(
+      (violation) =>
+        violation.includes('2026-10-04-git.md') && violation.includes("inside the project's Git directory"),
+    ),
+  )
+  assert.ok(summary.violations.some((violation) => violation.includes('2026-10-05-dangling.md')))
+  assert.ok(!summary.paths.includes('implemented/feature/2026-10-03-external.md'))
+  assert.ok(!summary.paths.includes('implemented/bug-fix/2026-10-04-git.md'))
+  assert.ok(!summary.paths.includes('implemented/process/2026-10-05-dangling.md'))
+  assert.ok(summary.paths.includes('implemented/feature/2026-10-02-valid.md'))
+})
+
+test('list follows a valid in-project symlinked note', (t) => {
+  const project = makeProject(t)
+  project.write('real-note.md', PROPOSED)
+  project.mkdir(`${ROOT}/proposed/process`)
+  symlinkSync(join(project.root, 'real-note.md'), join(project.root, ROOT, 'proposed', 'process', '2026-10-03-link.md'))
+  const listed = run(project, ['list', '--json'])
+  assert.equal(listed.status, 0, listed.stdout + listed.stderr)
+  const summary = JSON.parse(listed.stdout) as { ok: boolean; paths: string[] }
+  assert.equal(summary.ok, true)
+  assert.deepEqual(summary.paths, ['proposed/process/2026-10-03-link.md'])
+})
 test('archive matches the longest declared companion suffix regardless of order', (t) => {
   const project = makeProject(t)
   initTree(project)
@@ -1707,4 +1771,375 @@ test('archive --write rejects a new undeclared non-Markdown artifact', (t) => {
   const result = run(project, ['archive', '--write'])
   assert.equal(result.status, 1)
   assert.match(result.stdout, /not a Markdown note or a declared companion suffix/)
+})
+
+test('list enumerates active notes read-only with filters, skipped companions and JSON output', (t) => {
+  const project = makeProject(t)
+  project.write(`${ROOT}/proposed/process/2026-10-01-x.md`, PROPOSED)
+  project.write(`${ROOT}/proposed/process/2026-10-01-x.zh.md`, '# 笔记\n')
+  project.write(`${ROOT}/implemented/feature/2026-10-02-ship.md`, IMPLEMENTED)
+  project.write(`${ROOT}/rejected/bug-fix/2026-10-03-no.md`, REJECTED)
+  const before = project.gitLeafOk('status', '--porcelain')
+  const all = run(project, ['list', '--companion', '.zh.md'])
+  assert.equal(all.status, 0, all.stdout + all.stderr)
+  assert.deepEqual(all.stdout.trim().split('\n'), [
+    'implemented/feature/2026-10-02-ship.md',
+    'proposed/process/2026-10-01-x.md',
+    'rejected/bug-fix/2026-10-03-no.md',
+  ])
+  assert.equal(project.exists(`${ROOT}/INDEX.md`), false)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+  const proposed = run(project, ['list', '--lifecycle', 'proposed', '--companion', '.zh.md'])
+  assert.equal(proposed.status, 0, proposed.stdout)
+  assert.equal(proposed.stdout.trim(), 'proposed/process/2026-10-01-x.md')
+  const feature = run(project, ['list', '--class', 'feature', '--companion', '.zh.md'])
+  assert.equal(feature.status, 0, feature.stdout)
+  assert.equal(feature.stdout.trim(), 'implemented/feature/2026-10-02-ship.md')
+  const none = run(project, ['list', '--lifecycle', 'proposed', '--class', 'testing', '--companion', '.zh.md'])
+  assert.equal(none.status, 0, none.stdout)
+  assert.equal(none.stdout, '')
+  const json = runRaw(project, ['list', '--companion', '.zh.md', '--json'])
+  assert.equal(json.status, 0, json.stdout + json.stderr)
+  assert.deepEqual(JSON.parse(json.stdout), {
+    command: 'list',
+    root: ROOT,
+    ok: true,
+    total: 3,
+    paths: [
+      'implemented/feature/2026-10-02-ship.md',
+      'proposed/process/2026-10-01-x.md',
+      'rejected/bug-fix/2026-10-03-no.md',
+    ],
+  })
+  assert.equal(project.gitLeafOk('status', '--porcelain'), before)
+})
+
+test('list reports a missing or empty tree and rejects invalid filters or non-list options', (t) => {
+  const project = makeProject(t)
+  const missing = run(project, ['list'])
+  assert.equal(missing.status, 1)
+  assert.match(missing.stdout, /notes root not found/)
+  assert.match(missing.stdout, /run init or pass --root/)
+  initTree(project)
+  const empty = run(project, ['list'])
+  assert.equal(empty.status, 0, empty.stderr)
+  assert.equal(empty.stdout, '')
+  const json = run(project, ['list', '--json'])
+  assert.equal(json.status, 0, json.stderr)
+  assert.deepEqual(JSON.parse(json.stdout), { command: 'list', root: ROOT, ok: true, total: 0, paths: [] })
+  const badLifecycle = run(project, ['list', '--lifecycle', 'draft'])
+  assert.equal(badLifecycle.status, 2)
+  assert.match(badLifecycle.stderr, /--lifecycle must be one of proposed, implemented, rejected/)
+  assert.match(badLifecycle.stderr, /run "notes\.mjs --help" for usage/)
+  const badClass = run(project, ['list', '--class', 'refactor'])
+  assert.equal(badClass.status, 2)
+  assert.match(
+    badClass.stderr,
+    /--class must be one of feature, bug-fix, simplification, architecture, process, testing/,
+  )
+  const badOption = run(project, ['list', '--write'])
+  assert.equal(badOption.status, 2)
+  assert.match(badOption.stderr, /list takes --root, --companion, --lifecycle, --class and --json/)
+  const baseRef = run(project, ['list', '--base-ref', 'HEAD'])
+  assert.equal(baseRef.status, 2)
+  chmodSync(join(project.root, ROOT), 0o000)
+  try {
+    const unreadable = run(project, ['list'])
+    assert.equal(unreadable.status, 1)
+    assert.match(unreadable.stdout, /unreadable directory/)
+  } finally {
+    chmodSync(join(project.root, ROOT), 0o755)
+  }
+})
+
+test('check rejects empty required sections for every lifecycle', (t) => {
+  const project = makeProject(t)
+  project.write(
+    `${ROOT}/implemented/feature/2026-10-02-empty-decision.md`,
+    IMPLEMENTED.replace('The decision, as it shipped.\n', ''),
+  )
+  project.write(
+    `${ROOT}/implemented/bug-fix/2026-10-03-empty-problem.md`,
+    IMPLEMENTED.replace('A problem that needed a decision.\n', ''),
+  )
+  project.write(
+    `${ROOT}/implemented/testing/2026-10-04-empty-consequences.md`,
+    IMPLEMENTED.replace('What the trade-off cost and bought.\n', ''),
+  )
+  project.write(
+    `${ROOT}/proposed/process/2026-10-05-empty-proposal.md`,
+    PROPOSED.replace('Do the proposed thing.\n', ''),
+  )
+  project.write(
+    `${ROOT}/proposed/architecture/2026-10-06-empty-acceptance.md`,
+    PROPOSED.replace('The observable state after the change.\n', ''),
+  )
+  project.write(
+    `${ROOT}/proposed/process/2026-10-07-empty-risks.md`,
+    PROPOSED.replace('What could go wrong and what the change gives up.\n', ''),
+  )
+  project.write(
+    `${ROOT}/proposed/process/2026-10-08-empty-alternatives.md`,
+    PROPOSED.replace('**Keep the current behavior.** It lost because the problem is real.\n', ''),
+  )
+  project.write(
+    `${ROOT}/rejected/feature/2026-10-09-empty-rejected-proposal.md`,
+    REJECTED.replace('The declined proposal.\n', ''),
+  )
+  const result = run(project, ['check'])
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /2026-10-02-empty-decision\.md — the required `## Decision` section is empty/)
+  assert.match(result.stdout, /2026-10-03-empty-problem\.md — the required `## Problem` section is empty/)
+  assert.match(result.stdout, /2026-10-04-empty-consequences\.md — the required `## Consequences` section is empty/)
+  assert.match(result.stdout, /2026-10-05-empty-proposal\.md — the required `## Proposal` section is empty/)
+  assert.match(
+    result.stdout,
+    /2026-10-06-empty-acceptance\.md — the required `## Acceptance criteria` section is empty/,
+  )
+  assert.match(result.stdout, /2026-10-07-empty-risks\.md — the required `## Risks` section is empty/)
+  assert.match(
+    result.stdout,
+    /2026-10-08-empty-alternatives\.md — the required `## Alternatives considered` section is empty/,
+  )
+  assert.match(result.stdout, /2026-10-09-empty-rejected-proposal\.md — the required `## Proposal` section is empty/)
+})
+
+test('required section content inside a fence or HTML comment counts as non-empty', (t) => {
+  const project = makeProject(t)
+  project.write(
+    `${ROOT}/implemented/feature/2026-10-02-fenced-decision.md`,
+    IMPLEMENTED.replace('The decision, as it shipped.\n', '\x60\x60\x60sh\nnpm test\n\x60\x60\x60\n'),
+  )
+  project.write(
+    `${ROOT}/implemented/process/2026-10-03-comment-decision.md`,
+    IMPLEMENTED.replace('The decision, as it shipped.\n', '<!-- rationale lives here -->\n'),
+  )
+  const result = run(project, ['check'])
+  assert.equal(result.status, 0, result.stdout)
+  assert.match(result.stdout, /2 note\(s\)/)
+})
+
+test('check ignores headings and status lines inside tilde fences', (t) => {
+  const project = makeProject(t)
+  const tilde = IMPLEMENTED.replace(
+    '## Consequences\n',
+    '## Consequences\n\n~~~markdown\n## Proposal\nStatus: implemented\n~~~\n',
+  )
+  project.write(`${ROOT}/implemented/feature/2026-10-02-tilde.md`, tilde)
+  const nested = IMPLEMENTED.replace(
+    '## Consequences\n',
+    '## Consequences\n\n\x60\x60\x60markdown\n~~~\n## Proposal\n~~~\n\x60\x60\x60\n',
+  )
+  project.write(`${ROOT}/implemented/architecture/2026-10-03-nested.md`, nested)
+  const result = run(project, ['check'])
+  assert.equal(result.status, 0, result.stdout)
+  assert.match(result.stdout, /2 note\(s\)/)
+})
+
+test('a required heading inside a tilde fence does not satisfy the section', (t) => {
+  const project = makeProject(t)
+  const note = [
+    '# Agent Note: Fenced heading',
+    '',
+    'Status: implemented',
+    '',
+    '## Problem',
+    '',
+    'A problem.',
+    '',
+    '~~~',
+    '## Decision',
+    'The decision is only an example.',
+    '~~~',
+    '',
+    '## Alternatives considered',
+    '',
+    '**Do nothing.** It lost.',
+    '',
+    '## Consequences',
+    '',
+    'None.',
+    '',
+  ].join('\n')
+  project.write(`${ROOT}/implemented/feature/2026-10-02-fenced-heading.md`, note)
+  const result = run(project, ['check'])
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /missing the required `## Decision` section/)
+})
+
+test('archive seals a unit whose tilde-fenced example shows a status line', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  const note = archived(IMPLEMENTED) + '\n## Example\n\n~~~markdown\nStatus: implemented\nArchived: 2026-10-03\n~~~\n'
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, note)
+  const result = run(project, ['archive', '--write'])
+  assert.equal(result.status, 0, result.stdout)
+})
+
+test('atomic manifest writes replace content and clean up after a failed rename', (t) => {
+  const workspace = makeWorkspace()
+  t.after(() => workspace.dispose())
+  workspace.mkdir('archive')
+  const manifest = join(workspace.root, 'archive', 'manifest.json')
+  writeManifestAtomically(manifest, 'first\n')
+  assert.equal(workspace.read('archive/manifest.json'), 'first\n')
+  assert.deepEqual(workspace.entries('archive'), ['manifest.json'])
+  writeManifestAtomically(manifest, 'second\n')
+  assert.equal(workspace.read('archive/manifest.json'), 'second\n')
+  assert.deepEqual(workspace.entries('archive'), ['manifest.json'])
+  workspace.remove('archive/manifest.json')
+  workspace.mkdir('archive/manifest.json')
+  assert.throws(() => writeManifestAtomically(manifest, 'third\n'))
+  assert.deepEqual(workspace.entries('archive'), ['manifest.json'])
+  assert.equal(workspace.exists('archive/manifest.json/x'), false)
+})
+
+test('archive writes the manifest atomically without temporary residue', (t) => {
+  const project = makeProject(t)
+  seedSealedArchive(project)
+  const archiveRoot = join(project.root, ROOT, 'archived')
+  assert.equal(
+    readdirSync(archiveRoot).some((name) => name.endsWith('.tmp')),
+    false,
+  )
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), true)
+  const verified = run(project, ['archive'])
+  assert.equal(verified.status, 0, verified.stdout)
+})
+
+test('archive failure with unsealed artifacts prints rollback guidance in text and JSON', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.zh.md`, archived(IMPLEMENTED))
+  const result = runRaw(project, ['archive', '--prepare', '--companion', '.zh.md'])
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /requires an owner readiness command/)
+  assert.match(result.stdout, /^hint: .*remove the `Archived:` line/m)
+  assert.match(result.stdout, /implemented\/\{class\}\//)
+  assert.match(result.stdout, /manifest\.json/)
+  assert.match(result.stdout, /notes\.mjs check/)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+  const json = runRaw(project, ['archive', '--prepare', '--companion', '.zh.md', '--json'])
+  assert.equal(json.status, 1)
+  const summary = JSON.parse(json.stdout)
+  assert.equal(summary.ok, false)
+  assert.equal(typeof summary.hint, 'string')
+  assert.match(summary.hint, /remove the `Archived:` line/)
+  assert.match(summary.hint, /implemented\/\{class\}\//)
+  assert.match(summary.hint, /manifest\.json/)
+  assert.equal(project.exists(`${ROOT}/archived/manifest.json`), false)
+})
+
+test('archive success has no rollback hint and a failed seal leaves the manifest bytes unchanged', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  const sealed = run(project, ['archive', '--write'])
+  assert.equal(sealed.status, 0, sealed.stdout)
+  assert.doesNotMatch(sealed.stdout, /^hint:/m)
+  const json = runRaw(project, ['archive', '--write', '--json'])
+  assert.equal(json.status, 0, json.stdout)
+  assert.equal('hint' in JSON.parse(json.stdout), false)
+  const manifestPath = `${ROOT}/archived/manifest.json`
+  const before = project.read(manifestPath)
+  project.write(`${ROOT}/archived/feature/2026-10-04-next.md`, archived(IMPLEMENTED, '2026-10-04'))
+  project.write(`${ROOT}/archived/feature/2026-10-04-next.zh.md`, archived(IMPLEMENTED, '2026-10-04'))
+  const failed = runRaw(project, ['archive', '--write', '--companion', '.zh.md'])
+  assert.equal(failed.status, 1)
+  assert.match(failed.stdout, /requires an owner readiness command/)
+  assert.match(failed.stdout, /^hint:/m)
+  assert.equal(project.read(manifestPath), before)
+  assert.equal(
+    readdirSync(join(project.root, ROOT, 'archived')).some((name) => name.endsWith('.tmp')),
+    false,
+  )
+})
+
+test('archive verification of an unsealed new artifact includes rollback guidance', (t) => {
+  const project = makeProject(t)
+  seedSealedArchive(project)
+  project.write(`${ROOT}/archived/feature/2026-10-04-extra.md`, archived(IMPLEMENTED))
+  const result = runRaw(project, ['archive'])
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /not sealed in manifest\.json/)
+  assert.match(result.stdout, /^hint:/m)
+})
+
+test('sealed or baseline integrity failures hand over without rollback guidance', (t) => {
+  const project = makeProject(t)
+  seedSealedArchive(project)
+  const notePath = `${ROOT}/archived/feature/2026-10-02-ship.md`
+  project.write(notePath, `${archived(IMPLEMENTED)}tampered\n`)
+  const changed = runRaw(project, ['archive', '--json'])
+  assert.equal(changed.status, 1)
+  const changedSummary = JSON.parse(changed.stdout)
+  assert.match(changedSummary.violations.join('\n'), /sealed content hash changed/)
+  assert.equal('hint' in changedSummary, false)
+  project.write(notePath, archived(IMPLEMENTED))
+  const manifestPath = `${ROOT}/archived/manifest.json`
+  const manifest = JSON.parse(project.read(manifestPath))
+  manifest.files = {}
+  project.write(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+  const missing = runRaw(project, ['archive', '--json'])
+  assert.equal(missing.status, 1)
+  const missingSummary = JSON.parse(missing.stdout)
+  assert.match(missingSummary.violations.join('\n'), /sealed manifest entry is missing/)
+  assert.equal('hint' in missingSummary, false)
+  const text = runRaw(project, ['archive'])
+  assert.equal(text.status, 1)
+  assert.doesNotMatch(text.stdout, /^hint:/m)
+})
+
+test('baseline read failure names the --base-ref recovery', (t) => {
+  const project = makeProject(t)
+  initTree(project)
+  project.write(`${ROOT}/archived/feature/2026-10-02-ship.md`, archived(IMPLEMENTED))
+  const result = runRaw(project, ['archive', '--write', '--base-ref', 'does-not-exist'])
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /cannot read baseline/)
+  assert.match(result.stdout, /pass --base-ref <trusted pre-change commit>/)
+})
+
+test('a completed proposal moves to implemented with synced status and headings', (t) => {
+  const project = makeProject(t)
+  const proposedPath = `${ROOT}/proposed/architecture/2026-10-01-move-data.md`
+  project.write(proposedPath, PROPOSED)
+  assert.equal(run(project, ['check']).status, 0)
+  assert.match(run(project, ['list', '--lifecycle', 'proposed']).stdout, /2026-10-01-move-data\.md/)
+  const implementedNote = [
+    '# Agent Note: A decision',
+    '',
+    'Status: implemented',
+    '',
+    '## Problem',
+    '',
+    'A problem that needs a decision.',
+    '',
+    '## Decision',
+    '',
+    'The shipped decision.',
+    '',
+    '## Alternatives considered',
+    '',
+    '**Keep the current behavior.** It lost because the problem is real.',
+    '',
+    '## Consequences',
+    '',
+    'The observable state after the change.',
+    '',
+  ].join('\n')
+  const implementedPath = `${ROOT}/implemented/architecture/2026-10-01-move-data.md`
+  project.write(implementedPath, implementedNote)
+  project.remove(proposedPath)
+  const check = run(project, ['check'])
+  assert.equal(check.status, 0, check.stdout)
+  assert.match(check.stdout, /1 note\(s\)/)
+  assert.doesNotMatch(project.read(implementedPath), /^## (?:Proposal|Plan|Migration plan|Acceptance criteria)$/m)
+  const implementedList = run(project, ['list', '--lifecycle', 'implemented'])
+  assert.equal(implementedList.status, 0)
+  assert.equal(implementedList.stdout.trim(), 'implemented/architecture/2026-10-01-move-data.md')
+  const proposedList = run(project, ['list', '--lifecycle', 'proposed'])
+  assert.equal(proposedList.status, 0)
+  assert.equal(proposedList.stdout, '')
 })

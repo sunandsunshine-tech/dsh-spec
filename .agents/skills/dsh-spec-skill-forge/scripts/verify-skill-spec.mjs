@@ -19722,16 +19722,19 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 const USAGE = `usage: verify-skill-spec.mjs [<skill-dir>] [options] [-h|--help]
 
 Check a skill directory against the Agent Skills specification. With no directory,
-check the one this script is installed in.
+check the one this script is installed in. Line output starts with the checked root;
+--json reports the checked directory as root.
 
 Frontmatter keys are a closed set: name, description, license, compatibility, metadata and
 allowed-tools; any other top-level key fails. allowed-tools is a space-separated string without
-commas.
+commas. Description length is counted in UTF-16 code units, matching the DSH catalog limit;
+non-BMP text gets a repository policy hint, because BMP-only is the repository's forging policy
+(forging.md), not a DSH runtime restriction.
 
   <skill-dir>                 the skill to check; default is this script's parent's parent
   --json                      print a JSON summary ({ root, results }) instead of lines
   --name-max <n>              maximum name length (default 64)
-  --description-max <n>       maximum description length (default 1024)
+  --description-max <n>       maximum description length in UTF-16 code units (default 1024)
   --compatibility-max <n>     maximum compatibility length (default 500)
   --max-lines <n>             SKILL.md must stay under this line count (default 500, the current specification value)
   --max-tokens <n>            body tokens must stay under this count (default 5000, the current specification value)
@@ -19758,8 +19761,8 @@ const OPTIONAL = [
 ];
 const TRANSLATION_FILE = /(^|\/)[^/]+\.[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*\.md$/;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const SCRIPT = /(?:^|[^A-Za-z0-9._/-])((?:\.\/)?(?:scripts?)\/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+)/g;
-const REFERENCE = /(?:^|[^A-Za-z0-9._/-])((?:\.\/)?references\/[A-Za-z0-9._/-]+\.md)/g;
+const SCRIPT = /(?:^|[^A-Za-z0-9._/-])(?:<skill-dir>\/)?((?:\.\/)?(?:scripts?)\/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+)/g;
+const REFERENCE = /(?:^|[^A-Za-z0-9._/-])(?:<skill-dir>\/)?((?:\.\/)?references\/[A-Za-z0-9._/-]+\.md)/g;
 const SPEC_NAME_MAX = 64;
 const SPEC_DESCRIPTION_MAX = 1024;
 const SPEC_COMPATIBILITY_MAX = 500;
@@ -19901,8 +19904,17 @@ function checkSkill(root, limits) {
 					const name = fields.name;
 					record("name", typeof name === "string" && name.length > 0 && name.length <= limits.nameMax && NAME.test(name) && name === basename(root), typeof name === "string" ? `${name} (dir: ${basename(root)})` : "(missing or not a string)");
 					const descriptionText = typeof fields.description === "string" ? fields.description : void 0;
-					const description = descriptionText === void 0 ? [] : Array.from(descriptionText);
-					record("description", descriptionText !== void 0 && descriptionText.trim().length > 0 && description.length <= limits.descriptionMax, `${description.length} characters`);
+					const descriptionUnits = descriptionText === void 0 ? 0 : descriptionText.length;
+					const nonBmp = descriptionText !== void 0 && /[\u{10000}-\u{10FFFF}]/u.test(descriptionText);
+					const descriptionDetail = (() => {
+						if (descriptionText === void 0) return fields.description === void 0 ? "missing; add a non-empty description: field to the SKILL.md frontmatter" : "not a string; make description: a non-empty string in the SKILL.md frontmatter";
+						if (descriptionText.trim().length === 0) return `empty (${descriptionUnits} UTF-16 code units); write a non-empty description: in the SKILL.md frontmatter`;
+						const detail = [`${descriptionUnits} UTF-16 code units`];
+						if (descriptionUnits > limits.descriptionMax) detail.push(`exceeds --description-max ${limits.descriptionMax}; shorten the description`);
+						if (nonBmp) detail.push("policy hint: contains non-BMP characters; BMP-only is the repository forging policy (forging.md), not a DSH runtime limit (DSH counts UTF-16 code units)");
+						return detail.join("; ");
+					})();
+					record("description", descriptionText !== void 0 && descriptionText.trim().length > 0 && descriptionUnits <= limits.descriptionMax, descriptionDetail);
 					if (keys.includes("compatibility")) {
 						const compatibilityText = typeof fields.compatibility === "string" ? fields.compatibility : void 0;
 						const compatibility = compatibilityText === void 0 ? [] : Array.from(compatibilityText);
@@ -19911,7 +19923,12 @@ function checkSkill(root, limits) {
 					for (const key of ["license", "allowed-tools"]) {
 						if (!keys.includes(key)) continue;
 						const value = fields[key];
-						const ok = typeof value === "string" && value.length > 0 && (key !== "allowed-tools" || /^\S+(?: +\S+)*$/.test(value)) && (key !== "allowed-tools" || !value.includes(","));
+						if (key === "license") {
+							const ok = typeof value === "string" && value.trim().length > 0;
+							record(key, ok, typeof value !== "string" ? "not a string; give a license name or bundled license file name, or remove the field" : ok ? `${value.length} characters` : "empty; give a license name or bundled license file name, or remove the field");
+							continue;
+						}
+						const ok = typeof value === "string" && value.length > 0 && /^\S+(?: +\S+)*$/.test(value) && !value.includes(",");
 						record(key, ok, typeof value !== "string" ? "not a string" : ok ? `${value.length} characters` : `not a space-separated string without commas: ${value.length} characters`);
 					}
 					if (keys.includes("metadata")) {
@@ -19926,8 +19943,17 @@ function checkSkill(root, limits) {
 		}
 		const normalizePath = (value) => value.replace(/^\.\//, "").replace(/\\/g, "/");
 		const scriptMentions = [...new Set([...bodyText.matchAll(SCRIPT)].map((match) => normalizePath(match[1])))];
-		const missingScripts = scriptMentions.filter((path) => !existsSync(join(root, path)));
-		record("script mentions", missingScripts.length === 0, missingScripts.length ? `missing: ${missingScripts.join(", ")}` : scriptMentions.length ? scriptMentions.join(", ") : "none mentioned");
+		const realRoot = realpathSync(root);
+		const scriptRoots = allowedMentionRoots(root, ["scripts", "script"]);
+		const missingScripts = [];
+		const invalidScripts = [];
+		for (const path of scriptMentions) {
+			const inspection = inspectMention(root, realRoot, scriptRoots, path, "scripts/ or script/");
+			if (inspection.missing) missingScripts.push(path);
+			else if (inspection.problem !== void 0) invalidScripts.push(path + " — " + inspection.problem);
+		}
+		const scriptProblems = [...missingScripts.length ? ["missing: " + missingScripts.join(", ")] : [], ...invalidScripts.length ? ["invalid: " + invalidScripts.join(", ")] : []];
+		record("script mentions", scriptProblems.length === 0, scriptProblems.length ? scriptProblems.join("; ") : scriptMentions.length ? scriptMentions.join(", ") : "none mentioned");
 		const shippedScripts = scriptFiles(root);
 		const namedScripts = new Set(scriptMentions);
 		const unmentionedScripts = shippedScripts.filter((path) => !namedScripts.has(path) && !bodyText.includes(path));
@@ -19949,7 +19975,6 @@ function checkSkill(root, limits) {
 		const escaped = [];
 		const absolute = [];
 		const deep = [];
-		const realRoot = realpathSync(root);
 		for (const file of files) {
 			const markdownText = file === skillFile ? bodyText : bodyOf(readFileSync(file, "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"));
 			for (const rawTarget of linksFromMarkdown(markdownText)) {
@@ -19989,9 +20014,21 @@ function checkSkill(root, limits) {
 		const unnamed = referenceFiles.map((file) => relative(root, file).replace(/\\/g, "/")).filter((path) => !normalizedText.includes(path));
 		record("reference mentions", unnamed.length === 0, referenceFiles.length === 0 ? "none shipped" : unnamed.length ? `not named in SKILL.md: ${unnamed.join(", ")}` : `${referenceFiles.length} reference(s) named`);
 		const referenced = [...new Set([...bodyText.matchAll(REFERENCE)].map((match) => normalizePath(match[1]).split(/[?#]/, 1)[0]))];
-		const missingReferences = referenced.filter((path) => !existsSync(join(root, path)));
+		const referenceRoots = allowedMentionRoots(root, ["references"]);
+		const missingReferences = [];
+		const invalidReferences = [];
+		for (const path of referenced) {
+			const inspection = inspectMention(root, realRoot, referenceRoots, path, "references/");
+			if (inspection.missing) missingReferences.push(path);
+			else if (inspection.problem !== void 0) invalidReferences.push(path + " — " + inspection.problem);
+		}
 		const deepReferences = referenced.filter((path) => pathComponents(path).length > 2);
-		record("reference targets", missingReferences.length === 0 && deepReferences.length === 0, missingReferences.length ? `missing: ${missingReferences.join(", ")}` : deepReferences.length ? `deeper than one level: ${deepReferences.join(", ")}` : referenced.length ? `${referenced.length} path(s) named` : "none named");
+		const referenceProblems = [
+			...missingReferences.length ? ["missing: " + missingReferences.join(", ")] : [],
+			...invalidReferences.length ? ["invalid: " + invalidReferences.join(", ")] : [],
+			...deepReferences.length ? ["deeper than one level: " + deepReferences.join(", ")] : []
+		];
+		record("reference targets", referenceProblems.length === 0, referenceProblems.length ? referenceProblems.join("; ") : referenced.length ? `${referenced.length} path(s) named` : "none named");
 		const characters = Array.from(bodyText);
 		const cjk = /[\u1100-\u11ff\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u3100-\u31ff\u3400-\u4dbf\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]|[\u{20000}-\u{2fa1f}]/u;
 		let cjkCount = 0;
@@ -20011,11 +20048,12 @@ function checkSkill(root, limits) {
 function render(results, options) {
 	if (options.json) {
 		console.log(JSON.stringify({
-			root: relative(process.cwd(), options.root),
+			root: options.root,
 			results
 		}, null, 2));
 		return;
 	}
+	console.log(`root: ${options.root}`);
 	for (const item of results) console.log(`${item.ok ? "ok  " : "FAIL"} ${item.check} — ${item.detail}`);
 	const failed = results.filter((item) => !item.ok).length;
 	console.log(`${results.length} check(s), ${failed} failed`);
@@ -20115,6 +20153,47 @@ function markdownFiles(dir) {
 function isInside(parent, child) {
 	const path = relative(parent, child);
 	return path === "" || !path.startsWith("..") && !path.startsWith(sep) && !isAbsolute(path);
+}
+/** The skill-root-relative allowed directories, with their resolved real paths when they exist. */
+function allowedMentionRoots(root, names) {
+	return names.map((name) => {
+		const lexical = join(root, name);
+		let real;
+		try {
+			real = realpathSync(lexical);
+		} catch {
+			real = void 0;
+		}
+		return {
+			lexical,
+			real
+		};
+	});
+}
+/**
+* Inspect one skill-root-relative mention: it must stay inside the skill root and one allowed
+* directory, and an existing target must resolve to a regular file inside both boundaries.
+* The real-path checks reject a symlink that escapes the root or the allowed directory.
+*/
+function inspectMention(root, realRoot, allowedRoots, relativePath, allowedLabel) {
+	const lexical = resolve(root, relativePath);
+	if (!isInside(root, lexical)) return { problem: "escapes the skill root" };
+	if (!allowedRoots.some((allowed) => isInside(allowed.lexical, lexical))) return { problem: "is outside " + allowedLabel };
+	if (!existsSync(lexical)) return { missing: true };
+	let realTarget;
+	try {
+		realTarget = realpathSync(lexical);
+	} catch {
+		return { problem: "is unreadable" };
+	}
+	if (!isInside(realRoot, realTarget)) return { problem: "escapes the skill root through a symbolic link" };
+	if (!allowedRoots.some((allowed) => allowed.real !== void 0 && isInside(allowed.real, realTarget))) return { problem: "resolves outside " + allowedLabel + " through a symbolic link" };
+	try {
+		if (!statSync(realTarget).isFile()) return { problem: "is not a regular file" };
+	} catch {
+		return { problem: "is unreadable" };
+	}
+	return {};
 }
 function pathComponents(path) {
 	return path === "" ? [] : path.split(/[\\/]/);

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Check the repository's own corpus: every skill entry, sibling-skill references, the notes tree
-// and its archive, the maintained translation pairs, and the vendored-notices submission.
+// Check the repository's own corpus: every skill entry, the notes tree and its archive, the
+// maintained translation pairs, and the vendored-notices submission.
 //
-// dependencies   none directly; node: builtins only. The spawned sibling-reference gate imports
-//                the root markdown-it, parse5 and yaml packages installed by pnpm.
+// dependencies   none directly; node: builtins only.
 // runtime        Node.js ^24.11.0 || >=26.0.0 with pnpm-installed development dependencies;
 //                Git for the notes archive baseline
 // input          the working directory as the repository root; NOTES_BASE_REF or --base-ref names
@@ -19,8 +18,8 @@ const CORPUS_GATE_TIMEOUT_MS = 5_000
 
 const USAGE = `usage: verify-corpus.ts [--base-ref=<ref>] [--help]
 
-Check the repository's own corpus: every skill entry, sibling-skill references, the notes tree and
-its archive, the maintained translation pairs and the vendored-notices submission. Run from the
+Check the repository's own corpus: every skill entry, the notes tree and its archive, the
+maintained translation pairs and the vendored-notices submission. Run from the
 repository root.
 
   --base-ref=<ref>  trusted pre-change commit for the notes archive baseline
@@ -144,8 +143,6 @@ function main(): void {
       '500',
     ])
   }
-  gate('sibling skill references', ['scripts/verify-sibling-references.ts'])
-
   const notesCheck = runGate('notes tree', [
     'skills/dsh-spec-agent-notes/scripts/notes.mjs',
     'check',

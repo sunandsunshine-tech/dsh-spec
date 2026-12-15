@@ -45,18 +45,72 @@ export function validDate(value: string): boolean {
   return day <= (days[month - 1] as number)
 }
 
-/** The lines outside fenced code blocks, where headings and metadata are read from. */
-export function proseLines(lines: readonly string[]): string[] {
+interface Fence {
+  char: '`' | '~'
+  length: number
+}
+
+interface Section {
+  heading: string
+  body: string[]
+}
+
+interface ScannedNote {
+  prose: string[]
+  sections: Section[]
+}
+
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/
+const FENCE_CLOSE = /^ {0,3}(`+|~+)\s*$/
+
+function openingFence(line: string): Fence | undefined {
+  const match = FENCE_OPEN.exec(line)
+  if (match === null) return undefined
+  const run = match[1] as string
+  const info = match[2] as string
+  const char = run[0] as '`' | '~'
+  if (char === '`' && info.includes('`')) return undefined
+  return { char, length: run.length }
+}
+
+function closingFence(line: string, fence: Fence): boolean {
+  const match = FENCE_CLOSE.exec(line)
+  if (match === null) return false
+  const run = match[1] as string
+  return run[0] === fence.char && run.length >= fence.length
+}
+
+function scanNote(lines: readonly string[]): ScannedNote {
   const prose: string[] = []
-  let inFence = false
+  const sections: Section[] = []
+  let fence: Fence | undefined
+  let section: Section | undefined
   for (const line of lines) {
-    if (line.startsWith('```')) {
-      inFence = !inFence
+    if (fence !== undefined) {
+      if (closingFence(line, fence)) fence = undefined
+      section?.body.push(line)
       continue
     }
-    if (!inFence) prose.push(line)
+    const opened = openingFence(line)
+    if (opened !== undefined) {
+      fence = opened
+      section?.body.push(line)
+      continue
+    }
+    prose.push(line)
+    if (line.startsWith('## ')) {
+      section = { heading: line.trimEnd(), body: [] }
+      sections.push(section)
+    } else {
+      section?.body.push(line)
+    }
   }
-  return prose
+  return { prose, sections }
+}
+
+/** The lines outside fenced code blocks, where headings and metadata are read from. */
+export function proseLines(lines: readonly string[]): string[] {
+  return scanNote(lines).prose
 }
 
 function readLines(path: string): string[] {
@@ -82,7 +136,8 @@ export function formatErrors(
     fail('unreadable note (' + errorCode(error, 'read error') + ')')
     return errors
   }
-  const prose = proseLines(lines)
+  const scan = scanNote(lines)
+  const prose = scan.prose
   if (!/^# Agent Note: \S/.test(lines[0] ?? '')) fail('line 1 must be `# Agent Note: <title>`')
   if (lines[1] !== '') fail('line 2 must be blank')
   const status = STATUS[lifecycle]
@@ -94,11 +149,17 @@ export function formatErrors(
   if (statusLines.length > 0 || prose.filter((line) => line === lines[2]).length > 1) {
     fail('the line-3 `Status:` line must be the only one in the file')
   }
-  const h2s = prose.filter((line) => line.startsWith('## ')).map((line) => line.trimEnd())
+  const h2s = scan.sections.map((section) => section.heading)
   if (h2s[0] !== '## Problem')
     fail(`the first section must be \`## Problem\` (got ${JSON.stringify(h2s[0] ?? '<none>')})`)
   for (const required of REQUIRED[lifecycle]) {
     if (!h2s.includes(required)) fail(`missing the required \`${required}\` section`)
+  }
+  for (const required of ['## Problem', ...REQUIRED[lifecycle], '## Alternatives considered']) {
+    const occurrences = scan.sections.filter((section) => section.heading === required)
+    if (occurrences.length === 0) continue
+    if (occurrences.some((section) => section.body.some((line) => line.trim() !== ''))) continue
+    fail(`the required \`${required}\` section is empty`)
   }
   if (lifecycle === 'implemented') {
     for (const h2 of h2s.filter((heading) => BANNED_IMPLEMENTED.test(heading))) {

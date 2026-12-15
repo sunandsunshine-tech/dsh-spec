@@ -26,7 +26,7 @@ and **MUST NOT** are check- or review-blocking, **SHOULD** needs a stated reason
   none, the default is used. The script never reads style files; only the agent does.
 - Source meaning, required structure, the terminology table and these rules always outrank the
   style file. Apply the project's own prose standard or writing guide to both sides; it may not add
-  or drop source propositions (when available, use the `dsh-spec-prose-standard` skill). Style samples calibrate voice and wording only; they never override source meaning,
+  or drop source propositions. Style samples calibrate voice and wording only; they never override source meaning,
   structure, terminology or protected content. Where a sample and a descriptive voice rule
   disagree, the sample wins only inside those bounds.
 - Do not invent a sample or a rendering to justify a phrasing choice; a sample is reviewed

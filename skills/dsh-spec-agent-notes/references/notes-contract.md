@@ -16,7 +16,7 @@ Every note has two axes, both encoded in its path — `{lifecycle}/{class}/yyyy-
 
 The date in the filename is when the topic was first proposed, per the project's history. Cross-references between notes use relative Markdown links (`[topic](../../implemented/architecture/2026-…-….md)`) — never bare prose or numbers — so they are mechanically checkable and survive moves between folders.
 
-The active lifecycle tree is the working inventory: browse its lifecycle and class folders or search the project. Do not add a centralized `INDEX.md`: it duplicates path metadata and makes unrelated note changes contend on one file. Implemented records with historical decision value but little future guidance move to the separate frozen [archive](archive-contract.md).
+The active lifecycle tree is the working inventory: browse its lifecycle and class folders, run the read-only `node <skill-dir>/scripts/notes.mjs list` command (described under [Checks](#checks)), or search the project. Do not add a centralized `INDEX.md`: it duplicates path metadata and makes unrelated note changes contend on one file; `list` writes no file and creates no index. Implemented records with historical decision value but little future guidance move to the separate frozen [archive](archive-contract.md).
 
 Read the project's standing instructions (`AGENTS.md` or the file it cites) for the notes root. The default is `.agents/dsh-spec-agent-notes/` directly under the project root, which is the Git checkout root of the working directory; the directory is the notes tree itself, with the lifecycle folders and `archived/` inside it. Every command accepts `--root <dir>` for another directory inside the project root; the archive root is always `<notes root>/archived`. Run `node <skill-dir>/scripts/notes.mjs init` once in a project without a tree: it creates the lifecycle and class folders and the six archived class folders with ignored `.gitkeep` placeholders in empty folders, and never overwrites an existing file. Commit the initialized skeleton before the first seal, because the archive baseline is read from Git.
 
@@ -132,7 +132,7 @@ Moving a file between lifecycle folders means updating the `Status:` line and re
 
 A note is the source member of a unit. The unit also contains every companion assigned to that note: translations, consistency records, diagrams or other supporting files. Repeated `--companion <suffix>` arguments classify same-stem companions. Repeated `--member <source>=<companion>` arguments declare exact membership when the mechanism uses another stem or nested path. Check paths are relative to the notes root; archive paths are relative to the archive root. A companion stays under the source's class, and an active member also stays under the same lifecycle. Neither form requires every note to have every possible companion. Notes are written for the agent in English; translations are optional reader companions.
 
-An external mechanism owns a companion's naming convention, content, consistency records and validation. Agent Notes does not assume a translation format, target code, aggregate record or particular skill. The responsible model discovers the project's mechanism and resolves the current unit's members; the scripts receive those facts as parameters.
+An external mechanism owns a companion's naming convention, content, consistency records and validation. Agent Notes does not assume a translation format, target code, aggregate record or any particular implementation. The responsible model discovers the project's mechanism and resolves the current unit's members; the scripts receive those facts as parameters.
 
 For a new note or a first seal unit, choose its translated target set in this order:
 
@@ -169,7 +169,10 @@ Run from inside the project's Git checkout (Git is required); from the project r
 
 ```sh
 node <skill-dir>/scripts/notes.mjs check [--root <dir>] [--companion <suffix>]... [--format-adopted <date>] [--json]
+node <skill-dir>/scripts/notes.mjs list [--root <dir>] [--lifecycle <name>]... [--class <kind>]... [--companion <suffix>]... [--json]
 ```
+
+`list` enumerates the active notes under the closed lifecycle and class folders without writing any file or index. `--lifecycle` and `--class` are repeatable filters over the closed sets; `--companion` suffixes are skipped when classifying note files. It prints one notes-root-relative path per line in code-point order, or a JSON summary with `command`, `root`, `ok`, `total` and `paths`. A missing or unreadable notes root is a violation that exits 1; an empty matching set prints nothing and exits 0 because `list` is a read-only query, while `check` remains the gate that fails an empty active tree.
 
 The check decides the mechanical subset; the archive seal checks a newly sealed unit and its archive metadata, while verification compares the manifest without re-validating frozen history.
 
@@ -178,6 +181,8 @@ The check decides the mechanical subset; the archive seal checks a newly sealed 
 - the root's lifecycle folders are closed and no `INDEX.md` exists;
 - every note sits at `{lifecycle}/{class}/yyyy-mm-dd-topic.md` with a valid calendar date in the filename;
 - the header block, the per-lifecycle skeleton and the alternatives section match this contract;
+- every required section (`## Problem`, the lifecycle's required sections and `## Alternatives considered`) is present and has at least one non-blank content line before the next prose `## ` heading or the end of the file; repeated required headings are satisfied when at least one occurrence has content;
+- headings and `Status:` lines inside fenced code blocks — backtick or tilde fences, with a closing fence of the same character and at least the opening length followed only by whitespace — are not read as note structure, while non-blank fenced content counts as section content;
 - every companion suffix declared in a class folder or at a lifecycle root joins a source file, and an orphan is reported;
 - the active tree contains at least one note; an empty active tree fails the corpus gate.
 

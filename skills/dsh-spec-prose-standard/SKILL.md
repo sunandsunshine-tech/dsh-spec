@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-prose-standard
-description: "Use when writing, reviewing, restoring, trimming, or auditing durable text in documentation, comments, records, instructions, prompts, or visible strings. Covers where text is required, complete propositions, trimming transcripts and decoration, and chain-of-thought leakage. Not for transient chat text or code correctness. 用于编写、评审、恢复、修剪或审计持久性文本——在写作会话结束后仍会被阅读、后续读者依赖的文字——不论项目把它放在哪里：文档、注释、记录、指令、提示词、诊断信息或可见文案。涵盖判断何处需要文字、删除推理过程/重复/装饰而保全完整命题，以及审计或修复思维链泄漏。不用于即时对话文字或代码正确性。"
+description: "Use when writing, reviewing, restoring, trimming, or auditing durable text: docs, comments, records, instructions, prompts, or visible strings. Covers complete propositions, trimming decoration, and chain-of-thought leakage. It assesses prose clarity and coverage against given requirements; it does not determine technical correctness or set requirements. Not for transient chat alone. 用于编写、评审、恢复、修剪或审计持久文本：文档、注释、记录、指令、提示词或可见文案。涵盖完整命题、去除装饰与思维链泄漏。本技能依据既定要求评估文本清晰度与覆盖，不判断技术正确性或制定项目要求。仅不适用于即时对话文字。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 ---
 
@@ -10,7 +10,7 @@ Durable text is prose that outlives the session that wrote it and that later rea
 
 Write enough to preserve the contract, then remove reasoning transcripts, repetition, and decoration. A contract is an obligation, invariant, precondition, postcondition, or compatibility promise that a caller, callee, implementer, producer, or consumer relies on.
 
-This skill owns editorial judgement, required prose coverage, and the leakage audit. The project's standing instructions (for example a root `AGENTS.md` or the file it cites) own documentation placement, word budgets, bilingual pairs and their translation authority, and the project's gates; follow them where named. This skill is guidance, not a script or a checklist.
+This skill owns editorial judgement, required prose coverage, and the on-demand leakage audit. It evaluates the propositional completeness, clarity, and necessary coverage of durable text; it does not invent or change project requirements. Unless the user explicitly asks to review content selection, treat existing requirements and constraints as input facts, and do not delete necessary information for brevity. Selection and expression remain distinct concerns: judging expression does not by itself authorize changing which requirements apply. Treat the project's standing instructions (for example a root `AGENTS.md` or the file it cites) as input facts for documentation placement, word budgets, bilingual pairs and their translation authority, and the project's gates; follow them where named. This skill is guidance, not a script or a checklist.
 
 `Contract`, `boundary`, `shape`, `surface`, `seam`, `gate`, and `vocabulary` are terms to check before use, not banned words. First ask whether the exact rule, API, field set, type, validation, timing point, component split, or failure states the fact better. Keep a term when it names the exact technical subject, including caller/callee contracts and security or process boundaries.
 
@@ -18,10 +18,10 @@ This skill owns editorial judgement, required prose coverage, and the leakage au
 
 Apply this skill's use-site default only when neither the request nor existing project instructions choose one. Treat existing instructions as authoritative read-only input; do not ask for, create, modify, or copy instructions merely to select a default.
 
-## Inputs and exclusions
+## Inputs and scope
 
-- Require an explicit `scope` — paths, globs, or named surfaces. If missing, report the required input and stop; never infer a project-wide scope or begin an interview.
-- Accept `mode: automatic | interactive`; default to `automatic`. Enter interactive only when the task explicitly requests questions or calibration. Mode controls questions, not write authority: review and audit report findings without editing; an explicitly requested write, fix, or trim applies clear changes.
+- Establish `scope` — paths, globs, or named surfaces. Use an explicit scope when present. When missing, first infer the minimum viable surface from the request, its attachments, and the current change or branch state; name that scope and the assumption in the report. When no defensible minimum surface can be inferred, ask one focused question that names the candidate minimum surface and the next action, then stop; never infer a project-wide scope silently, never start an interview, and never hard-stop without a next action.
+- Accept `mode: automatic | interactive`; default to `automatic`. Enter interactive only when the task explicitly requests questions or calibration. Mode controls questions, not write authority: review and audit report findings without editing; an explicitly requested write, fix, trim, or restore applies clear changes. Keep edit authorization separate from behavior evidence: wording that reaches users or models is behavior and changes only with its owning behavior evidence (see the prompts and visible strings coverage rule).
 - Exclude third-party trees the project does not author — for example `vendor/`, a dependency cache, or a vendored checkout — and never follow a symlink into one. Put exclusions after inclusions in the project's own search and VCS syntax, so a later include cannot re-admit them. If only excluded files are in scope, report that none remain.
 - Also exclude the project's frozen text — an archived decision-record tree, a frozen history area, or whatever the project declares frozen. Inspect an exact frozen target only for a historical inbound citation; never modernize its prose or links.
 - Generated files — catalogs, snapshots, fixtures, rendered pages — are derivative, not prose targets. Trace every consumer: a source comment may feed a generated catalog, and a snapshot may pin model-visible text. Edit the owning source or scenario first, then regenerate every derivative; regenerate recorded fixtures and snapshots only when an authorized behavior change requires new evidence. When a generator extracts a summary, make the extracted sentence complete for the output it feeds.
@@ -41,57 +41,47 @@ Keep non-obvious rationale when omitting it could plausibly cause misuse or an i
 
 Preserve searchable mechanism names and meaningful modal, temporal, or negative emphasis. Normalize decorative emphasis only.
 
-## Required coverage by surface
+Before deleting anything, enumerate the passage's propositions and check the four overcorrection traps in [the examples](references/examples.md): an obligation is not an endorsement, a hypothetical is not a shipped feature, a true fact is not deleted with the transcript around it, and a measurement keeps its source.
 
-This is not a one-way shortening pass. Add or restore text when code, types and structure do not communicate a required fact; do not add text when the fact is obvious locally. Read [coverage by surface](references/coverage.md) for the per-surface contract.
+## Coverage at a glance
 
-## Leakage audit
+This is not a one-way shortening pass. Add or restore text when code, types and structure do not communicate a required fact; do not add text when the fact is obvious locally. Read [coverage by surface](references/coverage.md) for the full per-surface contract. The surfaces require:
 
-This audit applies only to durable text that a later reader reads at the project's current state. A change description or a commit message is read as a change; its change/session vantage is not leakage under this audit. Chain-of-thought leakage is prose whose vantage is the authoring session rather than the project: it cites artifacts only that session could see, narrates the change instead of the state, or argues with a reviewer who has left.
+- **Documentation pages, cookbooks, and guides**: the content the page's purpose requires; for a procedural page, prerequisites, required actions, the real entry path, observable verification, and concise warnings.
+- **Public API documentation**: caller-visible return distinctions, throws or rejections, side effects, ownership, timing, cancellation, and durability.
+- **Internal and module comments**: non-obvious contracts or rationale code cannot express, invariants, race ordering, ownership, security boundaries, surprising failure behavior, and module role, dependencies, responsibilities, and non-obvious architecture choices; no control-flow narration or code restatement.
+- **Tests**: only non-obvious test design (why a fixture, assertion, platform accommodation, real entry path, or indirect observation is necessary); no walkthroughs or inventories.
+- **READMEs and package documentation**: the consumer contract (configuration, semantics, failures, limitations, extension points, model-visible effects); quote stable visible text owned by the package, link generated catalogs and cross-package owners; keep durable gaps and maintainer traps, not cleanup inventories.
+- **Decision records**: unique rationale, mechanisms, alternatives, consequences, shipped verification evidence, and named coverage gaps; present-tense shipped reality, with planning checklists removed.
+- **Postmortems and incident reports**: incident sequence, evidence, causal chain, impact, and prevention; remove repeated persuasion and implementation detail that does not establish causality.
+- **Skills and agent instructions**: behavioral guardrails and explicit scope limitations such as “guidance, not a script or a checklist”; instruction structure, triggers and lifecycle are outside this skill's scope.
+- **Examples and configuration comments**: access limits, non-obvious wiring or load order, security stance, replay behavior, exceptions, and likely misuse; do not narrate entries the configuration already shows.
+- **Prompts and visible strings**: wording is behavior. Where English UI copy has no declared style, use sentence case, and let the project's declared style override this default. Inspect text, accessibility names, tooltips, placeholders, and format templates together; route user-facing copy through the project's owned localizable strings; change wording only with its owning behavior evidence (the scenario or snapshot that pins the wording), otherwise leave it unchanged and report the deferral.
+- **Diagnostics**: name the failing subject or path, the violated rule, and the correction when it is non-obvious; remove internal execution narration.
 
-The fix is never deletion alone when a passage carries factual clauses: restate each so it stands at the current state, then delete the transcript around it. A passage that carries none — an audit code, a control-flow narration — is deleted outright.
+## Leakage audit (on demand)
 
-### The one test
+Open this stage only when the task asks for a leakage or chain-of-thought audit, or after a writing, review, or trim pass finds a suspect passage whose vantage is the authoring session rather than the project. Ordinary writing, review, and trim do not enter this stage and do not load the leakage or recall references.
 
-For every suspect passage ask: could a reader at the current state, with no access to any session transcript, change discussion, or uncommitted draft, resolve every reference and verify every claim? If no, restate the surviving facts from the project's vantage and delete the rest. If yes, it is not leakage, however historical it sounds — but resolvability only clears this test: on current-state surfaces (READMEs, documentation, comments), a resolvable change story is still change narration, and the change-narration class (class 3) routes it to its sanctioned home.
+Apply the current-state test read-only first: a reader at the current state, with no access to any session transcript, change discussion, or uncommitted draft, must resolve every reference and verify every claim. If not, restate the surviving facts from the project's vantage and delete the transcript around them; a passage with no facts is deleted outright. A change description or commit message is read as a change; its change/session vantage is not leakage under this audit.
 
-### The classes
-
-1. **Dead design-session citations** — `(decision 7)`, `(audit C2)`, audit item codes, `design §4.7`, `plan §1.4`, phase labels (`T4`, `W3`, `P-I`), "the design ledger", "(B ruling)". If the decision has a committed owner, cite it by name and path; otherwise delete the citation and restate its factual clause to stand alone.
-2. **Change and series vantage** — "a later change in this series", "this change adds", "the previous commit". State the shipped mechanism or the extension point; deferred work moves to a `TODO` marker or an issue reference.
-3. **Change narration and version stamps** — "used to", "no longer", "the old X", and indexical stamps ("v1", "this cut", "today", "now" contrasting with a past state). State the present behavior; a fixed regression becomes a present-tense counterfactual ("without X, Y happens"), never project history ("used to Y").
-4. **Review choreography** — "Rejected in review:", "the reviewer confirmed", draft ordinals ("v5 of this note"), round attributions. Keep the surviving decision and rationale as plain fact; delete who said it when.
-5. **Reviewer-addressed justification** — "the cast is safe — it simply…", "this is correct because…". A comment arguing its own correctness addresses a reviewer, not a maintainer. State the invariant that makes the code safe, or delete the comment when the code shows it.
-6. **Restatement and derivation transcripts** — control-flow narration ("first we X, then we Y"), test walkthroughs, proofs of obvious branches. Delete; keep only a non-obvious contract or invariant.
-7. **Hedges and planning residue** — "probably fine for now", "should be enough", deferrals with no marker. Promote to `TODO`/`FIXME` or state the actual bound; delete the hedge.
-8. **Authoring-language slips** — untranslated working-language fragments in text whose language is otherwise settled, or session separators left in the file. Translate or delete. A shared code fence is not translated: when its comment or another authoring-language fragment needs correction, fix the owning block once and copy that complete block byte-for-byte into every paired document that carries it.
-
-### What is not leakage
-
-Unaided passes fail in both directions by deleting durable references and keeping dead ones. Apply these keep rules as written; [the examples](references/examples.md) calibrate each:
-
-- **Issue and ticket references** (`#1470`, `TODO(name):`, "issue #N owns the follow-up") resolve at the current state; keep them on any surface, including READMEs, and do not relocate them to decision records.
-- **Merged-change and issue citations inside decision records and postmortems** are sanctioned evidence in a change story.
-- **Suppression justifications** — a lint-disable reason, a coverage-ignore reason, an empty-catch explanation — are required prose; fix a false reason, never delete it.
-- **Counterfactual-present regression pins** — "without X, Y happens", "a naive X would…".
-- **Measured bounds** — "(measured: 512 nests ≈ 0.15s)" calibrating a constant; the evidence word "measured" is load-bearing.
-- **Runtime old and new states** — "the old connection drains before the new one accepts" is runtime lifecycle, not change history.
-- **Historical stage names inside a decision record's change-story sections** — "the first cut shipped X" is current-state-safe there; indexical stamps ("this cut") stay banned everywhere.
-- **External references that resolve outside the project by design** — standard sections (RFC 9110 §10.1.5), design-file or frame names; the section-number ban covers uncommitted internal drafts, not external standards or committed documents that own their numbering.
-- **Project voice and genre forms** — "we" as project voice, and a decision record's alternatives-considered section.
-- **Overcorrection traps**: before deleting anything, enumerate the passage's propositions and check that the trim does not flip an obligation into an endorsement, promote a hypothetical into a shipped feature, delete a true fact with the transcript around it, or drop the evidence source with the number. [The examples](references/examples.md) calibrate each trap.
+Before deleting or rewriting any suspect passage, read [the leakage audit](references/leakage-audit.md) for the complete rules: the one test, the eight classes, the fix procedure, and every keep rule. Calibrate with [the leakage examples](references/leakage-examples.md). Before a search-led audit, read [the recall batteries](references/recall-batteries.md) for the host search capabilities, the `bash` `rg` fallback, and probe calibration. Read the four overcorrection traps in [the examples](references/examples.md) before deleting anything. Fix the owner first. After leakage fixes, re-run the probes expecting only sanctioned keeps, this skill's quoted calibration cases, and the owning decision record's quoted evidence; confirm every remaining citation resolves at the current state; check the diff for third-party paths; and report the classes found and fixed and the checks actually run.
 
 ## Workflow
 
-1. Confirm the scope, mode, current change or branch state, and the applicable project standing instructions. Do not inspect unrelated branches or files.
-2. Read the project's standing instructions, when it has them, and the owning code or document before judging. For calibration or unfamiliar cases, read [the examples](references/examples.md).
-3. Inspect the requested scope, not only the largest files: use searches and word counts to find candidates, then judge semantically. Read the densest text in scope without a pattern; a search-led audit misses cases.
-4. Classify each candidate as keep, add, trim, restore, restructure, or defer. Apply clear changes only when the task authorizes edits; do not manufacture edits to satisfy a deletion target.
-5. Audit leakage read-only first: apply the one test to every suspect passage. When using a search tool, read [the recall batteries](references/recall-batteries.md), calibrate each probe against a known positive and a near-miss negative, and judge every hit semantically; the probes are discovery aids, not the definition.
-6. Fix the owner first: a generated artifact through its source or generator; a shared verbatim excerpt at its source, then byte-for-byte into every side, re-recording the pair; a visible string under the prompts-and-visible-strings coverage rule.
-7. Re-check analogous passages after learning a rule: the same defect usually has siblings.
-8. Run the narrow checks for the touched surfaces — the project's documentation, link, pairing, and behavior gates, and its diff check (for example `git diff --check`). After leakage fixes, re-run the probes expecting only sanctioned keeps, this skill's quoted calibration cases, and the owning decision record's quoted evidence, and confirm every remaining citation resolves at the current state. Verify the final diff contains no third-party path with the project's diff listing (for example `git diff --name-only`), and report any accidental match rather than claiming a clean exclusion history.
-9. Report the inspected scope, clear changes, deliberate keeps, deferred cases, leakage classes found and fixed, and the checks actually run.
+### Writing, review, trim and restore
+
+1. Confirm the action, scope, mode, current change or branch state, and the applicable project standing instructions. Resolve scope by the scope rule above; do not inspect unrelated branches or files. Name the inspected scope, including any inferred scope assumption, in the report.
+2. Read the project's standing instructions, when it has them, and the owning code or document before judging. For editorial calibration or unfamiliar cases, read [the examples](references/examples.md). Inspect the requested scope, not only the largest files: use searches and word counts to find candidates, then judge semantically. Read the densest text in scope without a pattern; a search-led audit misses cases.
+3. Decide where text is required from the coverage summary above and, when needed, [coverage by surface](references/coverage.md). Enumerate the passages' propositions and apply the complete-proposition rules: preserve each relevant proposition before removing adjectives, repetition, or narration. Add or restore required facts; do not trim for word count alone. Classify each candidate as keep, add, trim, restore, restructure, or defer, and apply clear changes only when the task authorizes edits; do not manufacture edits to satisfy a deletion target. Check the four overcorrection traps before deleting anything.
+4. Fix the owner first: a generated artifact through its source or generator; a shared verbatim excerpt at its source, then byte-for-byte into every side, re-recording the pair; a visible string under the prompts-and-visible-strings coverage rule only with its owning behavior evidence. Trace every consumer and regenerate every derivative; when the authorized scope has no owning scenario or behavior evidence for a visible string, leave the wording unchanged and report the deferral.
+5. Re-check analogous passages after learning a rule: the same defect usually has siblings.
+6. Run the narrow checks for the touched surfaces — the project's documentation, link, pairing, and behavior gates, and its diff check (for example `git diff --check`). Verify the final diff contains no third-party path with the project's diff listing (for example `git diff --name-only`), and report any accidental match rather than claiming a clean exclusion history.
+7. Report the inspected scope (including any inferred scope assumption), clear changes, deliberate keeps, deferred cases, and the checks actually run.
+
+### Leakage audit stage
+
+When the on-demand entry conditions in the leakage audit section hold, read the leakage references named there before editing, apply the audit read-only first, fix the owner first, and verify as that section and its references require. Do not enter this stage for ordinary writing, review, or trim.
 
 ## Borderline decisions
 
@@ -106,5 +96,7 @@ After a decision, record the distilled principle and versions where the project 
 ## References
 
 - [Coverage by surface](references/coverage.md) — the required coverage for each surface: documentation, API docs, comments, tests, records, prompts, diagnostics and the rest.
-- [The examples](references/examples.md) — calibration cases for editorial judgement, the leakage keeps, and the four overcorrection traps; read it for calibration or unfamiliar cases.
-- [The recall batteries](references/recall-batteries.md) — search probes for the leakage classes: invocation rules, an English battery, one bilingual worked example, and the known false-positive families; read it before a search-led audit.
+- [The examples](references/examples.md) — calibration cases for editorial judgement, behavior-visible candidates, and the four overcorrection traps; read it for calibration or unfamiliar cases and before trimming.
+- [The leakage audit](references/leakage-audit.md) — the complete leakage rules: what the audit covers, the one test, the eight classes, the fix procedure, and the keep rules; read it before any leakage deletion or rewrite.
+- [The leakage examples](references/leakage-examples.md) — calibration cases for the leakage classes and keeps; read it during a leakage audit.
+- [The recall batteries](references/recall-batteries.md) — search probes for the leakage classes, the host search capabilities and `bash` `rg` fallback, and the known false-positive families; read it before a search-led audit.

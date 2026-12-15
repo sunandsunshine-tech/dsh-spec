@@ -50,10 +50,15 @@ range mutation to be one filesystem transaction.
 
 The source language is a property of the source file: it is the code on the source hash line
 of every record section once one exists. When the first record is written it is supplied with
-`--source-lang <code>[=<display>]`, defaulting to `en` only when the flag is omitted; the record
-stores the code and never the display. A source filename must not carry a target suffix;
-`foo.fr.md` is the fr target's counterpart, not a source. Mixed source languages are created by
-writing each source separately, not by one `write --all` command.
+`--source-lang <code>[=<display>]`; declare it explicitly whenever the source is not English. It
+defaults to `en` only when the flag is omitted, and the record stores the code and never the
+display. A source cannot be its own target: `write` resolves the source language (record code,
+else `--source-lang`, else `en`) and rejects any selected target whose code equals it before
+writing anything, exiting 2 with a repair command that keeps the caller's arguments and adds the
+explicit `--source-lang`; if the source really is that language, choose another target. A source
+filename must not carry a target suffix; `foo.fr.md` is the fr target's counterpart, not a source.
+Mixed source languages are created by writing each source separately, not by one `write --all`
+command.
 
 The mechanical default target is `zh` (display name `中文`) when `--target` is omitted. It is not
 an inference from project context. An explicit non-default target must carry a display name
@@ -140,6 +145,18 @@ Empty results by verb:
 A named pair with some artifacts present but a missing counterpart is incomplete: `check` exits 1,
 `write` exits 2, `brief` exits 2. A corpus-wide `brief` emits the briefs it can compute, reports each pair it cannot brief on stderr, and exits 2; a named pair that cannot be briefed is a usage error, and a generated-region drift is fatal for the whole run. With `--apply`, a skipped pair means no briefing is printed and nothing is written; skipped pairs are still reported on stderr, and the command exits 2. The script never reads a project config file; the standing instructions' facts arrive as flags.
 
+A named source with no counterpart and no record is a source-only document: `check` exits 2 and
+names the missing counterpart or consistency record rather than suggesting a target flag; `list`
+reports zero rows with the same reason. Pass `--target <lang>=<display>` to check a specific
+missing target (which then reports the incomplete pair), or use `--require-target` with a corpus
+scope for a declared completeness policy.
+
+`brief` needs the pair's Git history to recover the last-confirmed state. It reports an unusable
+Git executable (for example `git` missing from `PATH`), a non-Git or unreadable work tree, and a
+readable repository with no committed state matching the record as separate preconditions; only
+the last case suggests committing the confirmed pair. A pair whose current contents already
+match its record needs no Git history and reports nothing to brief.
+
 ## Language switchers
 
 The switcher is the unique paragraph in the H1 section whose labels and links match the canonical
@@ -214,8 +231,10 @@ The marker shell follows the upstream shape; the layout rules are this skill's:
   rejecting a body that contains a marker-shaped line. `splice <file> --slug <slug> --body
 <file|->` requires the file to contain exactly one region with that slug, replaces only that
   region, validates the whole resulting document against the marker grammar (own block, fence,
-  duplicate slug, unclosed), and writes only on success. It never creates, moves, inserts or removes
-  a region; zero or multiple matches exit 2, as does an invalid body.
+  duplicate slug, unclosed) before writing; a validation failure writes nothing. The replacement
+  is an in-place write, not an atomic file replacement: an I/O failure during the write is not
+  rolled back. It never creates, moves, inserts or removes a region; zero or multiple matches
+  exit 2, as does an invalid body.
 
 ## Discovery
 
@@ -253,7 +272,7 @@ Verbs:
 |---|---|
 | `list` | report existing pairs as `ok`, `out-of-sync` or `missing`; exit 0 |
 | `check [pairs]` | verify named pairs or every existing pair; 0 clean, 1 violations, 2 usage or empty selection |
-| `write [pairs] \| --all` | recompute the selected targets' recorded hashes; `--all` also drops recorded targets whose counterpart is gone; 0 written, 1 nothing to record, 2 a named pair is incomplete or a record is malformed |
+| `write [pairs] \| --all` | recompute the selected targets' recorded hashes; `--all` also drops recorded targets whose counterpart is gone; 0 written, 1 nothing to record, 2 a named pair is incomplete, a record is malformed, or a selected target equals the resolved source language |
 | `brief [pairs]` | print the minimal-update briefing; `--apply` for a code-fence-only change; 0 nothing to brief, 1 the mechanical splice would violate structure, 2 a precondition |
 | `init` | write one target's terminology template; 0 created or already exists, 2 usage |
 | `region render --slug <slug> --body <file\|->` | print a marker-delimited region |
@@ -266,7 +285,12 @@ Shared options: `--target <lang>[=<display>]` (repeatable), `--require-target <l
 and the verb-specific `--apply` and `--all`.
 
 Exit codes are 0 (clean or written), 1 (violations or nothing to record) and 2 (usage or a
-precondition). A failed write, splice or `--apply` writes nothing.
+precondition). Validation, selection and planning complete before the first write: a usage,
+precondition or validation failure writes nothing. The writes are not a transaction: `write`
+updates each affected record file in place, `--apply` updates each counterpart in place, and
+`region splice` rewrites its file in place; an I/O failure after writing starts is not rolled back
+and may leave earlier files updated. Fix the cause and re-run; the check reports the remaining
+inconsistency.
 
 ## What the check decides, and what review owns
 

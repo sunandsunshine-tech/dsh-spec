@@ -129,6 +129,11 @@ function writeRecord(fixture: Fixture, sourcePath: string, targetArg = 'zh=中�
   return run(fixture.root, 'write', sourcePath, '--target', targetArg)
 }
 
+/** Split the shell-quoted words of one command printed in a diagnostic. */
+function parsePrintedCommand(command: string): string[] {
+  return [...command.matchAll(/'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? '')
+}
+
 function zh(title = '指南', body = '简介段落。'): TargetSpec {
   return target('zh', '中文', title, body)
 }
@@ -441,6 +446,155 @@ test('a malformed record is rejected', () => {
     const check = run(fixture.root, 'check', 'docs/foo.md', '--target', 'zh=中文')
     assert.equal(check.status, 1, check.output)
     assert.match(check.output, /malformed consistency record/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('write rejects a target equal to the resolved source language before writing and prints a repair command', () => {
+  const fixture = makeFixture()
+  try {
+    pair(fixture, 'docs/guide.md', '中文', '指南', '简介段落。', [target('en', 'English', 'Guide', 'Intro paragraph.')])
+    const rejected = run(fixture.root, 'write', 'docs/guide.md', '--target', 'en=English')
+    assert.equal(rejected.status, 2, rejected.output)
+    assert.equal(rejected.stdout, '')
+    assert.match(rejected.stderr, /target language "en" equals the resolved source language "en"/)
+    assert.match(rejected.stderr, /--source-lang 'zh=中文'/)
+    assert.equal(fixture.exists('docs/guide.i18n.yaml'), false)
+    const printed = rejected.stderr.match(/`(node [^`]+)`/)
+    assert.ok(printed !== null, rejected.output)
+    const tokens = parsePrintedCommand(printed[1] as string)
+    assert.equal(tokens[0], 'node')
+    assert.equal(tokens[1], binary)
+    const fixed = spawnSync(process.execPath, [tokens[1] as string, ...tokens.slice(2)], {
+      cwd: fixture.root,
+      encoding: 'utf8',
+    })
+    assert.equal(fixed.status, 0, (fixed.stdout ?? '') + (fixed.stderr ?? ''))
+    const record = fixture.read('docs/guide.i18n.yaml')
+    assert.match(record, /^  zh: [0-9a-f]{16}$/m)
+    assert.match(record, /^  en: [0-9a-f]{16}$/m)
+    const check = run(fixture.root, 'check', 'docs/guide.md', '--target', 'en=English')
+    assert.equal(check.status, 0, check.output)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('write rejects an explicit source language equal to the target', () => {
+  const fixture = makeFixture()
+  try {
+    pair(fixture, 'docs/guide.md', '中文', '指南', '简介段落。', [target('en', 'English', 'Guide', 'Intro paragraph.')])
+    const rejected = run(
+      fixture.root,
+      'write',
+      'docs/guide.md',
+      '--target',
+      'en=English',
+      '--source-lang',
+      'en=English',
+    )
+    assert.equal(rejected.status, 2, rejected.output)
+    assert.match(rejected.stderr, /from --source-lang/)
+    assert.equal(fixture.exists('docs/guide.i18n.yaml'), false)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('write --all rejects a source-target collision before writing any record', () => {
+  const fixture = makeFixture()
+  try {
+    pair(fixture, 'docs/a-good.md', 'English', 'Good', 'Intro.', [zh('好', '简介。')])
+    pair(fixture, 'docs/z-conflict.md', '中文', '指南', '简介。', [target('en', 'English', 'Guide', 'Intro.')])
+    const rejected = run(fixture.root, 'write', '--all')
+    assert.equal(rejected.status, 2, rejected.output)
+    assert.match(rejected.stderr, /write --all --source-lang 'zh=中文'/)
+    assert.equal(fixture.exists('docs/a-good.i18n.yaml'), false)
+    assert.equal(fixture.exists('docs/z-conflict.i18n.yaml'), false)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('brief separates an unavailable Git executable from an uncommitted pair', () => {
+  const fixture = makeFixture()
+  const noGit = mkdtempSync(join(tmpdir(), 'translation-no-git-'))
+  try {
+    pair(fixture, 'docs/foo.md', 'English', 'Guide', 'Intro.', [zh()])
+    terminology(fixture, '')
+    assert.equal(writeRecord(fixture, 'docs/foo.md').status, 0)
+    fixture.commit('pair')
+    fixture.write('docs/foo.md', fixture.read('docs/foo.md').replace('Intro.', 'Intro changed.'))
+    const missingGit = runWithEnv(fixture.root, { PATH: noGit }, 'brief', 'docs/foo.md', '--target', 'zh=中文')
+    assert.equal(missingGit.status, 2, missingGit.output)
+    assert.equal(missingGit.stdout, '')
+    assert.match(missingGit.stderr, /Git could not be run/)
+    assert.doesNotMatch(missingGit.stderr, /no recoverable last-confirmed commit|commit the confirmed pair/)
+    const allMissingGit = runWithEnv(fixture.root, { PATH: noGit }, 'brief', '--target', 'zh=中文')
+    assert.equal(allMissingGit.status, 2, allMissingGit.output)
+    assert.match(allMissingGit.stderr, /Git could not be run/)
+    assert.doesNotMatch(allMissingGit.stderr, /no recoverable last-confirmed commit/)
+    const normal = run(fixture.root, 'brief', 'docs/foo.md', '--target', 'zh=中文')
+    assert.equal(normal.status, 0, normal.output)
+    assert.match(normal.stdout, /Intro changed\./)
+
+    const uncommitted = makeFixture()
+    try {
+      pair(uncommitted, 'docs/bar.md', 'English', 'Bar', 'Body.', [zh('栏', '正文。')])
+      terminology(uncommitted, '')
+      assert.equal(writeRecord(uncommitted, 'docs/bar.md').status, 0)
+      uncommitted.write('docs/bar.md', uncommitted.read('docs/bar.md').replace('Body.', 'Body changed.'))
+      const result = run(uncommitted.root, 'brief', 'docs/bar.md', '--target', 'zh=中文')
+      assert.equal(result.status, 2, result.output)
+      assert.match(result.stderr, /no recoverable last-confirmed commit/)
+      assert.match(result.stderr, /commit the confirmed pair/)
+    } finally {
+      uncommitted.dispose()
+    }
+  } finally {
+    fixture.dispose()
+    rmSync(noGit, { recursive: true, force: true })
+  }
+})
+
+test('brief reports a missing Git work tree distinctly from an uncommitted pair', () => {
+  const fixture = makeFixture()
+  try {
+    pair(fixture, 'docs/foo.md', 'English', 'Guide', 'Intro.', [zh()])
+    terminology(fixture, '')
+    assert.equal(writeRecord(fixture, 'docs/foo.md').status, 0)
+    fixture.commit('pair')
+    fixture.write('docs/foo.md', fixture.read('docs/foo.md').replace('Intro.', 'Intro changed.'))
+    fixture.remove('.git')
+    const result = run(fixture.root, 'brief', 'docs/foo.md', '--target', 'zh=中文')
+    assert.equal(result.status, 2, result.output)
+    assert.match(result.stderr, /not a readable Git work tree/)
+    assert.doesNotMatch(result.stderr, /no recoverable last-confirmed commit|commit the confirmed pair/)
+  } finally {
+    fixture.dispose()
+  }
+})
+
+test('check reports the real reason for a source-only document', () => {
+  const fixture = makeFixture()
+  try {
+    fixture.write('docs/solo.md', '# Solo\n\nBody.\n')
+    const checked = run(fixture.root, 'check', 'docs/solo.md')
+    assert.equal(checked.status, 2, checked.output)
+    assert.match(checked.stderr, /no existing pair/)
+    assert.match(checked.stderr, /source-only document/)
+    assert.match(checked.stderr, /no counterpart or consistency record/)
+    assert.doesNotMatch(checked.stderr, /non-default target needs/)
+    const listed = run(fixture.root, 'list', 'docs/solo.md')
+    assert.equal(listed.status, 0, listed.output)
+    assert.match(listed.stdout, /0 ok, 0 out-of-sync, 0 missing/)
+    assert.match(listed.stderr, /no counterpart or consistency record/)
+    assert.doesNotMatch(listed.stderr, /non-default target needs/)
+    const targeted = run(fixture.root, 'check', 'docs/solo.md', '--target', 'zh=中文')
+    assert.equal(targeted.status, 1, targeted.output)
+    assert.match(targeted.output, /incomplete pair/)
+    assert.match(targeted.output, /missing docs\/solo\.zh\.md/)
   } finally {
     fixture.dispose()
   }
@@ -1168,6 +1322,18 @@ test('CLI failure modes: legacy flags, malformed targets, write modes and source
   }
 })
 
+test('the pairing contract states the real non-transactional write boundary', () => {
+  const workDraft = join(REPO_ROOT, '.agents/dsh-spec-skill-forge/dsh-spec-translate-docs')
+  const skillDir = existsSync(join(workDraft, 'SKILL.md'))
+    ? workDraft
+    : join(REPO_ROOT, 'skills/dsh-spec-translate-docs')
+  const contract = readFileSync(join(skillDir, 'references/pairing-contract.md'), 'utf8')
+  assert.doesNotMatch(contract, /A failed write, splice or `--apply` writes nothing/)
+  assert.match(contract, /Validation, selection and planning complete before the first write/)
+  assert.match(contract, /not a transaction/)
+  assert.match(contract, /not rolled back/)
+})
+
 test('the shipped description and style references reflect the declared design', () => {
   const workDraft = join(REPO_ROOT, '.agents/dsh-spec-skill-forge/dsh-spec-translate-docs')
   const skillDir = existsSync(join(workDraft, 'SKILL.md'))
@@ -1191,7 +1357,7 @@ test('the shipped description and style references reflect the declared design',
   assert.ok(existsSync(join(skillDir, 'references/style-examples.md')))
   const rules = readFileSync(join(skillDir, 'references/translation-rules.md'), 'utf8')
   assert.match(rules, /outrank/)
-  assert.match(rules, /when available, use the `dsh-spec-prose-standard` skill/)
+  assert.match(rules, /Apply the project's own prose standard or writing guide to both sides/)
 })
 
 test('the default style examples are generic and provenance lives in notices', () => {
@@ -1402,11 +1568,13 @@ test('a named source does not inherit a target from a sibling counterpart', () =
     const named = run(fixture.root, 'check', 'docs/foo.md')
     assert.equal(named.status, 2, named.output)
     assert.match(named.output, /no existing pair/)
-    assert.match(named.output, /--target <lang>/)
+    assert.match(named.output, /source-only document/)
+    assert.doesNotMatch(named.output, /non-default target needs/)
     const listed = run(fixture.root, 'list', 'docs/foo.md')
     assert.equal(listed.status, 0, listed.output)
     assert.match(listed.stdout, /0 ok, 0 out-of-sync, 0 missing/)
-    assert.match(listed.stderr, /--target <lang>/)
+    assert.match(listed.stderr, /source-only document/)
+    assert.doesNotMatch(listed.stderr, /non-default target needs/)
   } finally {
     fixture.dispose()
   }

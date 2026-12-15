@@ -45,6 +45,7 @@ import {
 import {
   DEFAULT_SOURCE_LANGUAGE,
   DEFAULT_TARGET,
+  normalizePairArgument,
   pairKey,
   pairPaths,
   parseSourceLanguage,
@@ -69,7 +70,7 @@ const USAGE = [
   'Options:',
   '  --target <lang>[=<display>]   target language, repeatable (default: zh=中文)',
   '  --require-target <lang>[=<display>]  require the target for selected sources (check/list)',
-  '  --source-lang <code>[=<display>]  source language for a first record',
+  '  --source-lang <code>[=<display>]  source language for a first record (default: en; must differ from every target)',
   '  --select <glob>               select existing pairs by source path, repeatable',
   '  --skip <glob>                 skip source paths, repeatable',
   '  --unpaired <glob>             exclude locale-selected pages from pairing, repeatable',
@@ -87,7 +88,95 @@ const USAGE = [
 
 class UsageError extends Error {}
 
-const TARGET_SELECTION_HINT = 'a non-default target needs --target <lang>'
+function shellQuote(value: string): string {
+  return "'" + value.replace(/'/g, "'\\''") + "'"
+}
+
+/** Quote one shell argument only when plain shell text is not exact. */
+function commandArg(value: string): string {
+  return /^[A-Za-z0-9_./:=+-]+$/.test(value) ? value : shellQuote(value)
+}
+
+/** The executable repair command for a write whose source and target languages collide. */
+function sourceTargetRepairCommand(options: Options): string {
+  const args: string[] = []
+  for (let index = 0; index < options.rawArgs.length; index += 1) {
+    const arg = options.rawArgs[index] as string
+    if (arg === '--source-lang') {
+      index += 1
+      continue
+    }
+    args.push(arg)
+  }
+  args.push('--source-lang', 'zh=中文')
+  const script = process.argv[1] !== undefined ? resolve(process.argv[1]) : '<skill-dir>/scripts/translate-pair.mjs'
+  return 'node ' + shellQuote(script) + ' ' + args.map(commandArg).join(' ')
+}
+
+function sourceTargetMessage(options: Options, source: string, target: string, sourceCode: string): string {
+  const origin =
+    options.sourceLanguage === undefined ? ' (the default when --source-lang is omitted)' : ' (from --source-lang)'
+  return (
+    source +
+    ' [' +
+    target +
+    ']: target language ' +
+    JSON.stringify(target) +
+    ' equals the resolved source language ' +
+    JSON.stringify(sourceCode) +
+    origin +
+    '; a source cannot be its own target. ' +
+    'If the source language is actually another language, rerun with its actual source language, e.g. `' +
+    sourceTargetRepairCommand(options) +
+    '` (replace zh=中文 with the actual <code>[=<display>]; when this invocation covers several sources with ' +
+    'different source languages, narrow it with --select or named pairs). ' +
+    'If the source really is ' +
+    JSON.stringify(sourceCode) +
+    ', choose a target language other than ' +
+    JSON.stringify(sourceCode) +
+    '.'
+  )
+}
+
+function emptySelectionDiagnostic(corpus: PairCorpus, argument: string, verb: 'check' | 'list'): string {
+  const source = normalizePairArgument(argument)
+  const sourceExists = corpus.fileExists(source)
+  const counterpartExists = corpus.recognized.some((target) => corpus.fileExists(pairPaths(source, target).counterpart))
+  const recordExists = corpus.fileExists(recordPath(source))
+  const prefix = verb === 'check' ? 'check ' + argument + ': ' : 'no pair was selected for ' + argument + ': '
+  const suffix =
+    verb === 'check'
+      ? '; check reports existing pairs only and nothing to check is not a green check.'
+      : '; list reports existing pairs only.'
+  if (sourceExists && !counterpartExists && !recordExists) {
+    return (
+      prefix +
+      'no existing pair - ' +
+      source +
+      ' is a source-only document with no counterpart or consistency record' +
+      suffix +
+      (verb === 'check'
+        ? ' Bring the counterpart along through the whole-document path and record it with write --target <lang> --source-lang <code>; for a declared completeness policy across sources, run check --require-target <lang> with a corpus scope such as --select <glob>.'
+        : '')
+    )
+  }
+  if (!sourceExists && !counterpartExists && !recordExists) {
+    return (
+      prefix +
+      'no existing pair - no counterpart or consistency record exists for ' +
+      source +
+      ' and the source file is missing' +
+      suffix
+    )
+  }
+  return (
+    prefix +
+    'no complete existing pair could be selected for ' +
+    source +
+    (recordExists ? ' (the consistency record has no usable target entry or is malformed)' : '') +
+    suffix
+  )
+}
 
 interface TerminologyOverride {
   code: string
@@ -112,6 +201,7 @@ interface Options {
   regionFile?: string
   regionSlug?: string
   regionBody?: string
+  rawArgs: string[]
 }
 
 function assertGlob(flag: string, pattern: string): void {
@@ -156,9 +246,11 @@ function parseOptions(argv: string[]): { verb: string; options: Options } {
     regionFile: undefined,
     regionSlug: undefined,
     regionBody: undefined,
+    rawArgs: [],
   }
   const verb = argv[0]
   if (verb === undefined || verb.startsWith('-')) throw new UsageError('a verb is required')
+  options.rawArgs = [...argv]
   let index = 1
   if (verb === 'region') {
     options.regionAction = argv[index]
@@ -362,7 +454,7 @@ function assertNamedSelections(options: Options, corpus: PairCorpus, verb: 'chec
     if (found.length > 0) continue
     const message =
       verb === 'check'
-        ? 'check selected no existing pair; nothing to check is not a green check; ' + TARGET_SELECTION_HINT
+        ? emptySelectionDiagnostic(corpus, argument, 'check')
         : verb === 'write'
           ? 'write named no existing pair; nothing to record'
           : 'brief selected no existing pair; nothing to brief is not a green brief'
@@ -418,7 +510,11 @@ function verbList(options: Options): number {
     options.pairs.length > 0 ? selected(options, corpus) : discoveredPairs(options, corpus),
   )
   if (options.pairs.length > 0 && pairs.length === 0) {
-    console.error('translate-pair: no pair was selected for ' + options.pairs.join(', ') + '; ' + TARGET_SELECTION_HINT)
+    for (const argument of options.pairs) {
+      const found = selectPairs(argument, corpus.declared, options.restrict, (source) => corpus.existingTargets(source))
+      if (found.length > 0) continue
+      console.error('translate-pair: ' + emptySelectionDiagnostic(corpus, argument, 'list'))
+    }
   }
   const counts = { ok: 0, 'out-of-sync': 0, missing: 0 } as Record<string, number>
   for (const paths of pairs) {
@@ -453,8 +549,7 @@ function verbCheck(options: Options): number {
     }
   }
   if (pairs.length === 0) {
-    const hint = options.pairs.length > 0 ? '; ' + TARGET_SELECTION_HINT : ''
-    throw new UsageError('check selected no existing pair; nothing to check is not a green check' + hint)
+    throw new UsageError('check selected no existing pair; nothing to check is not a green check')
   }
   const problems: string[] = []
   for (const paths of pairs) {
@@ -512,6 +607,11 @@ function verbWrite(options: Options): number {
       )
     }
     const sourceCode = parsed?.sourceCode ?? options.sourceLanguage?.code ?? DEFAULT_SOURCE_LANGUAGE.code
+    for (const paths of group) {
+      if (paths.target.code === sourceCode) {
+        throw new UsageError(sourceTargetMessage(options, source, paths.target.code, sourceCode))
+      }
+    }
     let record = parsed
     if (options.all && parsed !== undefined) {
       const present = new Set<string>()

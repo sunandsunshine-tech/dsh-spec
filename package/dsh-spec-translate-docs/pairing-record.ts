@@ -318,6 +318,11 @@ export function updateTranslationPairingRecord(
   targetCode: string,
   computed: ReadonlyMap<string, TranslationSectionHashes>,
 ): TranslationPairingRecord {
+  if (sourceCode === targetCode) {
+    throw new Error(
+      'source language ' + JSON.stringify(sourceCode) + ' cannot equal target language ' + JSON.stringify(targetCode),
+    )
+  }
   if (recorded !== undefined && recorded.sourceCode !== sourceCode) {
     throw new Error(
       'record source language is ' + JSON.stringify(recorded.sourceCode) + ', not ' + JSON.stringify(sourceCode),

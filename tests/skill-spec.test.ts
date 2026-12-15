@@ -825,3 +825,153 @@ test('a tagged YAML root is rejected as frontmatter that is not a mapping', () =
     assert.match(result.output, /FAIL frontmatter — YAML must be a mapping/)
   })
 })
+
+test('a skill-root-qualified script path is checked', () => {
+  withSkill(
+    'qualified-script',
+    '---\nname: qualified-script\ndescription: Names a script through the skill directory.\n---\n\nRun node <skill-dir>/scripts/nope.mjs.\n',
+    (root) => {
+      const missing = runLeafScript(gate, [root])
+      assert.equal(missing.status, 1, missing.output)
+      assert.match(missing.output, /FAIL script mentions — missing: scripts\/nope\.mjs/)
+      mkdirSync(join(root, 'scripts'), { recursive: true })
+      writeFileSync(join(root, 'scripts', 'real.mjs'), 'console.log(1)\n')
+      writeFileSync(
+        join(root, 'SKILL.md'),
+        '---\nname: qualified-script\ndescription: Names a script through the skill directory.\n---\n\nRun node <skill-dir>/scripts/real.mjs.\n',
+      )
+      const existing = runLeafScript(gate, [root])
+      assert.equal(existing.status, 0, existing.output)
+      assert.match(existing.output, /ok {3}script mentions — scripts\/real\.mjs/)
+    },
+  )
+})
+
+test('a script mention cannot escape the skill root', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'skill-spec-escape-'))
+  const root = join(parent, 'nested', 'escape-script')
+  mkdirSync(join(root, 'scripts'), { recursive: true })
+  mkdirSync(join(parent, 'package'), { recursive: true })
+  writeFileSync(join(parent, 'package', 'existing-file.ts'), 'export const existing = true\n')
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    '---\nname: escape-script\ndescription: Names a script outside the skill root.\n---\n\nRun `<skill-dir>/scripts/../../../package/existing-file.ts`.\n',
+  )
+  try {
+    const result = runLeafScript(gate, [root])
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.output, /FAIL script mentions/)
+    assert.match(result.output, /escapes the skill root/)
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('a symlinked script that resolves outside the skill fails containment', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'skill-spec-symlink-'))
+  const root = join(parent, 'symlink-script')
+  mkdirSync(join(root, 'scripts'), { recursive: true })
+  writeFileSync(join(parent, 'outside.mjs'), 'console.log(1)\n')
+  symlinkSync(join(parent, 'outside.mjs'), join(root, 'scripts', 'link.mjs'))
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    '---\nname: symlink-script\ndescription: Names a symlinked script outside the skill root.\n---\n\nRun `scripts/link.mjs`.\n',
+  )
+  try {
+    const result = runLeafScript(gate, [root])
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.output, /FAIL script mentions/)
+    assert.match(result.output, /escapes the skill root through a symbolic link/)
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+test('a skill-root-qualified reference path is checked', () => {
+  withSkill(
+    'qualified-reference',
+    '---\nname: qualified-reference\ndescription: Names a reference through the skill directory.\n---\n\nRead <skill-dir>/references/nope.md.\n',
+    (root) => {
+      const missing = runLeafScript(gate, [root])
+      assert.equal(missing.status, 1, missing.output)
+      assert.match(missing.output, /FAIL reference targets — missing: references\/nope\.md/)
+      mkdirSync(join(root, 'references'), { recursive: true })
+      writeFileSync(join(root, 'references', 'real.md'), '# Real\n')
+      writeFileSync(
+        join(root, 'SKILL.md'),
+        '---\nname: qualified-reference\ndescription: Names a reference through the skill directory.\n---\n\nRead <skill-dir>/references/real.md.\n',
+      )
+      const existing = runLeafScript(gate, [root])
+      assert.equal(existing.status, 0, existing.output)
+      assert.match(existing.output, /ok {3}reference targets — 1 path\(s\) named/)
+    },
+  )
+})
+
+test('description length counts UTF-16 code units and reports a non-BMP policy hint', () => {
+  const emoji = '😀'.repeat(300)
+  withSkill('utf16-description', '---\nname: utf16-description\ndescription: ' + emoji + '\n---\n\nBody.\n', (root) => {
+    const failed = runLeafScript(gate, [root, '--description-max', '500'])
+    assert.equal(failed.status, 1, failed.output)
+    assert.match(failed.output, /FAIL description/)
+    assert.match(failed.output, /600 UTF-16 code units/)
+    assert.match(failed.output, /exceeds --description-max 500/)
+    assert.match(failed.output, /policy hint/)
+    assert.match(failed.output, /not a DSH runtime limit/)
+    const passed = runLeafScript(gate, [root])
+    assert.equal(passed.status, 0, passed.output)
+    assert.match(passed.output, /600 UTF-16 code units/)
+    assert.match(passed.output, /policy hint/)
+  })
+})
+
+test('a BMP description reports UTF-16 code units', () => {
+  withSkill(
+    'bmp-description',
+    '---\nname: bmp-description\ndescription: Short description.\n---\n\nBody.\n',
+    (root) => {
+      const result = runLeafScript(gate, [root])
+      assert.equal(result.status, 0, result.output)
+      assert.match(result.output, /description — 18 UTF-16 code units/)
+    },
+  )
+})
+
+test('line output and JSON report the checked root', () => {
+  withSkill('root-report', '---\nname: root-report\ndescription: Reports its root.\n---\n\nBody.\n', (root) => {
+    const lines = runLeafScript(gate, [root])
+    assert.equal(lines.status, 0, lines.output)
+    assert.ok(lines.stdout.startsWith('root: ' + root + '\n'), lines.stdout)
+    const json = runLeafScript(gate, [root, '--json'])
+    assert.equal(json.status, 0, json.output)
+    const summary = JSON.parse(json.stdout) as { root: string; results: { ok: boolean }[] }
+    assert.equal(summary.root, root)
+    assert.ok(
+      summary.results.every((item) => item.ok),
+      json.stdout,
+    )
+  })
+})
+
+test('a missing description explains how to fix it', () => {
+  withSkill('missing-description', '---\nname: missing-description\n---\n\nBody.\n', (root) => {
+    const result = runLeafScript(gate, [root])
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.output, /FAIL description — missing; add a non-empty description: field/)
+  })
+})
+
+test('an empty license gives license repair guidance instead of allowed-tools wording', () => {
+  withSkill(
+    'empty-license',
+    '---\nname: empty-license\ndescription: Has an empty license.\nlicense: ""\n---\n\nBody.\n',
+    (root) => {
+      const result = runLeafScript(gate, [root])
+      assert.equal(result.status, 1, result.output)
+      assert.match(
+        result.output,
+        /FAIL license — empty; give a license name or bundled license file name, or remove the field/,
+      )
+      assert.doesNotMatch(result.output, /without commas/)
+    },
+  )
+})
