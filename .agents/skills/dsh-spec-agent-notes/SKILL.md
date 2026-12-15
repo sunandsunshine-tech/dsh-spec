@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-agent-notes
-description: "Use for durable decision records before non-trivial changes and when creating, updating, moving, reviewing, pruning, archiving, restoring, or auditing Agent Notes. Covers lifecycle, format, supersession, archive, and checks. Records durable decisions, rationale, constraints, handoffs; ordinary docs, mechanical edits, or transient notes need none unless that work records one. 用于非平凡变更前判定持久决策记录，及 Agent Notes 创建、更新、移动、评审、修剪、归档、恢复与审计；涵盖生命周期、格式、取代、归档与检查。记录持久决策、理由、约束与交接信息；普通文档、机械修改或临时笔记无需记录，除非同时需要该记录。"
+description: "Use before non-trivial changes to decide if a durable decision record is needed; use for Agent Notes lifecycle work (create/update/move/review/prune/archive/restore/audit). Covers format, supersession, checks. Records decisions, rationale, constraints and handoffs; ordinary docs, mechanical edits or transient notes need none unless a lasting decision is also recorded. 用于非平凡变更前判断是否需要持久决策记录，以及 Agent Notes 生命周期管理（创建、更新、移动、评审、修剪、归档、恢复、审计）。涵盖格式、取代与检查。记录决策、理由、约束和交接；普通文档、机械修改或临时笔记本身无需记录，除非同时需要持久决策记录。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 compatibility: "Requires Node.js 24.11+ on the 24 line or 26+ and Git; every command runs inside the project's Git checkout. No install, no network."
 ---

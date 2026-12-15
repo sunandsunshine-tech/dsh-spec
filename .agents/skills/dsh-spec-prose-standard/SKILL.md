@@ -1,6 +1,6 @@
 ---
 name: dsh-spec-prose-standard
-description: "Use when writing, reviewing, restoring, trimming, or auditing durable text: docs, comments, records, instructions, prompts, or visible strings. Covers complete propositions, trimming decoration, and chain-of-thought leakage. It evaluates durable prose quality, clarity, and necessary coverage, not code correctness, requirements, or content selection. Not for transient chat alone. 用于编写、评审、恢复、修剪或审计持久文本：文档、注释、记录、指令、提示词或可见文案。涵盖完整命题、去除装饰与思维链泄漏。本技能评估持久文本质量、清晰度与必要覆盖，不判断代码正确性、项目要求或内容取舍。仅不适用于即时对话文字。"
+description: "Use when writing, reviewing, restoring, trimming, or auditing durable text: docs, comments, records, instructions, prompts, or visible strings. Covers complete propositions, trimming decoration, and chain-of-thought leakage. It assesses prose clarity and coverage against given requirements; it does not determine technical correctness or set requirements. Not for transient chat alone. 用于编写、评审、恢复、修剪或审计持久文本：文档、注释、记录、指令、提示词或可见文案。涵盖完整命题、去除装饰与思维链泄漏。本技能依据既定要求评估文本清晰度与覆盖，不判断技术正确性或制定项目要求。仅不适用于即时对话文字。"
 license: "MIT; upstream and repository notices in THIRD_PARTY_NOTICES"
 ---
 
